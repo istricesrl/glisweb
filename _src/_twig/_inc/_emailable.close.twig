@@ -94,7 +94,7 @@ function setupEmailableValidation(campoId, formId) {
                 }
                 // senza ris ( submit bloccato ) resta il testo dell'ultima verifica
                 if (ris) {
-                    messaggio.textContent = 'Questo indirizzo e-mail risulta inesistente: controlla di averlo scritto correttamente.'
+                    messaggio.textContent = 'Questo indirizzo e-mail risulta errato: controlla di averlo scritto correttamente.'
                         + ( ris.suggerimento ? ' Forse intendevi ' + ris.suggerimento + '?' : '' );
                 }
                 messaggio.style.display = '';
