@@ -107,13 +107,29 @@ function setupEmailableValidation(campoId, formId) {
         }
     }
 
+    // la verifica partita col blur: chi invia il form la aspetta ( attendiVerifica() ), perche' un
+    // invio partito prima della risposta faceva passare qualunque indirizzo ( @gnail.com, 30/11/2026 )
+    let verificaInCorso = null;
+
     async function runValidazione() {
         const val = campo.value.trim();
         if (!val) { emailValida = null; setStato(null); return; }
 
         const ris = await verificaEmailCampo(campoId);
 
+        // il campo e' cambiato mentre si aspettava: il verdetto non e' di questo indirizzo
+        if (campo.value.trim() !== val) { return; }
+
+        // 400 = indirizzo che il server non accetta nemmeno di verificare: non e' un guasto del
+        // servizio, quindi non vale come via libera ( resta null: non blocca e non approva )
+        if (ris.errore && ris.status === 400) {
+            emailValida = null;
+            setStato(null);
+            return;
+        }
+
         if (ris.riprovare || ris.errore) {
+            // fail-open: guasto del servizio ( quota, 429, 5xx, rete ), l'utente non si blocca
             emailValida = true;
             setStato(null);
             return;
@@ -129,9 +145,41 @@ function setupEmailableValidation(campoId, formId) {
         }
     }
 
-    campo.addEventListener('blur', runValidazione);
+    function avviaValidazione() {
+        const p = runValidazione().catch(function () {});
+        verificaInCorso = p;
+        p.then(function () { if (verificaInCorso === p) { verificaInCorso = null; } });
+        return p;
+    }
 
+    // aspetta la verifica in corso, al massimo 5 secondi: oltre e' un guasto, e vale il fail-open
+    function attendiVerifica() {
+        if (!verificaInCorso) { return Promise.resolve(); }
+        return Promise.race([
+            verificaInCorso,
+            new Promise(function (r) { setTimeout(r, 5000); })
+        ]);
+    }
+
+    campo.addEventListener('blur', avviaValidazione);
+
+    const nativeSubmit = HTMLFormElement.prototype.submit.bind(form);
+
+    // deroga alla regola "solo su blur", decisa da Fabio il 30/11/2026: all'invio non parte una
+    // verifica nuova, si aspetta soltanto quella gia' partita col blur
+    let attesaFatta = false;
     form.addEventListener('submit', function (e) {
+        if (verificaInCorso && !attesaFatta && !e.defaultPrevented) {
+            e.preventDefault();
+            const submitter = e.submitter || null;
+            attendiVerifica().then(function () {
+                if (emailValida === false) { setStato('errore'); campo.focus(); return; }
+                attesaFatta = true;
+                if (typeof form.requestSubmit === 'function') { form.requestSubmit(submitter); } else { nativeSubmit(); }
+                attesaFatta = false;
+            });
+            return;
+        }
         if (emailValida === false) {
             e.preventDefault();
             setStato('errore');
@@ -139,14 +187,15 @@ function setupEmailableValidation(campoId, formId) {
         }
     });
 
-    const nativeSubmit = HTMLFormElement.prototype.submit.bind(form);
     form.submit = function () {
-        if (emailValida === false) {
-            setStato('errore');
-            campo.focus();
-            return;
-        }
-        nativeSubmit();
+        attendiVerifica().then(function () {
+            if (emailValida === false) {
+                setStato('errore');
+                campo.focus();
+                return;
+            }
+            nativeSubmit();
+        });
     };
 }
 
