@@ -1,10 +1,11 @@
 <?php
 
     /**
+     * file di esempio per le funzioni pdfForm*()
      *
-     *
-     *
-     * @todo documentare
+     * Costruisce un modulo su una griglia di 45 colonne e lo mostra nel browser: titoli, etichette, barre, righe di
+     * celle e righe a linee, nei vari stili. È l'esempio da guardare, non da testare: i controlli automatici stanno
+     * in _pdfInit.01.php e _scalaEtichetta.01.php.
      *
      * @file
      *
