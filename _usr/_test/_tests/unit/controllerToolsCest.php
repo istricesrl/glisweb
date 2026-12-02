@@ -87,4 +87,18 @@ class controllerToolsCest
         $I->see('dopo la cancellazione: A senza, B senza');
     }
 
+    // controller() -> il finally di mail aggiorna la colonna mail di anagrafica_view_static su inserimento, spostamento ( anche l'anagrafica di prima ) e cancellazione
+    public function vistaStaticaMail(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_controller.tools/_controller.06.php');
+        $I->dontSee('segreto di importazione assente');
+        $I->dontSee('modulo anagrafica non attivo');
+        $I->see('inserimento: 200');
+        $I->see("dopo l'inserimento: A con, B senza");
+        $I->see('spostamento: 200');
+        $I->see('dopo lo spostamento: A senza, B con');
+        $I->see('cancellazione: 200');
+        $I->see('dopo la cancellazione: A senza, B senza');
+    }
+
 }
