@@ -1,119 +1,85 @@
 <?php
 
-    // inclusione del framework
-	require '../../_config.php';
-
     /**
-     * Controllo autorizzazioni
-     * ========================
+     * esportazione CSV della rubrica degli indirizzi
      *
-     * ⚠ Fix 2026-09-15 — QUESTO ENDPOINT CONSEGNAVA LA RUBRICA INTERA A CHIUNQUE. Verificato su un
-     * deploy reale ( Polmasi, una polisportiva ) **da anonimo, senza nessuna sessione**:
-     * `GET /print/indirizzario.csv` rispondeva `200` con **3,5 MB** di nomi, indirizzi, civici,
-     * CAP, comuni e province di tutti gli iscritti, minori compresi. Non serviva nemmeno un
-     * parametro.
+     * Esporta in CSV gli indirizzi delle anagrafiche, una riga per ogni collegamento fra anagrafica e indirizzo,
+     * ordinati per denominazione, cognome e nome; con __categoria__ si esportano solo le anagrafiche di quella
+     * categoria. Gli indirizzi senza comune o con un comune senza provincia restano fuori.
      *
-     * La causa era il segnaposto `if( true )` con il ramo `else` gia' scritto e mai raggiungibile:
-     * il controllo era previsto e non e' mai stato messo.
+     * parametro        | dettagli
+     * -----------------|--------------------------------------------------------------------------------------------
+     * __categoria__    | ID della categoria di anagrafica da esportare, facoltativo
      *
-     * Si usa lo stesso meccanismo introdotto il 05/09 per gli endpoint `/task/`:
-     * `checkTaskPrivilege()`, che verifica il privilegio, logga il tentativo nel canale `security`,
-     * risponde 403 ed esce. `GESTIONE_ANAGRAFICA` e' attribuito a `roots` e a `staff`, quindi chi
-     * usa davvero l'esportazione non se ne accorge; `users` non ce l'ha.
+     * colonna          | dettagli
+     * -----------------|--------------------------------------------------------------------------------------------
+     * contatto         | denominazione, cognome e nome dell'anagrafica
+     * tipologia        | tipologia dell'indirizzo per quell'anagrafica, vuota se non indicata
+     * indirizzo        | via, civico e cap dell'indirizzo, in tre colonne
+     * comune           | nome del comune e sigla della provincia, in due colonne
+     * latitudine       | coordinate dell'indirizzo, in due colonne con la longitudine
      *
-     * ⚠ NON basta "essere autenticati" qui, come invece basta in `_default.csv.php`: quello passa
-     * da `controller()` e si prende l'ACL per tabella, questo ha una query sua e l'ACL non lo
-     * vede. La stessa distinzione vale per `_anagrafica.csv.php`.
+     * NOTA il file ha una query sua e non passa da controller(), quindi l'ACL per tabella non lo protegge: serve il
+     * privilegio GESTIONE_ANAGRAFICA, non la sola autenticazione come in _default.csv.php. Fino al 15/09/2026 il
+     * controllo era un if( true ) mai completato, e su un deploy reale la rubrica intera, minori compresi, si
+     * scaricava da anonimo senza nessun parametro. Il nome del file scaricato è rimasto quello del gemello
+     * _anagrafica.csv.php.
+     *
+     * @file
+     *
      */
-	checkTaskPrivilege( 'GESTIONE_ANAGRAFICA' );
 
-	if( true ) {
+    // inclusione del framework
+    require '../../_config.php';
 
-	    $where = array();
-	    $join = array();
-	    $params = array();
-	    $from = '';
+    // verifica dei privilegi
+    checkTaskPrivilege( 'GESTIONE_ANAGRAFICA' );
 
-	    // se è indicata la categoria
-	    if ( isset( $_REQUEST['__categoria__'] ) ) {
-            if( ! empty( $_REQUEST['__categoria__'] ) ) {
-                $where[] = 'anagrafica_categorie.id_categoria = ?';
-                $params[] = array( 's' => $_REQUEST['__categoria__'] );  
-                $join[] = 'LEFT JOIN anagrafica_categorie ON anagrafica_categorie.id_anagrafica = anagrafica.id ';
-            }
-        }
+    // filtro per categoria
+    $join = '';
+    $where = '';
+    $params = array();
+    if( ! empty( $_REQUEST['__categoria__'] ) ) {
+        $join = 'LEFT JOIN anagrafica_categorie ON anagrafica_categorie.id_anagrafica = anagrafica.id ';
+        $where = 'WHERE anagrafica_categorie.id_categoria = ? ';
+        $params[] = array( 's' => $_REQUEST['__categoria__'] );
+    }
 
-        // condizioni
-        $where = implode(' AND ', $where);
-        $join = implode(' ', $join); 
+    // indirizzi da esportare
+    $indirizzi = mysqlQuery(
+        $cf['mysql']['connection'],
+        'SELECT concat_ws( " ", anagrafica.denominazione, anagrafica.cognome, anagrafica.nome ) AS contatto, '.
+        'tipologie_indirizzi.nome AS tipologia, indirizzi.indirizzo, indirizzi.civico, indirizzi.cap, '.
+        'comuni.nome AS comune, provincie.sigla AS provincia, indirizzi.latitudine, indirizzi.longitudine '.
+        'FROM indirizzi '.
+        'INNER JOIN anagrafica_indirizzi ON anagrafica_indirizzi.id_indirizzo = indirizzi.id '.
+        'INNER JOIN anagrafica ON anagrafica.id = anagrafica_indirizzi.id_anagrafica '.
+        'INNER JOIN comuni ON comuni.id = indirizzi.id_comune '.
+        'INNER JOIN provincie ON provincie.id = comuni.id_provincia '.
+        'LEFT JOIN tipologie_indirizzi ON tipologie_indirizzi.id = anagrafica_indirizzi.id_tipologia '.
+        $join.$where.
+        'ORDER BY anagrafica.denominazione, anagrafica.cognome, anagrafica.nome',
+        $params
+    );
 
-        // risultato
-        $ct['anagrafica'] = mysqlQuery(
-            $cf['mysql']['connection'],
-            'SELECT indirizzi.id, indirizzi.longitudine, indirizzi.latitudine, '.
-            'concat_ws( " ", anagrafica.denominazione, anagrafica.cognome, anagrafica.nome ) AS contatto, '.
-            'tipologie_indirizzi.nome AS tipologia, '.
-            'indirizzi.indirizzo, indirizzi.civico, indirizzi.cap, '.
-            'comuni.nome AS comune, provincie.sigla AS provincia '.
-            'FROM indirizzi '.
-            'INNER JOIN anagrafica_indirizzi ON anagrafica_indirizzi.id_indirizzo = indirizzi.id '.
-            'INNER JOIN anagrafica ON anagrafica.id = anagrafica_indirizzi.id_anagrafica '.
-            'INNER JOIN comuni ON comuni.id = indirizzi.id_comune '.
-            'INNER JOIN provincie ON provincie.id = comuni.id_provincia '.
-            'LEFT JOIN tipologie_indirizzi ON tipologie_indirizzi.id = anagrafica_indirizzi.id_tipologia '.
-            $join.
-            ( ( ! empty( $where ) ) ? ' WHERE '.$where. ' ' : NULL ).
-            'ORDER BY anagrafica.denominazione, anagrafica.cognome, anagrafica.nome ',
-            $params
-        );
+    // se non ci sono indirizzi non c'è niente da esportare
+    if( empty( $indirizzi ) ) {
+        buildText( 'nessun risultato per la ricerca effettuata' );
+    }
 
-		// debug
-//			 die( 'risultato: '.print_r( $ct['fatturati'], true ) );
-//			 die( print_r( 'where: '.$where)  );
-//			 die( print_r($params,true) );
-//			 die( print_r($_REQUEST,true) );
-//			 die( 'fatturati: '.print_r( $ct['fatturati'], true ) );
-		    // se sono presenti dati
+    // intestazione del CSV
+    $csv = array( array( 'contatto', 'tipologia', 'indirizzo', 'civico', 'cap', 'comune', 'provincia', 'latitudine', 'longitudine' ) );
 
-        // esportazione
-		if( ! empty( $ct['anagrafica'] ) ) {
+    // una riga per ogni indirizzo, con le colonne nell'ordine della SELECT
+    foreach( $indirizzi as $indirizzo ) {
+        $csv[] = array_values( $indirizzo );
+    }
 
-            // debug
-            // die( print_r($ct['anagrafica'] ) );
-
-			header('Content-Type: text/csv');
-			header('Content-Disposition: attachment; filename="esportazione contatti mail.csv"');
-
-			$csv[0] = array( 'contatto', 'tipologia', 'indirizzo', 'civico', 'cap', 'comune', 'provincia', 'latitudine', 'longitudine' );
-
-            foreach($ct['anagrafica'] as $anagrafica ) {
-
-                $csv[] = array(
-                    $anagrafica['contatto'],
-                    $anagrafica['tipologia'],
-                    $anagrafica['indirizzo'],
-                    $anagrafica['civico'],
-                    $anagrafica['cap'],
-                    $anagrafica['comune'],
-                    $anagrafica['provincia'],
-                    $anagrafica['latitudine'],
-                    $anagrafica['longitudine']
-                ); 
-
-			}
-
-			$fp = fopen('php://output', 'wb');
-			foreach ($csv as $line) {fputcsv($fp, $line, ',', '"', '\\');}
-			fclose($fp);
-
-
-			} else { buildText( 'nessun risultato per la ricerca effettuata' ); }
-
-		
-
-	} else {
-
-	    // errore
-		buildText( 'non autorizzato' );
-
-	}
+    // output
+    header( 'Content-Type: text/csv' );
+    header( 'Content-Disposition: attachment; filename="esportazione contatti mail.csv"' );
+    $fp = fopen( 'php://output', 'wb' );
+    foreach( $csv as $riga ) {
+        fputcsv( $fp, $riga, ',', '"', '\\' );
+    }
+    fclose( $fp );
