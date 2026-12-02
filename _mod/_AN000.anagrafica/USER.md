@@ -110,6 +110,12 @@ Servono a due cose: cercare un recapito quando non si sa a chi appartiene, e ten
 tendine che compaiono nelle schede. Toccare una tipologia o un ruolo cambia ciò che vedono **tutti**,
 quindi è un lavoro da fare di rado e con un motivo.
 
+La linguetta **da normalizzare** elenca gli indirizzi scritti in una riga sola, tipicamente arrivati da
+un'importazione, che l'applicazione non è ancora riuscita a collegare a un comune. Ci prova da sola a
+intervalli regolari; quando non ci riesce ( comune scritto male, o con lo stesso nome in più province )
+l'indirizzo resta in elenco. Basta aprirlo e correggerlo: al salvataggio torna in coda e al giro dopo
+viene sistemato.
+
 ## quello che questo capitolo non dice ancora
 
 - le **azioni rapide** della colonna *azioni* dell'elenco, una per una;

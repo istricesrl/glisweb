@@ -8,17 +8,35 @@
 
 ## i file del modulo
 
+### /_mod/_AN000.anagrafica/_src/_api/_task/_anagrafica.indirizzi.normalizzazione.php
+Normalizza una riga di `anagrafica_indirizzi` per giro, fra quelle con l'indirizzo scritto in linea e senza `id_indirizzo`:
+ne ricava il comune, cerca o crea la riga in `indirizzi` e la collega. Il campo `indirizzo` importato si legge nel formato
+`indirizzo | civico | località | cap | comune [ | [ provincia | ] stato ]`, altrimenti valgono i campi in linea. Una riga
+che non si riesce a normalizzare viene marcata in `note_elaborazione` col motivo e non si riprende più finché l'indirizzo
+non cambia; con `?id=<id>` il task lavora su quella riga sola, anche se marcata. Pensato per il cron. Viene dal task
+omonimo della radice di oldstable. Lo verifica `_usr/_test/_tests/backend/anagraficaIndirizziNormalizzazioneCest.php`.
+
 ### /_mod/_AN000.anagrafica/_src/_api/_task/_anagrafica.view.static.popolazione.php
 Questo task si occupa di ripopolare la view static dell'anagrafica.
 
 ### /_mod/_AN000.anagrafica/_src/_inc/_controllers/_anagrafica.finally.php
 Questa controller viene eseguita al finally di ogni elaborazione dell'entità anagrafica.
 
+### /_mod/_AN000.anagrafica/_src/_inc/_controllers/_anagrafica.indirizzi.before.php
+Controller before di `anagrafica_indirizzi`: quando l'indirizzo cambia, o la riga è nuova, azzera `note_elaborazione`,
+così il task di normalizzazione riprende la riga che aveva marcato. Non interviene se chi scrive valorizza già
+`note_elaborazione`, che è il caso del task stesso.
+
 ### /_mod/_AN000.anagrafica/_src/_inc/_macro/_anagrafica.archivio.anagrafica.indirizzi.form.php
 Questa è la macro della pagina di gestione degli indirizzi.
 
 ### /_mod/_AN000.anagrafica/_src/_inc/_macro/_anagrafica.archivio.anagrafica.indirizzi.form.tools.php
 Questa è la macro della pagina strumenti della gestione degli indirizzi.
+
+### /_mod/_AN000.anagrafica/_src/_inc/_macro/_anagrafica.archivio.anagrafica.indirizzi.normalizzazione.view.php
+Questa è la macro della view degli indirizzi da normalizzare: le righe di `anagrafica_indirizzi` con l'indirizzo in linea
+e senza `id_indirizzo`, comprese quelle che il task ha marcato. Viene da `_indirizzi.normalizzazione.view.php` del
+modulo legacy `_0010.anagrafica`.
 
 ### /_mod/_AN000.anagrafica/_src/_inc/_macro/_anagrafica.archivio.anagrafica.indirizzi.view.php
 Questa è la macro della view degli indirizzi.

@@ -260,6 +260,7 @@
                                                             'anagrafica.archivio.url.view',
                                                             'anagrafica.archivio.iban.view',
                                                             'anagrafica.archivio.anagrafica.indirizzi.view',
+                                                            'anagrafica.archivio.anagrafica.indirizzi.normalizzazione.view',
                                                             'anagrafica.archivio.tipologie.anagrafica.view',
                                                             'anagrafica.archivio.ruoli.anagrafica.view',
                                                             'anagrafica.archivio.tools' ) ),
@@ -351,6 +352,18 @@
         'parent'            => array( 'id'        => 'anagrafica.archivio' ),
         'template'            => array( 'path'    => '_src/_tpl/_athena/', 'schema' => 'default.view.twig' ),
         'macro'                => array( $m . '_src/_inc/_macro/_anagrafica.archivio.anagrafica.indirizzi.view.php' ),
+        'auth'                => array( 'groups'    => array(    'roots', 'staff' ) ),
+        'etc'                => array( 'tabs'    => 'anagrafica.archivio' )
+    );
+
+    // anagrafica archivio indirizzi da normalizzare
+    $p['anagrafica.archivio.anagrafica.indirizzi.normalizzazione.view'] = array(
+        'sitemap'            => false,
+        'title'                => array( $l        => 'archivio indirizzi da normalizzare' ),
+        'h1'                => array( $l        => 'da normalizzare' ),
+        'parent'            => array( 'id'        => 'anagrafica.archivio' ),
+        'template'            => array( 'path'    => '_src/_tpl/_athena/', 'schema' => 'default.view.twig' ),
+        'macro'                => array( $m . '_src/_inc/_macro/_anagrafica.archivio.anagrafica.indirizzi.normalizzazione.view.php' ),
         'auth'                => array( 'groups'    => array(    'roots', 'staff' ) ),
         'etc'                => array( 'tabs'    => 'anagrafica.archivio' )
     );
