@@ -24,7 +24,8 @@ pagamenti ( queste ultime due come righe e pagamenti aggiunti a un documento esi
    campi di testo si possono usare le variabili Twig della data dell'oggetto ( `{{ dt.now.nome_mese }} {{ dt.now.anno }}` )
    e, nell'importo dei pagamenti, `{{ dt.articoli.totale }}`, il totale ivato delle righe;
 3. il cron crea gli oggetti scaduti a ogni passata ( terzo blocco di `_src/_api/_cron.php` ); dalla scheda strumenti li si
-   può creare subito, fermare la pianificazione a una data o ripianificarla: dopo aver cambiato periodicità, giorni o
+   può creare subito, fermare la pianificazione a una data, pulirla cancellando gli oggetti creati fra due date ( ed
+   eventualmente eliminarla ) o ripianificarla: dopo aver cambiato periodicità, giorni o
    modello, "ripianifica" cancella gli oggetti dalla data indicata in poi non ancora lavorati e li ricrea secondo i
    parametri nuovi ( i documenti non si cancellano mai: i nuovi partono dopo l'ultimo esistente ); la scheda oggetti
    creati li elenca, ciascuno con il link al suo form nel modulo che lo gestisce.
@@ -80,6 +81,10 @@ duplicazione restano come sono.
 Questo task crea una pianificazione che ha per modello un oggetto esistente: un documento con le sue righe e i suoi
 pagamenti, un'attività, una todo.
 
+### /_mod/_PI000.pianificazioni/_src/_api/_task/_pianificazioni.clean.php
+Questo task cancella gli oggetti creati da una pianificazione, tutti o quelli delle ripetizioni fra due date, ed
+eventualmente elimina la pianificazione; i documenti non li cancella mai. Lo chiama il modal pulisci.
+
 ### /_mod/_PI000.pianificazioni/_src/_api/_task/_pianificazioni.populate.php
 Questo task crea gli oggetti di una pianificazione: quella indicata con `id`, oppure la prima scaduta. Lo include
 anche il blocco delle pianificazioni di `_src/_api/_cron.php`, una volta per ogni pianificazione scaduta.
@@ -132,6 +137,9 @@ Questa libreria contiene le funzioni che calcolano le date ancora da creare e cr
 
 ### /_mod/_PI000.pianificazioni/_src/_tpl/_athena/inc/pianificazioni.form.tools.modal.ferma.twig
 Questo è il modal con cui si ferma una pianificazione.
+
+### /_mod/_PI000.pianificazioni/_src/_tpl/_athena/inc/pianificazioni.form.tools.modal.pulisci.twig
+Questo è il modal con cui si puliscono gli oggetti di una pianificazione fra due date, ed eventualmente la si elimina.
 
 ### /_mod/_PI000.pianificazioni/_src/_tpl/_athena/inc/pianificazioni.form.tools.modal.ripianifica.twig
 Questo è il modal con cui si ripianifica una pianificazione da una data.
