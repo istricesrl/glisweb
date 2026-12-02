@@ -204,11 +204,13 @@ Prossimi passi suggeriti:
   1. Edita src/config.yaml e imposta i domini reali (PROD/TEST/DEV) e il nome del database.
   2. Crea src/shadow.yaml con le credenziali reali (NON committarlo). Per partire da un esempio:
        bash .claude/skills/glisweb/bootstrap.sh --with-shadow
-  3. Installa le dipendenze:
+  3. Crea database e utente del profilo e applica lo schema ( legge config e shadow ):
+       sudo _src/_sh/_mysql.install.sh DEV
+  4. Installa le dipendenze:
        composer update
-  4. In produzione, imposta i permessi sicuri:
+  5. In produzione, imposta i permessi sicuri:
        sudo _src/_sh/_lamp.permissions.secure.sh
-  5. Verifica che tutto funzioni con uno smoke test:
+  6. Verifica che tutto funzioni con uno smoke test:
        export SMOKE_BASE_URL=https://<sito> && _src/_sh/_smoke.curl.sh init && _src/_sh/_smoke.curl.sh status /
 
 Manuale operativo completo: _etc/_claude/_claude.framework.md
