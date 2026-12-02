@@ -28,7 +28,11 @@
      * ---------------------------------|---------------------------------------------------------------
      * getPagePermission()              | verifica se l'utente ha i permessi per accedere a una pagina
      * getAclPermission()               | verifica se l'utente ha i permessi per effettuare un'azione su una tabella
-     * 
+     * getPrivilege()                   | verifica se l'utente ha un privilegio
+     * checkTaskPrivilege()             | protegge un task o una stampa, interrompendo l'esecuzione se i privilegi non bastano
+     * getTaskLoginRedirect()           | restituisce la pagina dove mandare a fare il login un anonimo che apre un task dal browser
+     * getLoginRitorno()                | restituisce, togliendolo dalla sessione, l'URL dove tornare dopo il login
+     *
      * funzioni per i diritti
      * ----------------------
      * Queste funzioni riguardano specificamente le operazioni di verifica dei diritti degli utenti.
@@ -632,6 +636,12 @@
      * interazione con l'interfaccia ( popup.dismiss, bookmark.* ), che deve poter lanciare
      * qualunque utente collegato.
      *
+     * Dal 2026-12-02 un anonimo che apre il task navigando dal browser ( tipicamente una stampa
+     * aperta con la sessione scaduta ) non riceve il 403 ma viene rimandato alla pagina da cui e'
+     * partito, che essendo riservata gli mostra il login; dopo il login _210.auth.php lo riporta
+     * qui ( vedi getTaskLoginRedirect() e getLoginRitorno() ). Prima l'utente vedeva il JSON
+     * 'privilegi insufficienti' e pensava a un problema di permessi, mentre bastava ricollegarsi.
+     *
      * @param       string      $p      codice del privilegio richiesto, oppure NULL
      *
      * @return      boolean             true se l'esecuzione puo' proseguire
@@ -649,6 +659,24 @@
             return true;
         }
 
+        // anonimo che naviga dal browser: lo si manda a fare il login e si ricorda dove tornare
+        $login = getTaskLoginRedirect();
+        if( $login !== NULL ) {
+
+            // ritorno dopo il login
+            $_SESSION['ritorno'] = array( 'url' => $_SERVER['REQUEST_URI'], 'timestamp' => time() );
+
+            // log
+            logger( 'sessione assente per il task ' . $_SERVER['REQUEST_URI'] . ', rimando al login su ' . $login, 'auth', LOG_NOTICE );
+
+            // redirect
+            header( 'Location: ' . $login, true, 302 );
+
+            // interruzione
+            exit;
+
+        }
+
         // log
         logger( 'privilegi insufficienti per il task ' . ( $_SERVER['REQUEST_URI'] ?? '' ) . ' ( richiesto: ' . ( $p ?? 'sessione autenticata' ) . ' )', 'security', LOG_WARNING );
 
@@ -660,5 +688,96 @@
 
         // interruzione
         exit;
+
+    }
+
+    /**
+     * questa funzione restituisce la pagina dove mandare a fare il login un anonimo che ha aperto un task dal browser
+     *
+     * Il framework non ha una pagina di login: le pagine riservate mostrano il form alla loro stessa URL,
+     * con il template della loro area ( /admin, /app... ). La pagina giusta e' quindi quella da cui e'
+     * partita la richiesta, cioe' il Referer, che e' riservata e mostra il login.
+     *
+     * Restituisce NULL, e il task risponde 403 come prima, se:
+     * - l'utente e' collegato: gli manca il privilegio, non la sessione;
+     * - la richiesta non e' una navigazione del browser ( XHR, Accept senza text/html, Sec-Fetch-Mode
+     *   diverso da navigate ): a uno script serve il 403 JSON, non un redirect;
+     * - il Referer manca, non e' http/https, e' di un altro host ( niente redirect verso fuori ) o e'
+     *   la richiesta stessa ( niente loop ).
+     *
+     * @return      string|NULL         l'URL del Referer, oppure NULL se non si deve rimandare al login
+     *
+     */
+    function getTaskLoginRedirect() {
+
+        // utente collegato: manca il privilegio, non la sessione
+        if( ! empty( $_SESSION['account']['gruppi'] ) ) {
+            return NULL;
+        }
+
+        // chiamata da script
+        if( strtolower( $_SERVER['HTTP_X_REQUESTED_WITH'] ?? '' ) === 'xmlhttprequest' ) {
+            return NULL;
+        }
+
+        // il client non vuole HTML
+        if( strpos( $_SERVER['HTTP_ACCEPT'] ?? '', 'text/html' ) === false ) {
+            return NULL;
+        }
+
+        // i browser moderni dichiarano se e' una navigazione
+        if( isset( $_SERVER['HTTP_SEC_FETCH_MODE'] ) && $_SERVER['HTTP_SEC_FETCH_MODE'] !== 'navigate' ) {
+            return NULL;
+        }
+
+        // Referer
+        $referer = $_SERVER['HTTP_REFERER'] ?? '';
+        $parti = parse_url( $referer );
+
+        // Referer assente o non web
+        if( empty( $parti['host'] ) || ! in_array( strtolower( $parti['scheme'] ?? '' ), array( 'http', 'https' ), true ) ) {
+            return NULL;
+        }
+
+        // Referer di un altro host
+        if( strtolower( $parti['host'] ) !== strtolower( preg_replace( '/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '' ) ) ) {
+            return NULL;
+        }
+
+        // Referer uguale alla richiesta
+        if( ( $parti['path'] ?? '/' ) . ( isset( $parti['query'] ) ? '?' . $parti['query'] : '' ) === ( $_SERVER['REQUEST_URI'] ?? '' ) ) {
+            return NULL;
+        }
+
+        // pagina del login
+        return $referer;
+
+    }
+
+    /**
+     * questa funzione restituisce l'URL dove tornare dopo il login, togliendolo dalla sessione
+     *
+     * L'URL lo scrive checkTaskPrivilege() da REQUEST_URI, mai da un parametro della richiesta, quindi
+     * e' sempre un percorso di questo sito. Vale mezz'ora: chi non si collega subito e lo fa piu' tardi
+     * per altri motivi non deve trovarsi davanti una stampa che non ricorda di aver chiesto.
+     *
+     * @return      string|NULL         l'URL di ritorno, oppure NULL se non c'e' o e' scaduto
+     *
+     */
+    function getLoginRitorno() {
+
+        // ritorno salvato
+        $ritorno = $_SESSION['ritorno'] ?? NULL;
+
+        // si usa una volta sola
+        unset( $_SESSION['ritorno'] );
+
+        // ritorno assente, malformato o scaduto
+        if( empty( $ritorno['url'] ) || ! is_string( $ritorno['url'] ) || substr( $ritorno['url'], 0, 1 ) !== '/' || substr( $ritorno['url'], 0, 2 ) === '//' || time() - (int) ( $ritorno['timestamp'] ?? 0 ) > 1800 ) {
+            return NULL;
+        }
+
+        // URL di ritorno
+        return $ritorno['url'];
 
     }

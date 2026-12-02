@@ -869,6 +869,21 @@
 
                 // print_r( $cf['auth']['index'] );
 
+                // ritorno al task ( p.es. una stampa ) che aveva rimandato al login, solo per i login interattivi ( vedi checkTaskPrivilege() )
+                if( ! defined( 'LOGIN_VIA_API' ) && ! defined( 'LOGIN_VIA_HTTP_HEADER' ) && empty( $_REQUEST['j'] ) ) {
+
+                    // URL di ritorno
+                    $ritorno = getLoginRitorno();
+
+                    // redirect
+                    if( $ritorno !== NULL ) {
+                        logger( 'ritorno dopo il login a ' . $ritorno, 'auth', LOG_NOTICE );
+                        header( 'Location: ' . $ritorno, true, 302 );
+                        exit;
+                    }
+
+                }
+
             }
 
         } else {
