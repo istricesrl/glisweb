@@ -28,7 +28,7 @@
      * `DELETE FROM <tabella>` fanno subito `OPTIMIZE TABLE <tabella>`: quelli sono svuotamenti
      * TOTALI, e l'optimize su una tabella diventata vuota non costa niente. Sulle cancellazioni
      * parziali la stessa mossa e' una ricostruzione piena, ed e' il motivo per cui il framework
-     * non la fa in `_job.clean.php`.
+     * non la fa in `_job.clean.completed.php`.
      *
      * DUE SOGLIE, E SERVONO ENTRAMBE. Da sole non dicono niente: il 60% di spazio libero su una
      * tabella da 2 MB non vale un intervento, e 200 MB liberi su un file da 20 GB sono fisiologici.
