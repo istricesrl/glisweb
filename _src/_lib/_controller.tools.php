@@ -902,6 +902,63 @@
                  */
                 $sb = $i['__status__'] ?? NULL;
 
+                /**
+                 * i codici al posto degli id
+                 * --------------------------
+                 * In scrittura un campo codice_<tabella> vale come id_<tabella>, se la tabella gestita ha la colonna
+                 * id_<tabella> e non ha una colonna codice_<tabella> sua, e se <tabella> ha la colonna codice: il
+                 * codice si traduce nell'id della riga di <tabella> che lo porta. Sostituisce i controller before che
+                 * su glisweb facevano la stessa cosa tabella per tabella, solo per codice_anagrafica ( 02/12/2026 ).
+                 *
+                 * Un codice che non si trova blocca la scrittura con stato 400 e il motivo in __err__, come un
+                 * controller before: scrivere la riga con l'id a NULL la attaccherebbe a niente senza dirlo. Lo stesso
+                 * se il codice lo portano più righe ( non tutte le tabelle lo tengono unico, p.es. in iva è la natura
+                 * dell'operazione ) e se nel blocco dati ci sono sia il codice sia l'id. Un codice vuoto si toglie e basta, e l'id resta
+                 * quello che era. Tutto questo avviene prima dei controller before, che trovano già l'id.
+                 *
+                 */
+
+                // traduzione dei codici in id
+                if( in_array( strtoupper( $a ), array( METHOD_POST, METHOD_PUT, METHOD_REPLACE, METHOD_UPDATE ), true ) ) {
+                    foreach( $ks as $kc ) {
+                        $tc = substr( $kc, 7 );
+                        if( substr( $kc, 0, 7 ) == 'codice_' && preg_match( '/^[a-z0-9_]+$/', $tc )
+                            && isFieldPresent( $mc, $c, $t, 'id_' . $tc ) && ! isFieldPresent( $mc, $c, $t, $kc )
+                            && isFieldPresent( $mc, $c, $tc, 'codice' ) ) {
+                            $vc = $vs[ $kc ]['s'];
+                            $ec = NULL;
+                            unset( $vs[ $kc ] );
+                            removeFromArray( $ks, $kc );
+                            if( $vc === NULL || $vc === '' ) {
+                                continue;
+                            }
+                            if( isset( $vs[ 'id_' . $tc ]['s'] ) && $vs[ 'id_' . $tc ]['s'] !== '' ) {
+                                $ec = $kc . ' e id_' . $tc . ' insieme';
+                            } else {
+                                // il nome della tabella si può interpolare: isFieldPresent() l'ha trovata fra quelle del database
+                                $ic = mysqlQuery( $c, 'SELECT id FROM `' . $tc . '` WHERE codice = ? LIMIT 2', array( array( 's' => $vc ) ) );
+                                if( empty( $ic ) ) {
+                                    $ec = $kc . ' ' . $vc . ' non trovato in ' . $tc;
+                                } elseif( count( $ic ) > 1 ) {
+                                    $ec = $kc . ' ' . $vc . ' non univoco in ' . $tc;
+                                } else {
+                                    $vs[ 'id_' . $tc ] = array( 's' => $ic[0]['id'] );
+                                    if( ! in_array( 'id_' . $tc, $ks ) ) {
+                                        $ks[] = 'id_' . $tc;
+                                    }
+                                }
+                            }
+                            if( $ec !== NULL ) {
+                                logWrite( "scrittura di $t bloccata: " . $ec, 'controller', LOG_WARNING );
+                                $i['__err__'] = $ec;
+                                $i['__status__'] = 400;
+                                $a = '';
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 // controller pre query (before)
                 $cn = 'before.php';
                 $ct = array_merge(
