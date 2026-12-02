@@ -66,12 +66,43 @@
      *
      * Redis
      * -----
-     * Il framework utilizza Redis per memorizzare i dati delle sessioni.
-     * 
-     * 
-     * [...]
+     * Il framework utilizza Redis per memorizzare i dati delle sessioni ( _050.session.php ) e, quando c'è, per le
+     * informazioni di autenticazione dei runlevel 200; la connessione la apre _045.cache.php con Predis. Le chiavi sono le
+     * stesse di memcache:
+     *
+     * chiave                       | dettagli
+     * -----------------------------|-------------------------------------------------------------------------------
+     * servers.<nome>.address       | l'indirizzo del server redis
+     * servers.<nome>.port          | la porta del server redis ( di solito 6379 )
+     * servers.<nome>.db            | il database redis da usare; se manca vale 0
+     * servers.<nome>.ttl           | la durata predefinita delle chiavi in secondi ( REDIS_DEFAULT_TTL ); se manca
+     *                              | vale 3600
+     * profiles.<STATO>.servers     | l'elenco dei nomi dei server da usare nell'ambiente STATO
+     *
+     * I profili dello standard sono vuoti: senza server le sessioni restano a memcache o al file system. Lo si accende
+     * nella configurazione del progetto, ad esempio in src/config.yaml:
+     *
+     * redis:
+     *   servers:
+     *     default:
+     *       address: "127.0.0.1"
+     *       port: "6379"
+     *   profiles:
+     *     DEV:
+     *       servers:
+     *         - "default"
+     *     PROD:
+     *       servers:
+     *         - "default"
+     *
+     * Sul server conviene limitare la memoria e far scartare le chiavi meno usate, in redis.conf:
+     *
      * maxmemory \<N\>gb
      * maxmemory-policy allkeys-lru
+     *
+     * NOTA la connessione non passa password, quindi per questa chiave non c'è niente da mettere in src/shadow.yaml e
+     * il server redis deve ascoltare solo in locale; se la libreria Predis non è installata la connessione non si apre
+     * e resta solo una riga di log.
      * 
      * 
      * 
