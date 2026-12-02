@@ -32,10 +32,37 @@
      *
      * Memcache
      * --------
-     * Il framework utilizza Memcache per memorizzare i dati delle elaborazioni.
+     * Il framework utilizza Memcache per memorizzare i dati delle elaborazioni ( l'albero delle pagine, le query, gli
+     * indici ); le funzioni di lettura e scrittura sono in _src/_lib/_memcache.utils.php. Si dichiarano i server
+     * disponibili e, per ogni ambiente, quali usare: il runlevel 045 si collega a tutti quelli del profilo corrente e
+     * prende come connessione di default il primo che risponde.
      *
+     * chiave                       | dettagli
+     * -----------------------------|-------------------------------------------------------------------------------
+     * servers.<nome>.address       | l'indirizzo del server memcached
+     * servers.<nome>.port          | la porta del server memcached ( di solito 11211 )
+     * servers.<nome>.ttl           | la durata predefinita delle chiavi in secondi ( MEMCACHE_DEFAULT_TTL ); se
+     *                              | manca vale 0, e le chiavi non scadono
+     * profiles.<STATO>.servers     | l'elenco dei nomi dei server da usare nell'ambiente STATO
      *
+     * I profili dello standard sono vuoti: senza server il framework lavora senza memcache. Lo si accende nella
+     * configurazione del progetto, ad esempio in src/config.yaml:
      *
+     * memcache:
+     *   servers:
+     *     default:
+     *       address: "127.0.0.1"
+     *       port: "11211"
+     *   profiles:
+     *     TEST:
+     *       servers:
+     *         - "default"
+     *     PROD:
+     *       servers:
+     *         - "default"
+     *
+     * NOTA memcached non chiede credenziali, quindi per questa chiave non c'è niente da mettere in src/shadow.yaml; le
+     * chiavi di siti diversi sullo stesso server sono tenute separate da MEMCACHE_UNIQUE_SEED ( vedi sotto ).
      *
      * Redis
      * -----
