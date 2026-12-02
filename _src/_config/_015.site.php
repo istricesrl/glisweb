@@ -45,7 +45,8 @@
     /**
      * integrazione della configurazione da file Json/Yaml
      * ===================================================
-     * In questa sezione l'array $cf['sites'] viene integrato con le direttive dei file di configurazione JSON/YAML.
+     * In questa sezione l'array $cf['sites'] viene integrato con le direttive dei file di configurazione JSON/YAML;
+     * le chiavi che si possono configurare sono descritte in _src/_config/_010.site.php.
      * 
      */
 
