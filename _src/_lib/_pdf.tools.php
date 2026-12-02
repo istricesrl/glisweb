@@ -48,11 +48,13 @@
      *
      * costanti
      * ========
-     * Questa libreria non definisce costanti proprie, ma utilizza le costanti di TCPDF PDF_FONT_MONOSPACED e PDF_IMAGE_SCALE_RATIO.
+     * Questa libreria non definisce costanti proprie, ma utilizza le costanti di TCPDF PDF_FONT_MONOSPACED e
+     * PDF_IMAGE_SCALE_RATIO.
      *
      * funzioni
      * ========
-     * Le funzioni di questa libreria sono divise in gruppi in base al lavoro che svolgono; nei paragrafi successivi le analizzeremo nel dettaglio.
+     * Le funzioni di questa libreria sono divise in gruppi in base al lavoro che svolgono; nei paragrafi successivi le
+     * analizzeremo nel dettaglio.
      *
      * funzioni di inizializzazione
      * ----------------------------
@@ -135,11 +137,14 @@
      * data             | autore               | descrizione
      * -----------------|----------------------|---------------------------------------------------------------
      * 2026-09-24       | Fabio Mosti          | documentazione
+     * 2026-12-02       | Fabio Mosti          | portata su latest
      *
      * licenza
      * =======
      * Questa libreria fa parte del progetto GlisWeb (https://github.com/istricesrl/glisweb) ed è distribuita
      * sotto licenza Open Source. Fare riferimento alla pagina GitHub del progetto per i dettagli.
+     *
+     * @file
      *
      */
 
@@ -225,7 +230,7 @@
             ( isset( $info['lines'] ) ) ? $info['lines'] : array()
         );
 
-            // bordi delle celle
+        // bordi delle celle
         $info['cell'] = array_replace(
             array(
                 'thick'     => array( 'B' => array( 'width' => .2, 'color' => $info['colors']['nero'] ) ),
@@ -255,13 +260,13 @@
             $pdf->SetFooterMargin( 0 );
         }
 
-        // set default monospaced font
+        // font a spaziatura fissa di default
         $pdf->SetDefaultMonospacedFont( PDF_FONT_MONOSPACED );
 
-        // set auto page breaks
+        // salto pagina automatico
         $pdf->SetAutoPageBreak( true );
 
-        // set image scale factor (fattore di conversione da pixel a millimetri)
+        // fattore di conversione delle immagini da pixel a millimetri
         $pdf->setImageScale( PDF_IMAGE_SCALE_RATIO );
 
         // imposto lo stile di default
@@ -998,7 +1003,8 @@
      *
      * @param       array       $etichetta      la configurazione dell'etichetta
      *
-     * @return      array                       le misure risolte, nella stessa struttura a gruppi ( formato, verticali, orizzontali, caratteri )
+     * @return      array                       le misure risolte, nella stessa struttura a gruppi ( formato, verticali,
+     *                                          orizzontali, caratteri )
      *
      */
     function scalaEtichetta( $etichetta ) {
