@@ -120,8 +120,10 @@
     /**
      * apre la connessione al database leggendo src/config.json e src/shadow.json
      *
-     * Le credenziali stanno in src/shadow.json ( è lì che le scrive _gw.config.sh ), il resto in
-     * src/config.json: si fondono come fa il framework, con shadow che vince su config. La porta è
+     * Le credenziali stanno in src/shadow.json, il resto in src/config.json: si fondono come fa il
+     * framework, con shadow che vince su config. Sulla linea oldstable lo shadow.json lo scrive
+     * _gw.config.sh; su latest la skill glisweb ( bootstrap.sh ) prepara invece src/shadow.yaml, che
+     * qui non si legge, quindi le credenziali vanno messe a mano in src/shadow.json. La porta è
      * facoltativa, come in _src/_config/_125.mysql.php: senza, il client usa la sua di default.
      *
      * @return  mysqli|bool                 la connessione, false se non si apre
