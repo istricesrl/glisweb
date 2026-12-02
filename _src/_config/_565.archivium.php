@@ -3,15 +3,9 @@
     /**
      * server e profili Archivium
      *
-     *
-     *
-     *
-     *
-     *
-     *
-     *
-     * TODO documentare
-     *
+     * In questo file la configurazione Archivium viene integrata con quella dei file JSON/YAML e con il ramo archivium
+     * del sito corrente, e viene collegata la scorciatoia al profilo corrente; le chiavi che si possono configurare
+     * sono descritte in _src/_config/_560.archivium.php.
      *
      */
 
