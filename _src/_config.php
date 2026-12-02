@@ -1046,7 +1046,9 @@
     define( 'DIR_USR_CONFIG_APACHE2'                    , DIR_BASE . '_usr/_config/_apache2/' );
     define( 'DIR_USR_CONFIG_GIT'                        , DIR_BASE . '_usr/_config/_git/' );
     define( 'DIR_USR_CONFIG_JSON'                       , DIR_BASE . '_usr/_config/_json/' );
-    define( 'DIR_USR_CONFIG_JSON_EXAMPLES'              , DIR_BASE . '_usr/_config/_json/_examples/' );
+    // DIR_USR_CONFIG_JSON_EXAMPLES spenta il 02/12/2026: nessuno la usava, e la linea latest non ha gli example.*.json,
+    // perché l'esempio di configurazione di un ramo sta nel docblock del runlevel che lo legge
+    // define( 'DIR_USR_CONFIG_JSON_EXAMPLES'              , DIR_BASE . '_usr/_config/_json/_examples/' );
     define( 'DIR_USR_CONFIG_JSON_TEMPLATES'             , DIR_BASE . '_usr/_config/_json/_templates/' );
     define( 'DIR_USR_DATABASE'                          , DIR_BASE . '_usr/_database/');
     define( 'DIR_USR_DATABASE_PATCH'                    , DIR_BASE . '_usr/_database/_patch/');
