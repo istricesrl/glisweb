@@ -57,4 +57,19 @@ class controllerToolsCest
         $I->see('ordine delle sottoform: 15, 20, 30');
     }
 
+    // controller() -> il finally di anagrafica_categorie aggiorna anagrafica_view_static su inserimento, spostamento ( anche l'anagrafica di prima ) e cancellazione
+    public function vistaStaticaCategorie(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_controller.tools/_controller.04.php');
+        $I->dontSee('segreto di importazione assente');
+        $I->dontSee('modulo anagrafica non attivo');
+        $I->dontSee('serve almeno una categoria di anagrafica');
+        $I->see('inserimento: 200');
+        $I->see("dopo l'inserimento: A con, B senza");
+        $I->see('spostamento: 200');
+        $I->see('dopo lo spostamento: A senza, B con');
+        $I->see('cancellazione: 200');
+        $I->see('dopo la cancellazione: A senza, B senza');
+    }
+
 }
