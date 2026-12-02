@@ -36,45 +36,14 @@
      *
      * funzione                         | descrizione
      * ---------------------------------|---------------------------------------------------------------
- * googleGetAccessToken()           | abbozzo non funzionante, vedi il suo docblock
-     * yt_api_get()                     | legge un URL delle API di YouTube con una GET
+ * yt_api_get()                     | legge un URL delle API di YouTube con una GET
+     *
+     * dipendenze
+     * ==========
+     * Questa libreria usa l'estensione cURL di PHP; durante i test automatici la chiamata verso un host deviato passa
+     * dal finto REST, con restMockUrl() di _src/_lib/_rest.tools.php ( vedi _src/_config/_595.rest.php ).
      *
      */
-
-    /**
-     * abbozzo non funzionante del token OAuth di Google
-     *
-     * Il corpo è commentato e la funzione stampa con print_r() una variabile mai definita; nessun file del framework o
-     * dei progetti la chiama. Per ottenere un refresh token vedi la NOTA in testata.
-     *
-     * @param       array       $app        l'applicazione Google, con le chiavi id e secret
-     *
-     */
-    function googleGetAccessToken( $app ) {
-/*
-        // chiamata
-        $result = restCall(
-            'https://accounts.google.com/o/oauth2/v2/auth',
-            METHOD_GET,
-            array(
-                'client_id' => $app['id'],
-                'client_secret' => $app['secret'],
-                'auth_code' => '',
-                'grant_type' => 'authorization_code',
-                'response_type' => 'application/json'
-            ),
-            'query',
-            MIME_APPLICATION_JSON,
-            $status,
-            array(),
-            NULL,
-            NULL,
-            $error
-        );
-*/
-        print_r( $result );
-
-    }
 
     /**
      * legge un URL delle API di YouTube con una GET
@@ -87,23 +56,34 @@
      * list( $code, $body, $err ) = yt_api_get( 'https://www.googleapis.com/youtube/v3/videos?id=' . $id . '&part=snippet&key=' . $key );
      * @endcode
      *
+     * Durante i test automatici l'URL verso un host deviato viene riscritto verso il finto REST, come fa restCall().
+     *
      * @param       string      $url            l'URL da leggere, con parametri e chiave API
      * @param       integer     $timeoutSec     il limite di tempo in secondi, per la connessione e per la risposta
      *
      * @return      array                       codice HTTP ( 0 se la chiamata non è partita ), corpo ed errore di cURL
      *
      */
-    function yt_api_get($url, $timeoutSec = 5) {
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => $timeoutSec,
-        CURLOPT_TIMEOUT => $timeoutSec,
-    ]);
-    $body = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err  = curl_error($ch);
-    curl_close($ch);
+    function yt_api_get( $url, $timeoutSec = 5 ) {
 
-    return [$code, $body, $err];
-}
+        // finto REST dei test
+        if( defined( 'REST_MOCK_URL' ) && defined( 'REST_MOCK_HOSTS' ) ) {
+            $url = restMockUrl( $url, REST_MOCK_URL, REST_MOCK_HOSTS );
+        }
+
+        // chiamata
+        $ch = curl_init( $url );
+        curl_setopt_array( $ch, array(
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => $timeoutSec,
+            CURLOPT_TIMEOUT => $timeoutSec
+        ) );
+        $body = curl_exec( $ch );
+        $code = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+        $err = curl_error( $ch );
+        curl_close( $ch );
+
+        // risultato
+        return array( $code, $body, $err );
+
+    }
