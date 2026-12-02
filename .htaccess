@@ -210,6 +210,10 @@ AddType image/webp .webp
     # che i browser moderni rifiutano di eseguire come script (rompe CKEditor, jQuery, ecc.)
     RewriteRule ^var/cache/js/* - [L,NC]
 
+    # copie minificate delle risorse CSS e JS interne e del template
+    # le scrive _src/_lib/_minify.tools.php; stessa whitelist delle due regole sopra, per lo stesso motivo
+    RewriteRule ^var/cache/min/* - [L,NC]
+
     ## SCORCIATOIE
     #
     # Queste regole hanno il solo scopo di accorciare il percorso verso determinati URL, per semplificare il lavoro degli utenti.

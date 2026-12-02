@@ -18,7 +18,8 @@
         "codeception/module-phpbrowser": "*",
         "codeception/module-asserts": "*",
         "league/commonmark": "^1.6 || ^2.10",
-        "codeception/module-webdriver": "*"
+        "codeception/module-webdriver": "*",
+        "matthiasmullie/minify": "^1.3"
     },
     "suggest": {
         "twig/extra-bundle": "*"

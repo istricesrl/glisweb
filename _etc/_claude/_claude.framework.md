@@ -519,6 +519,12 @@ quando `stackpath.bootstrapcdn.com` non rispondeva i siti su `_arianna` perdevan
 - **La copia locale perde il commento `sourceMappingURL`**: la source map non si copia, e il browser che la
   chiedesse in `var/cache/` prenderebbe un 403 dal `FilesMatch`. Quei 403 sui `.map` non danno punti al
   firewall ( `SECURITY_SOURCEMAP_PATHS` ).
+- **I CSS e JS locali dei tier `internal` e `template` si minificano** ( dal 02/12/2026, `matthiasmullie/minify`,
+  `_src/_lib/_minify.tools.php` ): in `TEST` e `PROD` si servono da `var/cache/min/`, in `DEV` no
+  ( `minify.profiles.<STATO>.attiva`, `_390.minify.php` ). La copia si rigenera da sola se l'originale è più
+  recente; se la libreria manca ( Composer non aggiornato ) la minificazione si spegne, se un file fallisce si
+  serve l'originale col log `speed`. Per generarle in anticipo: `_src/_sh/_files.minimize.sh`. ⚠ Un errore di
+  CSS o JS che c'è in produzione e non in sviluppo può venire da qui: si confronta con l'originale.
 
 ### Moduli (`_mod/` e `mod/`)
 
