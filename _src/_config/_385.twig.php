@@ -1,14 +1,11 @@
 <?php
 
     /**
+     * profilo corrente di Twig
      *
-     *
-     *
-     *
-     *
-     *
-     * TODO documentare
-     *
+     * In questo file la configurazione di Twig viene integrata con quella dei file JSON/YAML, viene collegato il
+     * profilo dello stato corrente e, se il profilo usa la cache, ne viene controllata la cartella; le chiavi che si
+     * possono configurare sono descritte in _src/_config/_380.twig.php.
      *
      */
 
