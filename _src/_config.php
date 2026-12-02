@@ -1651,6 +1651,27 @@
      * L'elenco dei moduli attivi si viene alla fine a trovare in $cf['mods']['active']['array'] e
      * a partire da questo array viene poi creato l'elenco statico $cf['mods']['active']['string']
      * 
+     * struttura della configurazione
+     * ------------------------------
+     * chiave                                | dettagli
+     * --------------------------------------|----------------------------------------------------------------------
+     * mods.active.array                     | array dei nomi dei moduli attivi, senza underscore ( AN000.anagrafica );
+     *                                       | se c'è, sostituisce per intero la scansione della cartella mod/
+     *
+     * ad esempio in src/config.json:
+     *
+     * "mods": {
+     *     "active": {
+     *         "array": [ "AN000.anagrafica", "CT000.contatti" ]
+     *     }
+     * }
+     *
+     * NOTA la chiave si legge solo da $cx, cioè dai file di configurazione del deploy, prima che vengano letti quelli
+     * dei moduli: un mod/<modulo>/src/config.yaml non può attivare o spegnere moduli. Senza la chiave i moduli attivi
+     * sono le sottocartelle di mod/. La chiave string, la costante MODULI_ATTIVI e
+     * le costanti DIR_MOD_ATTIVI_* sono derivate dall'array e non si configurano; per sapere se un modulo è attivo si
+     * usa checkMod(). Un modulo attivo vuole comunque il suo schema nel database.
+     * 
      */
 
     // array dei moduli attivi
