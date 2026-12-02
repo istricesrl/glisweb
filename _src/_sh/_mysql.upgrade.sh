@@ -104,7 +104,11 @@ echo "patch del database in $DOCROOT ( stato $STATO )"
 [ "$ESEGUI" = "1" ] && echo "  MODO: esecuzione" || echo "  MODO: solo elenco ( aggiungi --si per applicare )"
 echo
 
-php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP" "$DEST" "$FINO" <<'PHP'
+# NOTA da root PHP_ROOT_OK scavalca la guardia della CLI ( vedi _usr/_docs/_read/218.file.script.md ), che
+# altrimenti fermerebbe il PHP qui sotto e _deploy.run.sh, con deploy-mysql-patch, farebbe rollback; e' messo
+# qui e non nei chiamanti perche' copra tutti ( _gw.upgrade.sh, _deploy.run.sh, il lancio a mano; stesso
+# precedente in _docs.build.sh e _codeception.run.sh )
+PHP_ROOT_OK=1 php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP" "$DEST" "$FINO" <<'PHP'
 <?php
 
     list( , $docroot, $stato, $server, $esegui, $backup, $dest, $fino ) = $argv;

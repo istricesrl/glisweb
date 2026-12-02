@@ -84,4 +84,18 @@
 
         }
 
+        // gli script lanciati da root scavalcano la guardia del php-cli: senza PHP_ROOT_OK il PHP si ferma e il deploy fa rollback
+        public function phpDaRootScavalcaLaGuardia( UnitTester $I ) {
+
+            foreach( array( '_mysql.upgrade.sh', '_docs.build.sh' ) as $script ) {
+
+                $codice = file_get_contents( DIR_BASE . '_src/_sh/' . $script );
+
+                $I->assertDoesNotMatchRegularExpression( '/^\s*php\s/m', $codice, $script . ': php lanciato senza PHP_ROOT_OK=1' );
+                $I->assertMatchesRegularExpression( '/^\s*PHP_ROOT_OK=1 php\s/m', $codice, $script . ': manca PHP_ROOT_OK=1 davanti a php' );
+
+            }
+
+        }
+
     }
