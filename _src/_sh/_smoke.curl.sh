@@ -203,7 +203,7 @@ case "$cmd" in
         ## configurazione: stessa fusione minima di _mysql.upgrade.sh, json e yaml, shadow vince;
         ## i valori tornano separati da NUL, cosi' una password con spazi o virgolette non si rompe
         CONF=()
-        while IFS= read -r -d '' v; do CONF+=( "$v" ); done < <( php -r '
+        while IFS= read -r -d '' v; do CONF+=( "$v" ); done < <( PHP_ROOT_OK=1 php -r '
             function carica( $base ) {
                 $r = array();
                 $j = ( is_readable( $base . ".json" ) ) ? json_decode( file_get_contents( $base . ".json" ), true ) : NULL;

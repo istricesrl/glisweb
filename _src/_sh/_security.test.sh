@@ -26,7 +26,7 @@ RL="../../"
 cd $(dirname "$0")/$RL
 
 ## collaudo
-php -d display_errors=stderr -- "$@" <<'EOF'
+PHP_ROOT_OK=1 php -d display_errors=stderr -- "$@" <<'EOF'
 <?php
 
     // costanti che le funzioni si aspettano da _src/_config.php

@@ -85,17 +85,29 @@
         }
 
         // gli script lanciati da root scavalcano la guardia del php-cli: senza PHP_ROOT_OK il PHP si ferma e il deploy fa rollback
+        // vale per ogni php di _src/_sh, salvo quelli che girano come www-data dietro $ESEGUI ( _codeception.run.sh )
         public function phpDaRootScavalcaLaGuardia( UnitTester $I ) {
 
+            $scoperti = array();
+
+            foreach( glob( DIR_BASE . '_src/_sh/*.sh' ) as $script ) {
+                foreach( explode( "\n", file_get_contents( $script ) ) as $n => $riga ) {
+                    if( preg_match( '/^\s*#/', $riga ) ) { continue; }
+                    if( preg_match_all( '/(?<![\w.\/-])php[ \t]+(?=-|\/|\$|"|\'|[\w.\/]+\.php)/', $riga, $m, PREG_OFFSET_CAPTURE ) ) {
+                        foreach( $m[0] as $x ) {
+                            if( ! preg_match( '/(PHP_ROOT_OK=1 |\$ESEGUI |PHP=")$/', substr( $riga, 0, $x[1] ) ) ) {
+                                $scoperti[] = basename( $script ) . ':' . ( $n + 1 );
+                            }
+                        }
+                    }
+                }
+            }
+
+            $I->assertEmpty( $scoperti, 'php lanciato senza PHP_ROOT_OK=1: ' . implode( ', ', $scoperti ) );
+
             foreach( array( '_mysql.upgrade.sh', '_docs.build.sh' ) as $script ) {
-
-                $codice = file_get_contents( DIR_BASE . '_src/_sh/' . $script );
-
-                $I->assertDoesNotMatchRegularExpression( '/^\s*php\s/m', $codice, $script . ': php lanciato senza PHP_ROOT_OK=1' );
-                $I->assertMatchesRegularExpression( '/^\s*PHP_ROOT_OK=1 php\s/m', $codice, $script . ': manca PHP_ROOT_OK=1 davanti a php' );
-
+                $I->assertMatchesRegularExpression( '/^\s*PHP_ROOT_OK=1 php\s/m', file_get_contents( DIR_BASE . '_src/_sh/' . $script ), $script . ': manca PHP_ROOT_OK=1 davanti a php' );
             }
 
         }
-
     }
