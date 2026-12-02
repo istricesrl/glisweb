@@ -18,7 +18,9 @@
      *
      *
      *
-     * NOTA qui si introduce il concetto di configurazione per sito
+     * NOTA qui si introduce il concetto di configurazione per sito: al default di _060.privacy.php si fondono
+     * prima privacy dei file di configurazione, poi sites.<id>.privacy del sito corrente; la struttura delle
+     * chiavi, con un esempio, è nel docblock di _060.privacy.php
      *
      *
      *
