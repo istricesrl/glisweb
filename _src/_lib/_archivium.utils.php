@@ -30,9 +30,8 @@
      * Allo stesso modo documenti.codice_archivium conserva l'ID Archivium delle fatture e attivita.codice_archivium
      * quello delle notifiche. I parametri di ciascuna funzione dicono quale dei due si aspetta.
      *
-     * Le funzioni sono chiamate dai task e dai job del framework e del modulo 0400.documenti, ad esempio
-     * _src/_api/_task/_anagrafica.attivazione.archivium.php, _mod/_0400.documenti/_src/_api/_task/_fattura.invia.sdi.php,
-     * _mod/_0400.documenti/_src/_api/_job/_download.fe.passive.php e _mod/_0400.documenti/_src/_api/_job/_download.note.attive.php.
+     * Le funzioni sono pensate per essere chiamate dai task e dai job, come _src/_api/_task/_anagrafica.attivazione.archivium.php
+     * che registra un'anagrafica su Archivium con archiviumPostInsertAzienda().
      *
      * i parametri di ricerca delle liste
      * ----------------------------------
@@ -111,7 +110,7 @@
      * is_associative_array()               | _src/_lib/_array.tools.php
      * dieText()                            | _src/_lib/_output.tools.php
      * logWrite()                           | _src/_lib/_log.utils.php
-     * updateAnagraficaViewStatic()         | modulo anagrafica (_mod/_0010.anagrafica o _mod/_AN000.anagrafica)
+     * updateAnagraficaViewStatic()         | _mod/_AN000.anagrafica/_src/_lib/_mysql.utils.add.php
      *
      * changelog
      * =========
@@ -966,10 +965,6 @@
             );
 
             // aggiornamento view statica
-            // mysqlQuery( $cf['mysql']['connection'], 'CALL anagrafica_view_static( ? )', array( array( 's' => $i['idFornitore'] ) ) );
-            // mysqlQuery( $cf['mysql']['connection'], 'REPLACE INTO anagrafica_view_static SELECT * FROM anagrafica_view WHERE id = ?', array( array( 's' => $i['idFornitore'] ) ) );
-            // mysqlQuery( $cf['mysql']['connection'], 'REPLACE INTO anagrafica_archiviati_view_static SELECT * FROM anagrafica_archiviati_view WHERE id = ?', array( array( 's' => $i['idFornitore'] ) ) );
-            // mysqlQuery( $cf['mysql']['connection'], 'REPLACE INTO anagrafica_attivi_view_static SELECT * FROM anagrafica_attivi_view WHERE id = ?', array( array( 's' => $i['idFornitore'] ) ) );
             updateAnagraficaViewStatic( $i['idFornitore'] );
 
             // pre elaborazione dati
