@@ -27,9 +27,8 @@
      *       url: "https://api.esempio.it/"
      *       id: "12345"
      *
-     * NOTA la configurazione la legge la libreria _src/_lib/_archivium.utils.php, che su questa versione del framework
-     * oggi non c'è: c'è solo su oldstable, e qui nessun codice attivo legge queste chiavi. La chiave servers è
-     * dichiarata ma non usata. La configurazione si può ridefinire per sito nel ramo sites.<id>.archivium ( runlevel
+     * NOTA la configurazione la legge la libreria _src/_lib/_archivium.utils.php, attraverso la chiave profile. La
+     * chiave servers è dichiarata ma non usata. La configurazione si può ridefinire per sito nel ramo sites.<id>.archivium ( runlevel
      * 565 ), dove la chiave profile viene collegata al profilo dello stato corrente e non si configura.
      *
      */

@@ -58,7 +58,6 @@
      * archiviumGetListaAziende()           | restituisce l'elenco delle aziende registrate su Archivium
      * archiviumGetDettagliAzienda()        | restituisce i dettagli di un'azienda registrata su Archivium
      * archiviumPostInsertAzienda()         | registra su Archivium un'anagrafica del database come nuova azienda
-     * archiviumPostAggiornamentoAzienda()  | aggiorna su Archivium i dati di un'azienda (non implementata)
      *
      * funzioni per le fatture elettroniche attive
      * -------------------------------------------
@@ -119,6 +118,7 @@
      * data             | autore               | descrizione
      * -----------------|----------------------|---------------------------------------------------------------
      * 2026-09-24       | Fabio Mosti          | documentazione
+     * 2026-12-02       | Fabio Mosti          | portata su latest, tolto lo stub archiviumPostAggiornamentoAzienda()
      *
      * licenza
      * =======
@@ -372,28 +372,6 @@
      * Array ( [esito] => 200 [message] => Azienda creata correttamente [IDAzienda] => XXXXX )
      * 
      */
-
-    /**
-     * aggiorna su Archivium i dati di un'azienda (non implementata)
-     *
-     * Questa funzione è predisposta per inviare ad Archivium i dati aggiornati di un'azienda già registrata, ma il
-     * suo corpo è vuoto: non fa nessuna chiamata e restituisce sempre NULL.
-     *
-     * NOTA il parametro $id qui fa riferimento all'ID dell'azienda nel database
-     * mentre $idAzienda fa riferimento all'ID Archivium dell'azienda
-     *
-     * @todo implementare la funzione; l'endpoint e i campi dell'aggiornamento non si ricavano dal codice gemello
-     * ( archiviumPostInsertAzienda() usa Enterprises/insert, ma il verbo per l'aggiornamento non compare da nessuna
-     * parte ), quindi va scritta con la documentazione delle API Archivium alla mano ( 2026-09-24 )
-     *
-     * @param       int         $id         l'ID dell'anagrafica nel database
-     * @param       string      $idAzienda  l'ID Archivium dell'azienda
-     *
-     * @return      void
-     *
-     */
-    function archiviumPostAggiornamentoAzienda( $id, $idAzienda ) {
-    }
 
     /**
      * FUNZIONI PER LE FATTURE ELETTRONICHE ATTIVE

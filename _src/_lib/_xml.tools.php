@@ -364,7 +364,7 @@
     xml_parser_free( $parser );
 
     if( ! empty( $err ) ) {
-        logger( 'errore #'.xml_get_error_code( $parser ).' ('.xml_error_string( $err ).')', 'xml', LOG_ERR );
+        logger( 'errore #'.$err.' ('.xml_error_string( $err ).')', 'xml', LOG_ERR );
     }
 
     if( ! $xml_values ) {
