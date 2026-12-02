@@ -1,11 +1,10 @@
 <?php
 
     /**
+     * integrazione della configurazione di autenticazione e autorizzazione
      *
-     *
-     *
-     * TODO documentare
-     *
+     * Fonde la chiave auth della configurazione del progetto sui default di _200.auth.php, dove sono documentate le
+     * chiavi configurabili, e legge l'indice degli account da redis quando c'è.
      *
      */
 
