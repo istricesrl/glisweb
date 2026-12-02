@@ -11,7 +11,7 @@
      * Le funzioni di duplicazione costruiscono l'albero delle tabelle figlie da copiare e lo passano a
      * mysqlDuplicateRowRecursive(), che duplica la riga principale e, seguendo le chiavi esterne, le righe collegate;
      * la copia prende il nome dell'originale seguito da " - duplicata" e il proprio id dall'AUTO_INCREMENT. Le tabelle
-     * figlie copiate sono sempre le stesse, con due aggiunte:
+     * figlie elencate sono sempre le stesse, con due aggiunte:
      *
      * entità               | tabelle figlie duplicate
      * ---------------------|---------------------------------------------------------------------------------------
@@ -19,6 +19,11 @@
      *                      | rispettivi contenuti ), menu, macro, pubblicazione
      * pagine               | in più __acl_pagine__
      * prodotti e articoli  | in più prezzi
+     *
+     * mysqlDuplicateRowRecursive() segue solo le tabelle che hanno davvero una chiave esterna verso quella copiata, e
+     * un nome che nel database non c'è viene ignorato senza errori: pubblicazione e __acl_pagine__ non corrispondono a
+     * nessuna tabella del canone ( le pubblicazioni stanno in pubblicazioni ), quindi pubblicazioni e permessi non
+     * vengono copiati.
      *
      * Le funzioni di cambio codice partono dal fatto che dal 02/03/2026 l'id di prodotti e articoli è numerico e il
      * codice sta nella colonna codice ( UNIQUE ): cambiarlo è l'UPDATE di una colonna, e le righe che citano l'id non
@@ -96,7 +101,7 @@
      * duplica una pagina con i suoi oggetti collegati
      *
      * Questa funzione legge la pagina, costruisce l'albero delle tabelle figlie descritto nell'introduzione, con in
-     * più __acl_pagine__, e lo passa a mysqlDuplicateRowRecursive(); la copia si chiama come l'originale seguito da
+     * più __acl_pagine__ ( che non c'è, vedi l'introduzione ), e lo passa a mysqlDuplicateRowRecursive(); la copia si chiama come l'originale seguito da
      * " - duplicata". Le pagine figlie non vengono duplicate.
      *
      * NOTA la funzione non controlla che la pagina esista e non restituisce l'id della copia.
@@ -463,7 +468,7 @@
             return $r;
         }
 
-        // prodotti.codice e articoli.codice sono char(32)
+        // articoli.codice e' char(32) e prodotti.codice char(64): vale per tutte e due il limite piu' stretto
         if( mb_strlen( $n ) > 32 ) {
             $r['err'][] = 'il codice nuovo supera i 32 caratteri';
             return $r;
