@@ -3,15 +3,8 @@
     /**
      * dichiarazione dei template per la posta
      *
-     *
-     *
-     *
-     *
-     *
-     *
-     *
-     * TODO documentare
-     *
+     * In questo file la configurazione della posta viene integrata con quella dei file JSON/YAML; le chiavi che si
+     * possono configurare sono descritte in _src/_config/_350.mail.php.
      *
      */
 
