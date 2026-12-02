@@ -329,6 +329,12 @@
             )
         );
 
+        // senza indirizzi le due colonne si svuotano: una riga vuota non scriverebbe niente e resterebbero quelle
+        // dell'indirizzo appena tolto o spostato su un'altra anagrafica ( 02/12/2026 )
+        if (empty($indirizzi)) {
+            $indirizzi = array('id_stato' => NULL, 'id_provincia' => NULL);
+        }
+
         if (! empty($riga)) {
 
             $riga = array_merge(

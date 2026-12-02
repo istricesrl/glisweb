@@ -72,4 +72,19 @@ class controllerToolsCest
         $I->see('dopo la cancellazione: A senza, B senza');
     }
 
+    // controller() -> il finally di anagrafica_indirizzi aggiorna la provincia in anagrafica_view_static, e l'anagrafica rimasta senza indirizzi la perde
+    public function vistaStaticaIndirizzi(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_controller.tools/_controller.05.php');
+        $I->dontSee('segreto di importazione assente');
+        $I->dontSee('modulo anagrafica non attivo');
+        $I->dontSee('serve almeno un comune con la provincia');
+        $I->see('inserimento: 200');
+        $I->see("dopo l'inserimento: A con, B senza");
+        $I->see('spostamento: 200');
+        $I->see('dopo lo spostamento: A senza, B con');
+        $I->see('cancellazione: 200');
+        $I->see('dopo la cancellazione: A senza, B senza');
+    }
+
 }
