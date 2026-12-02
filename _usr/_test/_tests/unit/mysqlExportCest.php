@@ -10,7 +10,9 @@
  * - scrive schema e dati in usr/database/<data>/;
  * - nello schema i DEFINER diventano CURRENT_USER(), anche con un utente fuori dalle sole minuscole, e gli
  *   AUTO_INCREMENT spariscono;
- * - la password arriva a mysqldump con MYSQL_PWD e non compare fra gli argomenti
+ * - la password arriva a mysqldump con MYSQL_PWD e non compare fra gli argomenti;
+ * - in testa ai dati c'è il livello di patch dell'origine, letto da __patch__ con un mysql finto, anche lui senza
+ *   password fra gli argomenti
  *
  */
 
@@ -41,6 +43,12 @@ class mysqlExportCest
             "echo ') ENGINE=InnoDB AUTO_INCREMENT=42 DEFAULT CHARSET=utf8;'\n"
         );
         chmod( $this->bin . '/mysqldump', 0755 );
+        file_put_contents( $this->bin . '/mysql',
+            "#!/bin/bash\n" .
+            "echo \"\$* PWD=\$MYSQL_PWD\" >> " . escapeshellarg( $this->base . '/livello.txt' ) . "\n" .
+            "echo 202612010000\n"
+        );
+        chmod( $this->bin . '/mysql', 0755 );
     }
 
     // pulizia post test
@@ -80,6 +88,13 @@ class mysqlExportCest
             $I->assertStringContainsString( '-P 3306', $argomenti );
         }
         $I->assertStringContainsString( '--ignore-table=prova.__patch__', $chiamate[1] );
+
+        // il livello di patch in testa ai dati, chiesto a __patch__ dell'origine
+        $I->assertEquals( '-- livello di patch: 202612010000', strtok( $this->esportato( 'mysql.data.sql' ), "\n" ) );
+        list( $argomenti, $ambiente ) = explode( ' PWD=', trim( file_get_contents( $this->base . '/livello.txt' ) ) );
+        $I->assertStringContainsString( '__patch__', $argomenti );
+        $I->assertStringNotContainsString( 'Segreta123', $argomenti );
+        $I->assertEquals( 'Segreta123', $ambiente );
     }
 
 }

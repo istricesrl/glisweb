@@ -10,7 +10,9 @@
 #                       portarsi dietro la numerazione
 #   mysql.data.sql      i soli dati, come REPLACE a colonne esplicite, senza la tabella
 #                       __patch__ ( che dice quali patch ha il database di destinazione, non
-#                       quello di origine ); lo ricarica _mysql.import.sh
+#                       quello di origine ), e in testa la riga `-- livello di patch: N` con
+#                       l'ultima patch dell'origine ( 000000000000 se non ha __patch__ ), che
+#                       _mysql.import.sh confronta con la destinazione prima di ricaricarlo
 #
 # Si lancia a mano, senza argomenti, e chiede i parametri di connessione: per questo da cron non
 # si puo' usare, e il backup notturno del database lo fa _backup.nightly.sh.
@@ -65,6 +67,10 @@ if mkdir -p "$DSTDIR"; then
 
     mysqldump -h "$SRVADDR" -P "${SRVPORT:-3306}" -u "$SRVUSER" --no-data --opt --routines --single-transaction --events "$SRVDBNAME" > "$FILE1"
     mysqldump -h "$SRVADDR" -P "${SRVPORT:-3306}" -u "$SRVUSER" --no-create-info --complete-insert --opt --single-transaction --ignore-table="$SRVDBNAME".__patch__ --replace "$SRVDBNAME" > "$FILE2"
+
+    # il livello di patch dell'origine in testa ai dati: i REPLACE valgono solo su uno schema allo stesso livello
+    LIVELLO=$( mysql -h "$SRVADDR" -P "${SRVPORT:-3306}" -u "$SRVUSER" -N -B -e 'SELECT id FROM __patch__ ORDER BY id DESC LIMIT 1' "$SRVDBNAME" 2>/dev/null )
+    { echo "-- livello di patch: ${LIVELLO:-000000000000}"; cat "$FILE2"; } > "$FILEC" && cat "$FILEC" > "$FILE2" && rm -f "$FILEC"
 
     unset MYSQL_PWD
 
