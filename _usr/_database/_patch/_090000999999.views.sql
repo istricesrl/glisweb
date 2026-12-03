@@ -2957,6 +2957,7 @@ CREATE OR REPLACE VIEW `colli_view` AS
 		tipologie_colli_path( colli.id_tipologia ) AS tipologia,
 		colli.ordine,
 		colli.codice,
+		colli.sscc,
 		colli.nome,
 		colli.id_anagrafica,
 		a2.denominazione AS anagrafica,
@@ -3474,6 +3475,7 @@ CREATE OR REPLACE VIEW `file_view` AS
 		file.id_vano,
 		file.id_mailing,
 		file.id_documento,
+		file.id_documenti_articoli,
 		file.id_pagina,
 		file.id_categoria_prodotti,
 		file.id_marchio,
@@ -4185,6 +4187,7 @@ CREATE OR REPLACE VIEW `lotti_view` AS
 	SELECT
 		lotti.id,
 		lotti.codice,
+		lotti.dds,
 		lotti.nome,
 		lotti.id_articolo,
 		concat_ws(

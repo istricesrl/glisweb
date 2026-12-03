@@ -1851,6 +1851,7 @@ CREATE TABLE IF NOT EXISTS `colli` (                          --
   `id_tipologia` bigint(20) DEFAULT NULL,                     -- tipologia del collo ( container, pallet, scatola )
   `ordine` int(11) DEFAULT NULL,                              -- posizione fra i colli dello stesso genitore
   `codice` char(32) DEFAULT NULL,                             -- codice parlante del collo, p.es. stampato sull'etichetta
+  `sscc` char(18) DEFAULT NULL,                               -- SSCC GS1 del collo ( p.es. del bancale ), facoltativo
   `nome` char(255) DEFAULT NULL,                              -- nome del collo, a uso interno
   `id_anagrafica` bigint(20) DEFAULT NULL,                    -- anagrafica a cui il collo è riferito
   `id_documento` bigint(20) DEFAULT NULL,                     -- documento di trasporto che accompagna il collo
@@ -3172,6 +3173,7 @@ CREATE TABLE IF NOT EXISTS `file` (                             --
   `id_immobile` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'immobile descritto
   `id_mailing` bigint(20) DEFAULT NULL,                           -- chiave esterna per la mailing descritta
   `id_documento` bigint(20) DEFAULT NULL,                         -- chiave esterna per il documento descritto
+  `id_documenti_articoli` bigint(20) DEFAULT NULL,                -- chiave esterna per la riga di documento descritta
   `id_pagina` bigint(20) DEFAULT NULL,                            -- chiave esterna per la pagina descritta
   `id_categoria_prodotti` bigint(20) DEFAULT NULL,                -- chiave esterna per la categoria prodotti descritta
   `id_marchio` bigint(20) DEFAULT NULL,                           -- chiave esterna per il marchio descritto
@@ -3860,6 +3862,7 @@ CREATE TABLE IF NOT EXISTS `listini_zone` (                     --
 CREATE TABLE IF NOT EXISTS `lotti` (                            --
   `id` bigint(20) NOT NULL,                                     -- chiave primaria
   `codice` char(32) DEFAULT NULL,                               -- codice del lotto assegnato dal produttore, unico per articolo
+  `dds` char(64) DEFAULT NULL,                                  -- codice DDS ( EUDR ) del fornitore per il lotto, se presente
   `nome` char(255) DEFAULT NULL,                                -- nome del lotto
   `id_articolo` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'articolo del lotto
   `id_produttore` bigint(20) DEFAULT NULL,                      -- chiave esterna per l'anagrafica del produttore, se diverso da quello del prodotto
