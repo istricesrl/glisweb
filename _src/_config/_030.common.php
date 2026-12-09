@@ -203,7 +203,7 @@
 
     // segnalazione dei difetti
     $cf['common']['bugs']['report'] = array(
-        'url'  => 'https://github.com/istricesrl/glisdev/issues',
+        'url'  => 'https://github.com/istricesrl/glisweb/issues',
         'name' => array( 'it-IT' => 'su GitHub' )
     );
     /* TODO a che epoca risale questa cosa? non sembra essere usata da nessuna parte
