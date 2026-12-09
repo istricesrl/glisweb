@@ -232,10 +232,10 @@ else
     fi
 
     ## profilo del database della destinazione, per le patch
-    # dal file properties ( DST_PROFILE ), altrimenti dallo stadio: stable e' PROD, test e' TEST
+    # dal file properties ( DST_PROFILE ), altrimenti dallo stadio: prod ( o stable, il nome di prima del 09/12/2026 ) e' PROD, test e' TEST
     if [ -z "$DST_PROFILE" ]; then
         case "$DST_STAGE" in
-            "stable") DST_PROFILE="PROD" ;;
+            "prod"|"stable") DST_PROFILE="PROD" ;;
             "test") DST_PROFILE="TEST" ;;
         esac
     fi

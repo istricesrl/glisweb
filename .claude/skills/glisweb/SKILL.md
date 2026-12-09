@@ -62,7 +62,7 @@ Leggila prima di dedurre alcunché dalle date dei file: le due numerazioni dicon
 - **`_etc/_current.release`** — `major.minor.bugfix`, gitflow dalla 2.0.1: tag `X.Y.z` su `master`, il livello patch
   con `_src/_sh/_gw.release.sh` dopo i test verdi, minori e maggiori a mano con la release branch;
 - **il framework si aggiorna solo in `dev/`** ( `_gw.upgrade.sh`, da `develop` o da `master` secondo
-  `update.branch.conf` ); `test/` e `stable/` lo ricevono con `_deploy.run.sh`, che applica le patch del DB
+  `update.branch.conf` ); `test/` e `prod/` lo ricevono con `_deploy.run.sh`, che applica le patch del DB
   della destinazione, controlla e torna indietro se qualcosa non va. Dettaglio: capitolo 211 del manuale;
 - **`_etc/_current.version`** — un timestamp (`20260908161248`). Lo scrive il git hook
   `.githooks/pre-commit` **a ogni commit sul repository di sviluppo del framework**, quindi si muove
@@ -123,7 +123,7 @@ Dal 04/11/2026 c'è anche il **`DOWNTIME.md`**, i periodi di down del sito: lo g
 di uptime e non si modifica mai a mano.
 
 ⚠ **La cartella del progetto contiene solo i file canonici** ( dal 26/10/2026 ): i sei qui sopra,
-quelli generati e le cartelle `dev/ stable/ test/ var/ backups/ disallineamenti/ .claude/`. Tutto
+quelli generati e le cartelle `dev/ prod/ test/ var/ backups/ disallineamenti/ .claude/`. Tutto
 il resto — dump, copie, analisi, allegati, script di una volta — va in **`var/AAAAMMGG-scopo/`**.
 L'elenco esatto lo tiene **`bin/cartella-progetto.py`**, e l'hook del server blocca i file nuovi
 fuori elenco. Un progetto che ha bisogno di altro lo scrive in `.claude/cartella-progetto.consentiti`.
@@ -144,11 +144,11 @@ accessi è incompleto. Regola di Fabio del 04/10/2026.
 caratteri ): **non si copia mai nel `READ.md` e non si consegna mai a nessuno come password** — il
 05/10/2026 un hash è stato mandato al cliente come password di root. Se la password in chiaro non è
 nel `READ.md`, **se ne genera una nuova** ( `password_hash()` di PHP ), si scrive l'hash in `shadow.json`
-di dev e stable ( copia del vecchio in `var/` prima ), e la password in chiaro va nel `READ.md`; come si usano per le prove è più sotto, in *Le prove sull'applicazione le fa Claude*.
+di dev e prod ( copia del vecchio in `var/` prima ), e la password in chiaro va nel `READ.md`; come si usano per le prove è più sotto, in *Le prove sull'applicazione le fa Claude*.
 ⚠ **TASSATIVO: chi cambia una password aggiorna il `READ.md` nello stesso turno**, nella sezione
 dell'accesso all'applicazione ( o in quella del servizio toccato: DB, SSH, Adminer ). Lo si fa **prima di
 qualunque altra cosa**, anche quando si tratta di una rotazione di sicurezza, e **per ogni installazione**
-se dev e stable divergono, scrivendo su quali vale. Poi si **prova il login** con la password appena
+se dev e prod divergono, scrivendo su quali vale. Poi si **prova il login** con la password appena
 scritta: se non entra, il `READ.md` è sbagliato. Regola di Fabio del 06/10/2026: il 04/10 la password di
 root di un dev è stata ruotata senza scriverla, e per due giorni nessuno è più potuto entrare nel proprio
 gestionale.
@@ -610,7 +610,7 @@ Claude**, e non chiude con "aprila tu dal browser".
   credenziali*; **2)** si prova il login **nell'ambiente che serve**: un account può entrare in DEV e non in
   PROD ( quelli di `account` stanno nel database di ciascun ambiente, solo quelli dello `shadow.json` sono
   uguali dappertutto se l'hash è lo stesso ); **3)** se non c'è o non entra, **lo si crea** — hash in
-  `shadow.json` di dev e stable come sopra, oppure una riga in `account` col gruppo giusto — e lo si
+  `shadow.json` di dev e prod come sopra, oppure una riga in `account` col gruppo giusto — e lo si
   **scrive subito nel `READ.md`**, con l'ambiente in cui vale. Solo dopo si chiude, e si chiude
   **dopo aver provato**: una verifica rinviata a Fabio "perché mancava l'account" è un lavoro lasciato a metà.
 
@@ -737,14 +737,14 @@ automatico si rincorrano.
 
 **⚠ L'aggiornamento automatico va solo sui `dev/`; produzione e test si aggiornano a mano ( Fabio,
 19/10/2026 ).** Il cron notturno e la ridistribuzione dopo un push ( il giro di riallineamento )
-aggiornano **soltanto** la cartella `dev/` dei deploy che hanno `update.branch.conf`. `stable/` ( la
+aggiornano **soltanto** la cartella `dev/` dei deploy che hanno `update.branch.conf`. `prod/` ( la
 produzione ) e gli stage di test **non si aggiornano mai da un automatismo**: niente cron, niente
 ciclo in uno script, niente "già che ci sono" durante un giro. Si aggiornano lanciando a mano lo script
-della loro cartella ( `/var/www/<deploy>/stable/_src/_sh/_gw.upgrade.sh <branch>` ), quando lo fa Fabio
+della loro cartella ( `/var/www/<deploy>/prod/_src/_sh/_gw.upgrade.sh <branch>` ), quando lo fa Fabio
 o quando lo autorizza lui **per quella volta**: un aggiornamento in produzione in orario di lavoro si
-vede, e il momento lo sceglie lui. Di conseguenza uno `stable/` con una versione più vecchia del `dev/`
+vede, e il momento lo sceglie lui. Di conseguenza uno `prod/` con una versione più vecchia del `dev/`
 è lo stato normale, non un'anomalia: nei controlli "a pari" vuol dire **`dev/` a pari con il branch**, e
-lo scarto di `stable/` si riferisce come informazione, non come cosa da chiudere.
+lo scarto di `prod/` si riferisce come informazione, non come cosa da chiudere.
 
 Il repository da cui si scarica è `glisweb`, a meno che `update.repository.conf`, accanto a
 `update.branch.conf`, non dica `glisdev` ( oppure il terzo argomento, che vince sul file: il secondo è
@@ -1015,8 +1015,8 @@ Le parole del gergo di glisweb che non si capiscono dal nome.
   deploy gira altrove, come crm.2si.it ) la skill la prende con un **link simbolico**
   `.claude/skills/glisweb -> /var/www/glisweb.istricesrl.it/dev/.claude/skills/glisweb`, non con una
   copia: il 26/10/2026 la copia fatta a mano il 23/09 in crm.2si.it era indietro di un mese, con la
-  regola sui disallineamenti rovesciata dal 12/10. Le copie in `stable/` restano indietro finché
-  stable non si aggiorna a mano, ed è voluto: seguono il framework che hanno accanto.
+  regola sui disallineamenti rovesciata dal 12/10. Le copie in `prod/` restano indietro finché
+  prod non si aggiorna a mano, ed è voluto: seguono il framework che hanno accanto.
 - La skill si può migliorare anche da un deploy cliente: `_gw.upgrade.sh` raccoglie `./.claude` fra i
   disallineamenti, e la modifica risale allo standard col giro di riallineamento. Prima e dopo l'Edit si
   controlla `stat` ( inode e `Links:` ), come per ogni file standard: in alcuni deploy il framework è

@@ -129,7 +129,7 @@ si propone: si dice cosa manca **e lo si sistema**, senza ripassarlo all'utente.
     python3 dev/.claude/skills/glisweb/bin/chiusura.py          # --no-fetch per saltare il fetch
 
 Raccoglie in un giro solo i fatti che stanno sul disco: git di `dev/` ( su glisweb e glisdev tutti e due,
-più `sync-check.sh` ), quello che c'è da caricare fra `dev/` e `stable/` ( `rsync` di prova con gli
+più `sync-check.sh` ), quello che c'è da caricare fra `dev/` e `prod/` ( `rsync` di prova con gli
 `--exclude` del `DEPLOY.md` ), i file standard toccati dopo l'ultimo aggiornamento ( stanotte diventano
 disallineamenti ), i cinque file toccati oggi e il lock del `CHAT.md`, file `root:root` e copie di appoggio
 nella document root, processi e tunnel ancora vivi, credenziali in chiaro nelle scratchpad, cron a data

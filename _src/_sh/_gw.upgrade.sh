@@ -73,12 +73,12 @@ else
     # se è specificata una branch di aggiornamento
     if [[ -n "$1" ]]; then
 
-        # il framework si aggiorna solo in dev/: test/ e stable/ lo ricevono da dev/ con _deploy.run.sh,
+        # il framework si aggiorna solo in dev/: test/ e prod/ ( o stable/, il nome di prima ) lo ricevono da dev/ con _deploy.run.sh,
         # insieme al codice del progetto che ci e' stato provato sopra. Lo si riconosce dal nome della
         # cartella e da una dev/ accanto: un'installazione singola ( un hosting senza le cartelle dei
         # deploy ) si aggiorna da se' come sempre. GW_UPGRADE_FORZA=1 lo fa fare lo stesso
         STADIO=$( basename "$( pwd )" )
-        if [ "$STADIO" = "test" -o "$STADIO" = "stable" ] && [ -d ../dev ] && [ -z "$GW_UPGRADE_FORZA" ]; then
+        if [ "$STADIO" = "test" -o "$STADIO" = "prod" -o "$STADIO" = "stable" ] && [ -d ../dev ] && [ -z "$GW_UPGRADE_FORZA" ]; then
             echo "ERRORE: questa e' la cartella $STADIO di un deploy che ha anche dev/: il framework si aggiorna"
             echo "        in dev/ e arriva qui con _deploy.run.sh $STADIO. Il framework NON viene toccato"
             echo "        ( GW_UPGRADE_FORZA=1 per farlo lo stesso )"

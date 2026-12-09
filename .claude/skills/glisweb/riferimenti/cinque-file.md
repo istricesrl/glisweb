@@ -182,10 +182,10 @@ quale delle due è vera.
 `_deploy.run.sh` a ogni deploy `dev -> test` o `dev -> prod`, con un blocco per deploy:
 
 ```
-2026-10-26 10:40 DEPLOY TRAMITE SCRIPT ( stable )
+2026-10-26 10:40 DEPLOY TRAMITE SCRIPT ( prod )
 ==================================================
 ...il comando, in un blocco di codice...
-file trasferiti: 12 — elenco completo in var/deploy/20261026-1040-stable.log
+file trasferiti: 12 — elenco completo in var/deploy/20261026-1040-prod.log
 ```
 
 - **non è un log**: fino al 26/10/2026 lo script ci scriveva l'output di `rsync -av`, file per file,
@@ -222,7 +222,7 @@ Nella cartella del progetto ( `/var/www/<progetto>/`, quella che contiene `dev/`
 | i file di progetto       | `CLAUDE.md` `READ.md` `TODO.md` `DONE.md` `CHAT.md` `DEPLOY.md`    |
 | generati                 | `burndown.md` `CHAT.md.flock` `phpmalwarefinder.log` `DOWNTIME.md` |
 | aggiornamento e gabbie   | `update.*.conf` `devuser.conf` `ftpuser.conf`                      |
-| cartelle                 | `dev/ stable/ test/ var/ backups/ disallineamenti/ .claude/`       |
+| cartelle                 | `dev/ prod/ test/ var/ backups/ disallineamenti/ .claude/`       |
 
 Tutto il resto va in `var/AAAAMMGG-scopo/`. L'elenco vero è in `bin/cartella-progetto.py`, che lo
 controlla ( senza argomenti guarda tutti i progetti di `/var/www` ); lo usano `chiusura.py`, l'hook
