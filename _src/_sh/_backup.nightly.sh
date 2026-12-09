@@ -29,8 +29,8 @@
 # macchina non coincide con l'host del sito ( web03 serve bernispa.istricesrl.com ). Meglio
 # dirlo che indovinarlo: un profilo sbagliato salverebbe il database di un altro ambiente.
 #
-# NOTA sulle credenziali: si leggono da src/shadow.json e src/config.json, cioe' dalla
-# stessa configurazione che usa il framework, e la password non passa mai dalla riga di
+# NOTA sulle credenziali: si leggono dagli stessi file di configurazione del framework
+# ( YAML e JSON, config e shadow, nello stesso ordine di _src/_config.php ), e la password non passa mai dalla riga di
 # comando ( niente -p in chiaro nella lista dei processi ): si passa a mysqldump con
 # MYSQL_PWD. Il profilo si sceglie con la stessa regola del bootstrap: si guarda quale
 # stato in `sites` dichiara l'host di questa macchina.
@@ -89,23 +89,50 @@ import json, os, subprocess, sys, gzip
 
 docroot, dest, stamp, stato = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 
-def carica( nome ):
-    p = os.path.join( docroot, 'src', nome )
-    try:
-        return json.load( open( p ) )
-    except Exception:
-        return {}
+# La configurazione si legge come la legge _src/_config.php: prima i YAML poi i JSON, in
+# ognuno prima src/config/ext/ poi src/, prima config poi shadow, poi i config.*, fusi con
+# array_replace_recursive(). Fino al 09/12/2026 qui si leggevano solo config.json e
+# shadow.json, e i deploy che dichiarano il database in src/config.yaml ( glisdev, glistest )
+# finivano ogni notte in "nessun server dichiarato". Il YAML lo legge PHP, con lo stesso
+# yaml_parse() del framework: python3 qui non ha il modulo yaml.
+LETTORE = r'''
+$src = $argv[1] . '/src/';
+$ext = $src . 'config/ext/';
+$files = array();
+foreach( array( 'yaml', 'json' ) as $t ) {
+    foreach( array( $ext . 'config.' . $t, $ext . 'shadow.' . $t, $src . 'config.' . $t, $src . 'shadow.' . $t ) as $f ) {
+        $files[] = array( $t, $f );
+    }
+    foreach( array_merge( glob( $ext . 'config.*.' . $t ), glob( $src . 'config.*.' . $t ) ) as $f ) {
+        $files[] = array( $t, $f );
+    }
+}
+$cx = array();
+foreach( $files as $f ) {
+    if( ! file_exists( $f[1] ) ) { continue; }
+    $raw = file_get_contents( $f[1] );
+    $cj = ( $f[0] == 'yaml' ) ? yaml_parse( $raw ) : json_decode( $raw, true );
+    if( empty( $cj ) ) { fwrite( STDERR, 'file di configurazione ' . $f[1] . ' illeggibile o danneggiato' ); exit( 1 ); }
+    $cx = array_replace_recursive( $cx, $cj );
+}
+echo json_encode( isset( $cx['mysql'] ) ? $cx['mysql'] : null );
+'''
 
-cf = carica( 'config.json' )
-sh = carica( 'shadow.json' )
+p = subprocess.run( [ 'php', '-r', LETTORE, '--', docroot ], stdout = subprocess.PIPE, stderr = subprocess.PIPE )
+if p.returncode != 0:
+    print( '  ERRORE nella lettura della configurazione: %s' % p.stderr.decode( 'utf-8', 'replace' ).strip()[:300] )
+    sys.exit( 1 )
+mysql = json.loads( p.stdout.decode( 'utf-8' ) or 'null' )
 
-# fusione minima, come fa il framework: shadow vince su config
-servers = dict( cf.get( 'mysql', {} ).get( 'servers', {} ) )
-for k, v in sh.get( 'mysql', {} ).get( 'servers', {} ).items():
-    servers.setdefault( k, {} ).update( v )
+# un deploy senza sezione mysql non ha database: non e' un errore, non c'e' niente da salvare
+if not mysql:
+    print( '  database: nessuno configurato, dump saltato' )
+    sys.exit( 0 )
+
+servers = mysql.get( 'servers' ) or {}
 
 # il profilo dichiara quali server usare per questo stato
-nomi = ( cf.get( 'mysql', {} ).get( 'profiles', {} ).get( stato, {} ) or {} ).get( 'servers' ) or []
+nomi = ( ( mysql.get( 'profiles' ) or {} ).get( stato ) or {} ).get( 'servers' ) or []
 if isinstance( nomi, str ): nomi = [ nomi ]
 if not nomi:
     print( '  ERRORE: nessun server dichiarato in mysql.profiles.%s' % stato )
