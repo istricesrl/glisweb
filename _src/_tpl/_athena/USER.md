@@ -44,7 +44,7 @@ scompaiono quando si va altrove, così l'elenco resta corto anche su un'installa
 <!-- @pubblico: operatore, amministratore -->
 
 ![l'elenco delle anagrafiche](shot/athena.elenco.png)
-<!-- @shot: athena.elenco | /anagrafica.it-IT.html?__view__[a47172af8b050311d71a4c6cf62ea1df][__search__]=DEMO | 1200x760 | #form-filtro | 9000 -->
+<!-- @shot: athena.elenco | /anagrafica.it-IT.html?__view__[a47172af8b050311d71a4c6cf62ea1df][__search__]=DEMO | 1440x900 | #form-filtro | 9000 -->
 
 In Athena la **ricerca** e il **più** stanno in alto a destra, e gli eventuali **filtri** alla
 loro sinistra; le **tendine di ordinamento** sono la riga subito sopra la tabella, al posto delle
@@ -58,7 +58,7 @@ per tutti gli elenchi, in qualsiasi template.
 <!-- @pubblico: operatore, amministratore -->
 
 ![la scheda di un contatto](shot/athena.scheda.png)
-<!-- @shot: athena.scheda | /anagrafica/gestione.it-IT.html?anagrafica[id]=650 | 1200x760 | #form-anagrafica | 9000 -->
+<!-- @shot: athena.scheda | /anagrafica/gestione.it-IT.html?anagrafica[id]=650 | 1440x900 | #form-anagrafica | 9000 -->
 
 In Athena le **linguette** della scheda occupano le prime due righe in alto: a parole quelle con
 i dati, a icone quelle con le immagini, i file, l'archivio, le stampe e le azioni. I **pulsanti per
