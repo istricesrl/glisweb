@@ -386,6 +386,10 @@
             CONTROL_FULL => array( 'roots' ),
             CONTROL_FILTERED => array( 'staff' )
         ),
+        'barcode_articoli' => array(
+            CONTROL_FULL => array( 'roots' ),
+            CONTROL_FILTERED => array( 'staff' )
+        ),
         'relazioni_prodotti' => array(
             CONTROL_FULL => array( 'roots' )
         ),
