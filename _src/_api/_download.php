@@ -109,10 +109,90 @@
     }
 
     /**
+     * attivazione dell'account tramite token (tk)
+     * ===========================================
+     *
+     */
+
+    // TODO
+    if( isset( $_REQUEST['tk'] ) ) {
+    }
+
+    /**
+     * pulizia e normalizzazione del nome del file
+     * ===========================================
+     * 
+     */
+
+    // ipotesi
+    if( ! file_exists( DIR_BASE . $_REQUEST['__download__'] ) && strpos( $_REQUEST['__download__'], '+' ) !== false ) {
+        $_REQUEST['__download__'] = str_replace( '+', ' ', $_REQUEST['__download__'] );
+    }
+
+    /**
+     * confinamento in var/
+     * ====================
+     *
+     * Si servono solo file sotto var/, e il controllo e' doppio. Il primo e' sul percorso cosi'
+     * com'e' scritto: comincia con var/ e non ha segmenti vuoti, '.' o '..', ne' backslash o byte
+     * nulli, quindi non puo' risalire da solo. Il secondo e' sul percorso risolto da realpath():
+     * se un collegamento simbolico dentro var/ porta altrove nel deploy ( src/, _src/, etc/ ) il
+     * file si rifiuta. Un collegamento che porta FUORI dal deploy invece resta servibile, perche'
+     * e' cosi' che alcuni deploy montano archivi esterni ( gimbe, var/contenuti/rassegna/ ): li'
+     * il collegamento l'ha messo chi amministra la macchina, e dal client non si raggiunge.
+     *
+     * Dentro var/ poi non si servono mai le cartelle interne ( log/, session/, spool/, work/, test/,
+     * contenuti/upload/ ), ne' col percorso scritto ne' con quello risolto: sono le stesse che il
+     * .htaccess nega alle URL var/..., ma la via del mailing ( mailing/<id>/var/... ) arriva qui
+     * senza passare da quelle regole.
+     */
+
+    // controllo sul percorso scritto
+    $segmentiDownload = explode( '/', $_REQUEST['__download__'] );
+    $percorsoValido = ( $segmentiDownload[0] === 'var' && count( $segmentiDownload ) > 1 )
+        && strpbrk( $_REQUEST['__download__'], "\\\0" ) === false
+        && count( array_intersect( $segmentiDownload, array( '', '.', '..' ) ) ) === 0;
+
+    // controllo sul percorso risolto
+    if( $percorsoValido ) {
+        $percorsoReale = realpath( DIR_BASE . $_REQUEST['__download__'] );
+        $baseReale = rtrim( realpath( DIR_BASE ), '/' ) . '/';
+        $varReale = rtrim( realpath( DIR_BASE . 'var' ), '/' ) . '/';
+        if( $percorsoReale !== false && strpos( $percorsoReale, $baseReale ) === 0 && strpos( $percorsoReale, $varReale ) !== 0 ) {
+            $percorsoValido = false;
+        }
+        // NOTA cartelle di var/ che non si servono mai, le stesse negate dal .htaccess per le URL var/...; qui servono
+        // perche' la via del mailing ( mailing/<id>/var/... ) quelle regole non le incontra, e fino al 09/12/2026
+        // serviva var/spool/ a chiunque ( segnalato da 2si via WEB03 )
+        $cartelleNegate = array( 'var/log/', 'var/session/', 'var/spool/', 'var/work/', 'var/test/', 'var/contenuti/upload/' );
+        $relativoReale = ( $percorsoReale !== false && strpos( $percorsoReale, $varReale ) === 0 ) ? 'var/' . substr( $percorsoReale, strlen( $varReale ) ) : NULL;
+        foreach( $cartelleNegate as $cartella ) {
+            if( stripos( $_REQUEST['__download__'] . '/', $cartella ) === 0 || ( $relativoReale && stripos( $relativoReale . '/', $cartella ) === 0 ) ) {
+                $percorsoValido = false;
+            }
+        }
+    }
+
+    // fuori da var/ si nega
+    if( ! $percorsoValido ) {
+        logger( 'download negato fuori da var/: ' . $_REQUEST['__download__'], 'security', LOG_WARNING );
+        http_response_code( 403 );
+        header( 'Content-Type: text/plain; charset=utf-8' );
+        die( 'accesso negato' );
+    }
+
+    /**
      * integrazione con il modulo mailing
      * ==================================
      * 
+     * La lettura di un file arrivato dalla via del mailing ( mailing/<id>[/<dst>]/var/... ) si registra come
+     * apertura della mail, una volta ogni quattro ore. Si registra solo dopo il confinamento in var/: un
+     * percorso negato non e' un'apertura, e non deve scrivere nel database.
+     *
      */
+
+    // NOTA fino al 09/12/2026 il tracciamento stava prima del confinamento, e ogni sonda su mailing/<id>/var/...
+    // negata col 403 scriveva comunque una riga in attivita
 
     // se il file .htaccess ha popolato il parametro __mailing__
     if( isset( $_REQUEST['__mailing__'] ) ) {
@@ -207,64 +287,6 @@
 
         }
 
-    }
-
-    /**
-     * attivazione dell'account tramite token (tk)
-     * ===========================================
-     *
-     */
-
-    // TODO
-    if( isset( $_REQUEST['tk'] ) ) {
-    }
-
-    /**
-     * pulizia e normalizzazione del nome del file
-     * ===========================================
-     * 
-     */
-
-    // ipotesi
-    if( ! file_exists( DIR_BASE . $_REQUEST['__download__'] ) && strpos( $_REQUEST['__download__'], '+' ) !== false ) {
-        $_REQUEST['__download__'] = str_replace( '+', ' ', $_REQUEST['__download__'] );
-    }
-
-    /**
-     * confinamento in var/
-     * ====================
-     *
-     * Si servono solo file sotto var/, e il controllo e' doppio. Il primo e' sul percorso cosi'
-     * com'e' scritto: comincia con var/ e non ha segmenti vuoti, '.' o '..', ne' backslash o byte
-     * nulli, quindi non puo' risalire da solo. Il secondo e' sul percorso risolto da realpath():
-     * se un collegamento simbolico dentro var/ porta altrove nel deploy ( src/, _src/, etc/ ) il
-     * file si rifiuta. Un collegamento che porta FUORI dal deploy invece resta servibile, perche'
-     * e' cosi' che alcuni deploy montano archivi esterni ( gimbe, var/contenuti/rassegna/ ): li'
-     * il collegamento l'ha messo chi amministra la macchina, e dal client non si raggiunge.
-     */
-
-    // controllo sul percorso scritto
-    $segmentiDownload = explode( '/', $_REQUEST['__download__'] );
-    $percorsoValido = ( $segmentiDownload[0] === 'var' && count( $segmentiDownload ) > 1 )
-        && strpbrk( $_REQUEST['__download__'], "\\\0" ) === false
-        && count( array_intersect( $segmentiDownload, array( '', '.', '..' ) ) ) === 0;
-
-    // controllo sul percorso risolto
-    if( $percorsoValido ) {
-        $percorsoReale = realpath( DIR_BASE . $_REQUEST['__download__'] );
-        $baseReale = rtrim( realpath( DIR_BASE ), '/' ) . '/';
-        $varReale = rtrim( realpath( DIR_BASE . 'var' ), '/' ) . '/';
-        if( $percorsoReale !== false && strpos( $percorsoReale, $baseReale ) === 0 && strpos( $percorsoReale, $varReale ) !== 0 ) {
-            $percorsoValido = false;
-        }
-    }
-
-    // fuori da var/ si nega
-    if( ! $percorsoValido ) {
-        logger( 'download negato fuori da var/: ' . $_REQUEST['__download__'], 'security', LOG_WARNING );
-        http_response_code( 403 );
-        header( 'Content-Type: text/plain; charset=utf-8' );
-        die( 'accesso negato' );
     }
 
     /**

@@ -501,7 +501,9 @@
             // in base al tipo di comando eseguo la query
             try {
 
-                switch (current(explode(' ', str_replace("\n", ' ', trim($q))))) {
+                // NOTA il comando si confronta in maiuscolo: fino al 09/12/2026 una query scritta in minuscolo ( select ... )
+                // cadeva nel default e restituiva false come se fosse fallita ( segnalato da 2si via WEB03 )
+                switch (strtoupper(current(explode(' ', str_replace("\n", ' ', trim($q)))))) {
 
                     case 'SELECT':
                     case 'SHOW':
@@ -809,7 +811,9 @@
                     }
 
                     // valore di ritorno a seconda del tipo di query
-                    switch (current(explode(' ', str_replace("\n", ' ', trim($q))))) {
+                    // NOTA anche qui il comando si confronta in maiuscolo: fino al 09/12/2026 una select preparata in minuscolo
+                    // finiva nel default e restituiva il numero di righe invece delle righe, senza nessun errore
+                    switch (strtoupper(current(explode(' ', str_replace("\n", ' ', trim($q)))))) {
 
                         case 'SELECT':
                             $r = mysqlFetchPreparedResult($pq);

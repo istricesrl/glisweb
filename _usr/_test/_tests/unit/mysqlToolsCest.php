@@ -81,4 +81,14 @@ class mysqlToolsCest
         $I->dontSee('clausola non tradotta');
     }
 
+    // mysqlQuery() -> il comando si riconosce senza badare alle maiuscole, semplice e preparata
+    public function mysqlQuery(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_mysql.tools/_mysqlQuery.01.php');
+        $I->see('semplice maiuscolo: [{"x":"1"}]');
+        $I->see('semplice minuscolo: [{"x":"1"}]');
+        $I->see('preparata maiuscolo: [{"x":"1"}]');
+        $I->see('preparata minuscolo: [{"x":"1"}]');
+    }
+
 }
