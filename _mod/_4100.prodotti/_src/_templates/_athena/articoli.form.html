@@ -1,6 +1,7 @@
 {% import '_bin/_form.html' as frm %}
 {% import 'bin/default.html' as def %}
 {% import 'bin/default.form.pubblicazioni.sub.html' as sub %}
+{% import 'bin/articoli.form.barcode.sub.html' as bc %}
 
 {% extends "ext/main.html" %}
 
@@ -199,6 +200,11 @@
         {# SUBFORM PUBBLICAZIONI #}
         {# sub.pubblicazioni( table, 'pubblicazioni', 'pubblicazioni', site, page, pages, localization.language.ietf, etc, request, session, 'id_articolo' ) #}
 
+        {% endif %}
+
+        {# SUBFORM BARCODE DELLE CONFEZIONI #}
+        {% if etc.barcode %}
+        {{ bc.barcode( table, 'barcode_articoli', 'barcode', site, page, pages, localization.language.ietf, etc, request, session ) }}
         {% endif %}
 
 	    {# BOTTONI E COMANDI DEL MODULO #}

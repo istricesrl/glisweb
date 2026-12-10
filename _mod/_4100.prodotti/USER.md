@@ -84,6 +84,10 @@ La linguetta *gestione* contiene i dati dell'articolo.
 | dati generali | prodotto, codice, nome, produttore, codice EAN, specifiche, reparto di default, periodicità, tipologia di rinnovo |
 | misure | quantità per pezzo (peso e capacità, ciascuna con la sua unità di misura), lunghezza, larghezza, altezza con unità di misura, taglia, colore |
 | descrizione e codifica | note, note di codifica |
+| barcode | i codici a barre delle confezioni dell'articolo, uno per riga, ciascuno coi **pezzi per confezione**; il **+** aggiunge una riga |
+
+Nel riquadro *barcode* un codice a barre può stare su una riga sola, e un articolo non può avere due confezioni con
+lo stesso numero di pezzi: un doppione non viene salvato. Una riga lasciata senza barcode viene ignorata.
 
 Le altre linguette:
 

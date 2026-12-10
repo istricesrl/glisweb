@@ -1376,6 +1376,30 @@ CREATE OR REPLACE VIEW `banner_zone_view` AS
 		LEFT JOIN banner ON banner.id = banner_zone.id_banner
 ;
 
+-- | 090000002651
+
+-- barcode_articoli_view
+-- tipologia: tabella gestita
+CREATE OR REPLACE VIEW `barcode_articoli_view` AS
+	SELECT
+		barcode_articoli.id,
+		barcode_articoli.id_articolo,
+		concat_ws( ' ', prodotti.nome, articoli.nome ) AS articolo,
+		barcode_articoli.barcode,
+		barcode_articoli.quantita,
+		barcode_articoli.id_account_inserimento,
+		barcode_articoli.id_account_aggiornamento,
+		concat_ws(
+			' / ',
+			concat_ws( ' ', prodotti.nome, articoli.nome ),
+			barcode_articoli.barcode,
+			barcode_articoli.quantita
+		) AS __label__
+	FROM barcode_articoli
+		LEFT JOIN articoli ON articoli.id = barcode_articoli.id_articolo
+		LEFT JOIN prodotti ON prodotti.id = articoli.id_prodotto
+;
+
 -- | 090000002701
 
 -- campagne_view

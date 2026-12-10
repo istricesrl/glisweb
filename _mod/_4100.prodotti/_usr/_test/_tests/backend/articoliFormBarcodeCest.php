@@ -1,0 +1,74 @@
+<?php
+
+    /**
+     * test del subform dei barcode delle confezioni nella scheda dell'articolo
+     *
+     * la scheda articoli.form mostra le righe di barcode_articoli dell'articolo ( barcode -> pezzi per confezione ) e
+     * permette di aggiungerne; il controller le salva come figlie di articoli grazie al vincolo barcode_articoli_ibfk_01,
+     * e scarta le righe senza barcode ( campi_contenuto in _src/_config/_750.controller.php )
+     *
+     * il salvataggio della scheda riscrive l'articolo, quindi non si usa un articolo vero: prodotto e articolo di test
+     * hanno un id numerico alto e il marcatore nel nome, e si tolgono in _before() e _after(); le righe dei barcode
+     * se ne vanno col vincolo in cascata
+     *
+     * il test nasce in bernispa ( tabella __report_barcode_qta__ ) ed e' passato nello standard il 10/12/2026
+     *
+     */
+
+    class articoliFormBarcodeCest {
+
+        // pulizia prima del test, per i resti di un giro interrotto
+        public function _before( BackendTester $I ) {
+            $I->deleteTestRecords( 'barcode_articoli', 'barcode' );
+            $I->deleteTestRecords( 'articoli', 'nome' );
+            $I->deleteTestRecords( 'prodotti', 'nome' );
+        }
+
+        // pulizia dopo il test
+        public function _after( BackendTester $I ) {
+            $I->deleteTestRecords( 'barcode_articoli', 'barcode' );
+            $I->deleteTestRecords( 'articoli', 'nome' );
+            $I->deleteTestRecords( 'prodotti', 'nome' );
+        }
+
+        // crea prodotto e articolo di test e ne restituisce l'id; il codice serve, nella scheda e' obbligatorio
+        protected function articoloTest( BackendTester $I ) {
+            $id = 9900000000 + mt_rand( 1, 99999999 );
+            $I->haveInDatabase( 'prodotti', array( 'id' => $id, 'codice' => 'TEST-E2E-' . $id, 'nome' => $I->grabTestName( 'p' ) ) );
+            $I->haveInDatabase( 'articoli', array( 'id' => $id, 'id_prodotto' => $id, 'codice' => 'TEST-E2E-' . $id, 'nome' => $I->grabTestName( 'a' ) ) );
+            return $id;
+        }
+
+        public function barcodeEsistente( BackendTester $I ) {
+
+            $id = $this->articoloTest( $I );
+            $barcode = $I->grabTestName( 'b' );
+            $I->haveInDatabase( 'barcode_articoli', array( 'barcode' => $barcode, 'id_articolo' => $id, 'quantita' => 12 ) );
+
+            // la riga compare nella scheda, con barcode e pezzi per confezione
+            $I->amLoggedInAs( 'roots' );
+            $I->amOnPageId( 'articoli.form', array( 'articoli' => array( 'id' => $id ) ) );
+            $I->seeElement( '#barcode_articolibarcode input[name$="[barcode]"][value="' . $barcode . '"]' );
+            $I->seeElement( '#barcode_articolibarcode input[name$="[quantita]"][value="12"]' );
+
+        }
+
+        public function aggiuntaBarcode( BackendTester $I ) {
+
+            $id = $this->articoloTest( $I );
+            $barcode = $I->grabTestName( 'n' );
+
+            // si aggiunge una riga dal pulsante della legenda ( duplicate() la mette in cima, visibile ) e si salva la scheda
+            $I->amLoggedInAs( 'roots' );
+            $I->amOnPageId( 'articoli.form', array( 'articoli' => array( 'id' => $id ) ) );
+            $I->click( '#barcode_articolibarcode legend button' );
+            $I->fillField( '#barcode_articolibarcode .form-sub:not(.hidden) input[name$="[barcode]"]', $barcode );
+            $I->fillField( '#barcode_articolibarcode .form-sub:not(.hidden) input[name$="[quantita]"]', '6' );
+            $I->click( '#form-articoli button[placeholder="salva e rimani nella pagina attuale"]' );
+
+            // la riga c'e', legata all'articolo
+            $I->seeInDatabase( 'barcode_articoli', array( 'barcode' => $barcode, 'id_articolo' => $id, 'quantita' => 6 ) );
+
+        }
+
+    }

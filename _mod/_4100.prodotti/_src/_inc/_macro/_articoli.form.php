@@ -147,6 +147,10 @@
         array( 'id' => 'settimanale', '__label__' => 'settimanale' ),
         array( 'id' => 'giornata', '__label__' => 'giornata' )
     );
+
+    // il subform dei barcode delle confezioni ( tabella barcode_articoli )
+    $ct['etc']['barcode'] = true;
+
     // macro di default per l'entità articoli
     require DIR_MOD . '_4100.prodotti/_src/_inc/_macro/_articoli.form.default.php';
 

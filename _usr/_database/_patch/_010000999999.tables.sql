@@ -1081,6 +1081,30 @@ CREATE TABLE IF NOT EXISTS `banner_zone` (                      --
   `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp dell'ultimo aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
+-- | 010000002650
+
+-- barcode_articoli
+-- tipologia: tabella gestita
+-- rango: tabella secondaria
+-- struttura: tabella base
+-- funzione: contiene i codici a barre delle confezioni di un articolo, ciascuno con i pezzi che la confezione contiene
+--
+-- un articolo può avere più barcode, uno per confezione ( il pezzo singolo, la scatola da 6, il cartone da 24 ): chi
+-- legge il barcode sa quale articolo e quanti pezzi ha in mano
+--
+-- NOTA il barcode è unico su tutta la tabella, e su uno stesso articolo una quantità ha un barcode solo
+--
+CREATE TABLE IF NOT EXISTS `barcode_articoli` (                 --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_articolo` bigint(20) NOT NULL,                              -- chiave esterna per l'articolo
+  `barcode` char(64) NOT NULL,                                    -- codice a barre della confezione
+  `quantita` int(11) NOT NULL,                                    -- pezzi contenuti nella confezione
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp dell'ultimo aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
+
 -- | 010000002700
 
 -- campagne
