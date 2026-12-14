@@ -367,6 +367,10 @@ Due regole decise da Fabio il 24/11/2026:
 - **MariaDB: `SELECT 1 WHERE <condizione>` senza `FROM` dà errore 1064**, e un `empty()` sul risultato fallito lo
   legge come "nessuna riga", cioè "libero": il controllo passa in silenzio proprio quando dovrebbe fermare. Si
   scrive `SELECT 1 FROM DUAL WHERE <condizione>`.
+- **MariaDB 11 rifiuta un `CHECK` che usa le colonne di una foreign key con `ON UPDATE CASCADE`** ( errore 1901,
+  14/12/2026 ): su 10.3 passava, quindi una patch provata su una macchina vecchia si ferma sulla nuova. Il vincolo
+  lo garantiscono form, importatore e app, e il motivo si scrive nel commento della tabella nel `_010` ( come per
+  `barcode` ).
 
 ---
 
