@@ -1092,7 +1092,8 @@ CREATE TABLE IF NOT EXISTS `banner_zone` (                      --
 -- un articolo o un prodotto può avere più barcode ( il pezzo singolo, la scatola da 6, il cartone da 24 ), anche più
 -- d'uno per la stessa quantità: chi legge il barcode sa cosa ha in mano e quanto
 --
--- NOTA il barcode è unico su tutta la tabella; la riga si lega a un articolo, a un prodotto o a tutti e due
+-- NOTA il barcode è unico su tutta la tabella; la riga si lega a un articolo o a un prodotto, mai a tutti e due
+-- ( lo garantiscono form, importatore e app: MariaDB 11 non accetta il CHECK, errore 1901 )
 --
 CREATE TABLE IF NOT EXISTS `barcode` (                          --
   `id` bigint(20) NOT NULL,                                       -- chiave primaria
