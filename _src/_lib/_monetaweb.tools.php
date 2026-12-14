@@ -1,24 +1,77 @@
 <?php
 
     /**
-     * 
-     * 
-     * 
-     * 
-     * 
-     * logica di funzionamento
-     * -----------------------
-     * Il funzionamento di Monetaweb è appena più complicato di quello di Nexi o PayPal classico, in pratica quando vado al
-     * checkout faccio una chiamata a Monetaweb per ottenere un ID di pagamento e un URL, poi dalla pagina di riepilogo con
-     * il classico submit automatico mando l'utente a quell'URL aggiungendo l'ID di pagamento
-     * 
-     * Per il resto, Monetaweb chiama poi il suo listener come al solito che si occupa materialmente di salvare il pagamento.
-     * 
-     * 
-     * 
-     * 
-     * 
-     * 
+     * libreria per i pagamenti con il gateway MonetaWeb
+     *
+     * Questa libreria contiene la funzione con cui il framework avvia un pagamento sul gateway MonetaWeb ( Nexi, già
+     * Setefi ): chiede al gateway un PaymentID e l'URL della pagina di pagamento ospitata, sulla quale poi si manda
+     * l'utente a inserire la carta.
+     *
+     * introduzione
+     * ============
+     * Il funzionamento di Monetaweb è appena più complicato di quello di Nexi o PayPal classico: al checkout il server
+     * fa una chiamata a Monetaweb per ottenere un ID di pagamento e un URL, poi dalla pagina di riepilogo l'utente viene
+     * mandato a quell'URL con l'ID di pagamento in querystring. Il pagamento vero e proprio lo registra il listener, che
+     * Monetaweb chiama in background a transazione conclusa. Questa libreria si occupa solo del primo passo; il resto
+     * del flusso sta nel modulo `_mod/_4170.ecommerce/`, ed è descritto qui sotto perché senza di esso la funzione
+     * non si capisce.
+     *
+     * configurazione
+     * --------------
+     * La funzione non legge la configurazione da sola: riceve dal chiamante, nel parametro $k, il profilo del provider
+     * monetaweb, cioè $cf['ecommerce']['profile']['provider']['monetaweb']. Il profilo corrente è un riferimento a
+     * $cf['ecommerce']['profiles'][ $cf['site']['status'] ] ( runlevel `_mod/_4170.ecommerce/_src/_config/_035.common.php` );
+     * i default sono dichiarati in `_mod/_4170.ecommerce/_src/_config/_030.common.php` e si sovrascrivono dai file di
+     * configurazione del deploy sotto la chiave ecommerce ( `src/config.yaml` / `src/config.json` ), con le credenziali
+     * del terminale nel file shadow corrispondente ( `src/shadow.yaml` / `src/shadow.json` ). Le chiavi lette sono:
+     *
+     * chiave           | dettagli
+     * -----------------|-----------------------------------------------------------------------
+     * init_api         | l'endpoint XML del gateway a cui si fa la POST di inizializzazione
+     * term_id          | l'ID del terminale ( parametro id della chiamata )
+     * term_passwd      | la password del terminale ( parametro password ), da tenere nello shadow
+     * merchant_id      | l'identificativo dell'esercente, mandato come tenantId
+     * ssl_verify       | false per non verificare il certificato di init_api, ignorata in PRODUCTION
+     * error_url        | l'URL di ritorno in caso di annullamento o errore ( recoveryUrl ), risolto dal chiamante
+     * listener_url     | l'URL del listener ( responseToMerchantUrl ), risolto dal chiamante
+     *
+     * Le chiavi error_url e listener_url non stanno nella configurazione: il chiamante le ricava dalle chiavi error
+     * ( id della pagina ) e listener ( percorso dell'API ) del profilo prima di chiamare la funzione. Del carrello passato
+     * in $c servono solo id e prezzo_lordo_finale.
+     *
+     * flusso di pagamento
+     * -------------------
+     * Il pagamento con Monetaweb si svolge in quattro passi:
+     *
+     * -# inizializzazione: alla pagina di riepilogo del carrello la macro
+     *    `_mod/_4170.ecommerce/_src/_inc/_macro/_carrello.riepilogo.php` risolve success_url ed error_url dalle pagine
+     *    indicate in success ( carrello.esito ) ed error ( carrello ), costruisce listener_url come $cf['site']['url']
+     *    seguito dal percorso in listener ( `_mod/_4170.ecommerce/_src/_api/_monetaweb.listener.php` ) e chiama
+     *    monetawebGetPaymentDetails(); la funzione fa la POST initialize a init_api e restituisce paymentid,
+     *    hostedpageurl, securitytoken e il redirecturl già montato;
+     * -# redirect: la macro mette redirecturl ( hostedpageurl?PaymentID=paymentid ) come action del form di riepilogo,
+     *    e l'utente viene mandato sulla pagina ospitata dal gateway; se redirecturl manca l'action resta vuota, il
+     *    template mostra l'errore pagamento_non_disponibile e la cosa finisce nel log monetaweb. Dalla cassa del back
+     *    end lo stesso passo lo fa l'API `_mod/_4170.ecommerce/_src/_api/_cassa.monetaweb.init.php`, che restituisce
+     *    redirecturl in JSON e usa come error_url la pagina della cassa da cui l'operatore è partito;
+     * -# notifica: a transazione conclusa Monetaweb fa una POST a listener_url ( responseToMerchantUrl ); il listener
+     *    ritrova il carrello da merchantorderid, scrive esito, codice di autorizzazione e PaymentID nel carrello e
+     *    include le controller `_checkout.finally.success.php` o `_checkout.finally.failure.php` a seconda del
+     *    responsecode ( 00 e 000 sono i pagamenti riusciti ); come risposta stampa l'URL a cui il gateway deve
+     *    rimandare l'utente, cioè la pagina success con ?PaymentID=<id del carrello>;
+     * -# esito: la macro `_mod/_4170.ecommerce/_src/_inc/_macro/_carrello.esito.php`, quando trova PaymentID in
+     *    querystring, rilegge il carrello con quell'id e considera riuscito il pagamento se status_pagamento è
+     *    APPROVED, CAPTURED o EXECUTED. Se l'utente annulla sulla pagina del gateway, Monetaweb lo rimanda a error_url
+     *    ( recoveryUrl ).
+     *
+     * URL usati, in sintesi: init_api ( chiamata server-server di inizializzazione ), hostedpageurl ( pagina del gateway
+     * su cui va l'utente ), listener_url ( notifica server-server ), error_url ( ritorno in caso di annullamento ) e la
+     * pagina success, che non si passa al gateway ma la restituisce il listener nella sua risposta. Il success_url che la
+     * macro di riepilogo calcola non viene usato da questa funzione.
+     *
+     * NOTA nella funzione restano commentate due versioni precedenti dei parametri ( il vecchio protocollo HTTP con
+     * action, amt, trackid, udf1 e l'esempio della documentazione Nexi ): sono storia e non vanno riattivate.
+     *
      * ambiente di test
      * ----------------
      * Per i pagamenti standard il sistema simula una richiesta di autorizzazione senza verificare la data scadenza e il cvv;
@@ -65,23 +118,88 @@
      * 
      * TODO nella libreria tools di ogni metodo di pagamento bisognerebbe riportare la spiegazione di come funziona
      * quello specifico metodo di pagamento, questo andrebbe fatto per tutti i metodi
-     * 
+     *
+     * costanti
+     * ========
+     * Questa libreria non definisce costanti.
+     *
+     * funzioni
+     * ========
+     * Le funzioni di questa libreria sono divise in gruppi in base al lavoro che svolgono; nei paragrafi successivi le
+     * analizzeremo nel dettaglio.
+     *
+     * funzioni di inizializzazione del pagamento
+     * ------------------------------------------
+     * Le funzioni in questo gruppo servono per avviare un pagamento sul gateway.
+     *
+     * funzione                         | descrizione
+     * ---------------------------------|---------------------------------------------------------------
+     * monetawebGetPaymentDetails()     | chiede a Monetaweb il PaymentID e l'URL della pagina di pagamento ospitata
+     *
+     * dipendenze
+     * ==========
+     * Questa libreria ha alcune dipendenze che devono essere soddisfatte per funzionare correttamente. In particolare
+     * sono richieste le seguenti funzioni e costanti:
+     *
+     * funzione                         | libreria di appartenenza
+     * ---------------------------------|---------------------------------------------------------------
+     * logger()                         | core
+     * xml2array()                      | _src/_lib/_xml.tools.php
+     * SITE_STATUS, PRODUCTION          | core
+     * curl_*()                         | estensione PHP cURL
+     *
+     * changelog
+     * =========
+     * Questa sezione riporta la storia delle modifiche più significative apportate alla libreria.
+     *
+     * data             | autore                   | descrizione
+     * -----------------|--------------------------|---------------------------------------------------------------
+     * 2024-07-22       | Team Produzione Istrice  | creazione della libreria
+     * 2024-07-26       | Team Produzione Istrice  | debug dell'integrazione con il gateway
+     * 2024-12-13       | SDF                      | importo da prezzo_lordo_finale invece che da prezzo_lordo_totale ( sconti )
+     * 2025-02-10       | Team Produzione Istrice  | debug dell'integrazione con il gateway
+     * 2026-09-29       | Claude                   | verifica SSL accesa di default, errori cURL nel log, via il codice morto
+     * 2026-09-30       | Claude                   | verifica SSL regolata dalla chiave ssl_verify del profilo
+     * 2026-10-21       | Fabio Mosti              | è di produzione ogni stato che comincia per PROD
+     * 2026-12-14       | Claude                   | documentazione della libreria
+     *
+     * licenza
+     * =======
+     * Questa libreria fa parte del progetto GlisWeb (https://github.com/istricesrl/glisweb) ed è distribuita
+     * sotto licenza Open Source. Fare riferimento alla pagina GitHub del progetto per i dettagli.
+     *
+     */
+
+    /**
+     * FUNZIONI DI INIZIALIZZAZIONE DEL PAGAMENTO
      */
 
     /**
      * chiede a Monetaweb il PaymentID e l'URL della pagina di pagamento ospitata
-     * 
-     * La funzione fa la POST initialize all'endpoint init_api del profilo con le credenziali del terminale, l'ID del
-     * carrello come merchantOrderId e il suo prezzo_lordo_finale come importo. Il certificato del server viene
-     * verificato, a meno che il profilo non abbia la chiave ssl_verify a false, cosa che vale solo fuori da
-     * PRODUCTION ( si veda il commento nel corpo ). Gli URL error_url e listener_url devono essere già stati scritti in $k dal chiamante.
-     * 
+     *
+     * Questa funzione fa la POST initialize ( form urlencoded ) all'endpoint init_api del profilo, con le credenziali
+     * del terminale ( term_id, term_passwd, merchant_id come tenantId ), l'ID del carrello come merchantOrderId, il suo
+     * prezzo_lordo_finale formattato con due decimali e il punto come importo in euro ( currencycode 978 ), la lingua
+     * italiana, error_url come recoveryUrl e listener_url come URL di notifica. La risposta XML del gateway viene
+     * convertita con xml2array() e scritta nel log monetaweb. Gli URL error_url e listener_url devono essere già stati
+     * scritti in $k dal chiamante; la funzione non scrive niente nel database.
+     *
+     * Il certificato del server viene verificato, a meno che il profilo non abbia la chiave ssl_verify a false, cosa che
+     * vale solo fuori da PRODUCTION ( si veda il commento nel corpo ). Un errore cURL ( certificato non valido, gateway
+     * irraggiungibile ) viene scritto nel log monetaweb con livello LOG_ERR, e in quel caso come in quello di una
+     * risposta senza paymentid o senza hostedpageurl ( per esempio credenziali sbagliate ) la funzione restituisce un
+     * array vuoto: i chiamanti controllano la presenza di redirecturl.
+     *
+     * NOTA la chiamata cURL non imposta un timeout, per cui se il gateway non risponde la pagina di riepilogo resta
+     * appesa fino al timeout di default di cURL o al limite di esecuzione di PHP.
+     *
      * @param       array       $c          il carrello ( servono id e prezzo_lordo_finale )
-     * @param       array       $k          il profilo del provider monetaweb, con gli URL di ritorno già risolti
-     * 
-     * @return      array                   response ( hostedpageurl, paymentid, securitytoken ) e redirecturl, oppure un
-     *                                      array vuoto se il gateway non ha restituito paymentid e hostedpageurl
-     * 
+     * @param       array       $k          il profilo del provider monetaweb, con error_url e listener_url già risolti
+     *
+     * @return      array                   response ( hostedpageurl, paymentid, securitytoken ) e redirecturl, cioè
+     *                                      hostedpageurl?PaymentID=paymentid, oppure un array vuoto se il gateway non ha
+     *                                      restituito paymentid e hostedpageurl
+     *
      */
     function monetawebGetPaymentDetails( $c, $k ) {
 
