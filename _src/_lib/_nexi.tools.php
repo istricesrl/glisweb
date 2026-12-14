@@ -69,12 +69,12 @@
      *    ( `APPROVED`, `CAPTURED` o `EXECUTED` ). La pagina di esito è solo informativa: chi registra il pagamento è il
      *    listener.
      *
-     * NOTA l'esito vero è quello che arriva al listener, e oggi il listener non lo verifica: il `securityToken` che Nexi
-     * rimanda nella notifica non viene confrontato con quello restituito da nexiGetSecurityKey(), che non viene salvato,
-     * e l'ordine non viene riletto presso Nexi con `order_api`.
-     *
-     * @todo verificare la notifica del listener ( `securityToken` salvato all'avvio, oppure rilettura dell'ordine con
-     * `order_api` ) prima di registrare il pagamento
+     * NOTA l'esito vero è quello che arriva al listener, e dal 14/12/2026 il listener lo verifica: nexiGetSecurityKey()
+     * salva il `securityToken` restituito da Nexi in `var/spool/payment/nexi/<id carrello a 8 cifre>.token`, e il listener
+     * registra il pagamento solo se il `securityToken` della notifica è uno di quelli; altrimenti la rifiuta con un 403,
+     * la scrive nel log e non tocca il carrello. Il file tiene un token per riga, perché ogni visita al riepilogo avvia un
+     * pagamento nuovo e il cliente può pagare da una pagina aperta prima. L'ordine non viene riletto presso Nexi con
+     * `order_api`.
      *
      * ambiente di test
      * ----------------
@@ -203,7 +203,12 @@
      * `LOG_ERR`, ma la funzione non si ferma e non segnala l'errore al chiamante: senza una risposta valida restituisce
      * l'array con le chiavi di Nexi vuote ( NULL ), e il `correlationId` comunque valorizzato.
      *
-     * NOTA nel log `nexi` vengono scritte anche le intestazioni della richiesta, chiave API compresa.
+     * NOTA nel log `nexi` le intestazioni della richiesta si scrivono senza la prima, che porta la chiave API: fino al
+     * 14/12/2026 la chiave finiva nel log in chiaro.
+     *
+     * NOTA il `securityToken` restituito da Nexi si aggiunge in fondo a `var/spool/payment/nexi/<id a 8 cifre>.token`, da
+     * cui lo rilegge il listener per autenticare la notifica. La chiamata ha un timeout di connessione di 10 secondi e uno
+     * complessivo di 30, così un gateway che non risponde non tiene ferma la pagina di riepilogo.
      *
      * NOTA il `Correlation-Id` ha la forma di un UUID ( 8-4-4-4-12 cifre esadecimali ) ma è fatto di cifre casuali senza i
      * bit di versione; nexiuuidv4(), che genera un UUID versione 4 vero, qui non viene usata.
@@ -273,7 +278,7 @@
             "Correlation-Id: " . $correlationId,
         );
         
-        logger( 'richiesta a Nexi per carrello '. $c['id'] . ' (' . $k['init_api'] . ') invio: ' . print_r( $headers, true ), 'nexi' );
+        logger( 'richiesta a Nexi per carrello '. $c['id'] . ' (' . $k['init_api'] . ') invio: ' . print_r( array_slice( $headers, 1 ), true ), 'nexi' );
         logger( 'richiesta a Nexi per carrello '. $c['id'] . ' (' . $k['init_api'] . ') invio: ' . print_r( $params, true ), 'nexi' );
         
         $ch = curl_init($apiUrl);
@@ -281,6 +286,8 @@
         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 10 );
+        curl_setopt( $ch, CURLOPT_TIMEOUT, 30 );
         $resultJson = curl_exec($ch);
         
         if (curl_errno($ch)) {
@@ -303,6 +310,11 @@
         // echo "Security Token: " . $resultData->securityToken . "\n";
 
         logger( 'risposta per carrello ' . $c['id'] . ': ' . print_r( $resultData, true ), 'nexi' );
+
+        // salvo il securityToken, che il listener confronta con quello della notifica
+        if( ! empty( $resultData->securityToken ) ) {
+            appendToFile( $resultData->securityToken . PHP_EOL, DIR_VAR_SPOOL_PAYMENT . 'nexi/' . sprintf( '%08d', $c['id'] ) . '.token' );
+        }
 
         if( empty( $resultData->paymentId ) ) {
             $paymentTks = explode( '=', $resultData->hostedPage );

@@ -190,8 +190,12 @@
      * risposta senza paymentid o senza hostedpageurl ( per esempio credenziali sbagliate ) la funzione restituisce un
      * array vuoto: i chiamanti controllano la presenza di redirecturl.
      *
-     * NOTA la chiamata cURL non imposta un timeout, per cui se il gateway non risponde la pagina di riepilogo resta
-     * appesa fino al timeout di default di cURL o al limite di esecuzione di PHP.
+     * NOTA la chiamata cURL ha un timeout di connessione di 10 secondi e uno complessivo di 30 ( dal 14/12/2026; prima
+     * non ne aveva, e un gateway che non rispondeva teneva appesa la pagina di riepilogo ).
+     *
+     * NOTA il `securitytoken` restituito dal gateway si aggiunge in fondo a `var/spool/payment/monetaweb/<id carrello a 8
+     * cifre>.token`, un token per riga: il listener registra il pagamento solo se il `securitytoken` della notifica è uno
+     * di quelli ( dal 14/12/2026; prima la notifica non era verificata ).
      *
      * @param       array       $c          il carrello ( servono id e prezzo_lordo_finale )
      * @param       array       $k          il profilo del provider monetaweb, con error_url e listener_url già risolti
@@ -272,6 +276,8 @@
           curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
           curl_setopt($ch, CURLOPT_POST, true);
           curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($params));
+          curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 10 );
+          curl_setopt( $ch, CURLOPT_TIMEOUT, 30 );
           $result = curl_exec($ch);
 
           // con la verifica accesa un certificato non valido fa fallire la chiamata: lo scrivo nel log
@@ -302,6 +308,11 @@ $dettagli = xml2array( $result, false );
             $info['response']['hostedpageurl'] = $dettagli['response']['hostedpageurl']['#'];
             $info['response']['paymentid'] = $dettagli['response']['paymentid']['#'];
             $info['response']['securitytoken'] = $dettagli['response']['securitytoken']['#'];
+
+            // salvo il securitytoken, che il listener confronta con quello della notifica
+            if( ! empty( $info['response']['securitytoken'] ) ) {
+                appendToFile( $info['response']['securitytoken'] . PHP_EOL, DIR_VAR_SPOOL_PAYMENT . 'monetaweb/' . sprintf( '%08d', $c['id'] ) . '.token' );
+            }
 
             // $dettagli[3] = $dettagli[1] . ':' . $dettagli[2] . '?PaymentID=' . $dettagli[0];
             $info['redirecturl'] = $dettagli['response']['hostedpageurl']['#'] . '?PaymentID=' . $dettagli['response']['paymentid']['#'];
