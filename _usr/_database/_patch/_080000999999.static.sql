@@ -149,8 +149,8 @@ CREATE TABLE IF NOT EXISTS `articoli_view_static` (
   `nome` varchar(512) DEFAULT NULL,
   `note` text,
   `note_codifica` text,
-  `id_categorie` char(255) DEFAULT NULL,
-  `categorie` char(255) DEFAULT NULL,
+  `id_categorie` text DEFAULT NULL,
+  `categorie` text DEFAULT NULL,
   `prezzi` text DEFAULT NULL,
   `data_archiviazione` date DEFAULT NULL,                     --
   `note_archiviazione` text,                                  --
