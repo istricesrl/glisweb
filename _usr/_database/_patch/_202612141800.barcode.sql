@@ -9,6 +9,10 @@
 -- tabella vecchie. Non si fa con RENAME TABLE perché su un database che nasce da zero i file base creano già barcode e
 -- la 202612101400 crea comunque barcode_articoli ( vuota ): copiare e togliere va bene in tutti e due i casi.
 --
+-- Niente CHECK su ( id_articolo IS NULL ) <> ( id_prodotto IS NULL ): MariaDB 11 rifiuta nel CHECK le colonne di una
+-- chiave esterna con ON UPDATE CASCADE ( errore 1901 ), e il deploy del 14/12/2026 è tornato indietro su tutti i
+-- canali. Che ci sia uno solo dei due lo garantiscono le macro dei form, l'importatore e la maschera dell'app.
+--
 -- Cosa NON fa: non crea barcode_view, che sta nel file base delle viste.
 --
 -- NON IDEMPOTENTE: la copia presuppone che barcode_articoli esista ancora.
@@ -40,8 +44,7 @@ CREATE TABLE IF NOT EXISTS `barcode` (
   CONSTRAINT `barcode_ibfk_02` FOREIGN KEY (`id_prodotto`) REFERENCES `prodotti` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `barcode_ibfk_03_nofollow` FOREIGN KEY (`id_udm`) REFERENCES `udm` (`id`) ON DELETE SET NULL ON UPDATE SET NULL,
   CONSTRAINT `barcode_ibfk_98_nofollow` FOREIGN KEY (`id_account_inserimento`) REFERENCES `account` (`id`) ON DELETE SET NULL ON UPDATE SET NULL,
-  CONSTRAINT `barcode_ibfk_99_nofollow` FOREIGN KEY (`id_account_aggiornamento`) REFERENCES `account` (`id`) ON DELETE SET NULL ON UPDATE SET NULL,
-  CONSTRAINT `barcode_chk_01` CHECK ( ( `id_articolo` IS NULL ) <> ( `id_prodotto` IS NULL ) )
+  CONSTRAINT `barcode_ibfk_99_nofollow` FOREIGN KEY (`id_account_aggiornamento`) REFERENCES `account` (`id`) ON DELETE SET NULL ON UPDATE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 
 -- | 202612141801
