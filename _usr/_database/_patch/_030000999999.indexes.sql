@@ -646,21 +646,23 @@ ALTER TABLE `banner_zone` MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
 
 -- | 030000002650
 
--- barcode_articoli
+-- barcode
 -- tipologia: tabella gestita
-ALTER TABLE `barcode_articoli`
+ALTER TABLE `barcode`
 	ADD PRIMARY KEY (`id`), 
 	ADD UNIQUE KEY `barcode` (`barcode`), 
-	ADD UNIQUE KEY `unica_articolo` (`id_articolo`,`quantita`), 
+	ADD KEY `id_articolo` (`id_articolo`),
+	ADD KEY `id_prodotto` (`id_prodotto`),
+	ADD KEY `id_udm` (`id_udm`),
 	ADD KEY `id_account_inserimento` (`id_account_inserimento`),
 	ADD KEY `id_account_aggiornamento` (`id_account_aggiornamento`),
-	ADD KEY `indice` (`id`,`id_articolo`,`barcode`,`quantita`);
+	ADD KEY `indice` (`id`,`id_articolo`,`id_prodotto`,`barcode`,`id_udm`,`quantita`);
 
 -- | 030000002651
 
--- barcode_articoli
+-- barcode
 -- tipologia: tabella gestita
-ALTER TABLE `barcode_articoli` MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+ALTER TABLE `barcode` MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
 
 -- | 030000002700
 

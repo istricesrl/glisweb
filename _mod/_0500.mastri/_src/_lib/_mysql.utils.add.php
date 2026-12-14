@@ -793,6 +793,9 @@
     // e chi chiama lo dice all'operatore.
     function quantitaInPezzi( $conn, $idArticolo, $quantita, $um, $moltiplicatore = 1 ) {
 
+        // un barcode in un'unita' che non si converte ( moltiplicatoreBarcode() ) non si conta come un pezzo
+        if( $moltiplicatore === NULL ) { return NULL; }
+
         $m = ( is_numeric( $moltiplicatore ) && $moltiplicatore > 0 ) ? (float) $moltiplicatore : 1;
         $q = (float) $quantita * $m;
 

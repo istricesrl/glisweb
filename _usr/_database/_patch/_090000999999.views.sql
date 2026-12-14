@@ -1378,26 +1378,32 @@ CREATE OR REPLACE VIEW `banner_zone_view` AS
 
 -- | 090000002651
 
--- barcode_articoli_view
+-- barcode_view
 -- tipologia: tabella gestita
-CREATE OR REPLACE VIEW `barcode_articoli_view` AS
+CREATE OR REPLACE VIEW `barcode_view` AS
 	SELECT
-		barcode_articoli.id,
-		barcode_articoli.id_articolo,
+		barcode.id,
+		barcode.id_articolo,
 		concat_ws( ' ', prodotti.nome, articoli.nome ) AS articolo,
-		barcode_articoli.barcode,
-		barcode_articoli.quantita,
-		barcode_articoli.id_account_inserimento,
-		barcode_articoli.id_account_aggiornamento,
+		coalesce( barcode.id_prodotto, articoli.id_prodotto ) AS id_prodotto,
+		prodotti.nome AS prodotto,
+		barcode.barcode,
+		barcode.id_udm,
+		udm.sigla AS udm,
+		barcode.quantita,
+		barcode.note,
+		barcode.id_account_inserimento,
+		barcode.id_account_aggiornamento,
 		concat_ws(
 			' / ',
 			concat_ws( ' ', prodotti.nome, articoli.nome ),
-			barcode_articoli.barcode,
-			barcode_articoli.quantita
+			barcode.barcode,
+			concat_ws( ' ', barcode.quantita, udm.sigla )
 		) AS __label__
-	FROM barcode_articoli
-		LEFT JOIN articoli ON articoli.id = barcode_articoli.id_articolo
-		LEFT JOIN prodotti ON prodotti.id = articoli.id_prodotto
+	FROM barcode
+		LEFT JOIN articoli ON articoli.id = barcode.id_articolo
+		LEFT JOIN prodotti ON prodotti.id = coalesce( barcode.id_prodotto, articoli.id_prodotto )
+		LEFT JOIN udm ON udm.id = barcode.id_udm
 ;
 
 -- | 090000002701

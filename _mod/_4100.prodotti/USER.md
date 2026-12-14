@@ -36,6 +36,7 @@ I filtri sono **pubblicazione** e **categoria**, oltre alla ricerca per parola c
 |---|---|
 | dati generali | tipologia, codice, nome, produttore, codice produttore, marchio |
 | descrizione e codifica | note, note di codifica |
+| barcode | i codici a barre del prodotto, come nella scheda dell'articolo ( sotto ) |
 
 ### le altre linguette
 
@@ -84,10 +85,12 @@ La linguetta *gestione* contiene i dati dell'articolo.
 | dati generali | prodotto, codice, nome, produttore, codice EAN, specifiche, reparto di default, periodicità, tipologia di rinnovo |
 | misure | quantità per pezzo (peso e capacità, ciascuna con la sua unità di misura), lunghezza, larghezza, altezza con unità di misura, taglia, colore |
 | descrizione e codifica | note, note di codifica |
-| barcode | i codici a barre delle confezioni dell'articolo, uno per riga, ciascuno coi **pezzi per confezione**; il **+** aggiunge una riga |
+| barcode | i codici a barre dell'articolo, uno per riga, ciascuno con **quantità**, **unità di misura** e **note**; il **+** aggiunge una riga |
 
-Nel riquadro *barcode* un codice a barre può stare su una riga sola, e un articolo non può avere due confezioni con
-lo stesso numero di pezzi: un doppione non viene salvato. Una riga lasciata senza barcode viene ignorata.
+Nel riquadro *barcode* un codice a barre può stare su una riga sola, in tutto l'archivio: lo stesso barcode non può
+appartenere a due articoli, né a un articolo e a un prodotto, e un doppione non viene salvato. Un articolo invece può
+avere quanti barcode servono, anche più d'uno con la stessa quantità. Una riga lasciata senza barcode viene ignorata.
+Lo stesso riquadro c'è nella scheda del prodotto, per i barcode che valgono per il prodotto e non per un suo articolo.
 
 Le altre linguette:
 

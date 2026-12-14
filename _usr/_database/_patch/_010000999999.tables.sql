@@ -1083,22 +1083,25 @@ CREATE TABLE IF NOT EXISTS `banner_zone` (                      --
 
 -- | 010000002650
 
--- barcode_articoli
+-- barcode
 -- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella base
--- funzione: contiene i codici a barre delle confezioni di un articolo, ciascuno con i pezzi che la confezione contiene
+-- funzione: contiene i codici a barre di articoli e prodotti, ciascuno con la quantità e l'unità di misura che rappresenta
 --
--- un articolo può avere più barcode, uno per confezione ( il pezzo singolo, la scatola da 6, il cartone da 24 ): chi
--- legge il barcode sa quale articolo e quanti pezzi ha in mano
+-- un articolo o un prodotto può avere più barcode ( il pezzo singolo, la scatola da 6, il cartone da 24 ), anche più
+-- d'uno per la stessa quantità: chi legge il barcode sa cosa ha in mano e quanto
 --
--- NOTA il barcode è unico su tutta la tabella, e su uno stesso articolo una quantità ha un barcode solo
+-- NOTA il barcode è unico su tutta la tabella; la riga si lega a un articolo, a un prodotto o a tutti e due
 --
-CREATE TABLE IF NOT EXISTS `barcode_articoli` (                 --
+CREATE TABLE IF NOT EXISTS `barcode` (                          --
   `id` bigint(20) NOT NULL,                                       -- chiave primaria
-  `id_articolo` bigint(20) NOT NULL,                              -- chiave esterna per l'articolo
-  `barcode` char(64) NOT NULL,                                    -- codice a barre della confezione
-  `quantita` int(11) NOT NULL,                                    -- pezzi contenuti nella confezione
+  `id_articolo` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'articolo
+  `id_prodotto` bigint(20) DEFAULT NULL,                          -- chiave esterna per il prodotto
+  `barcode` char(64) NOT NULL,                                    -- codice a barre
+  `id_udm` bigint(20) DEFAULT NULL,                               -- chiave esterna per l'unità di misura della quantità
+  `quantita` int(11) NOT NULL,                                    -- quantità rappresentata dal barcode
+  `note` text DEFAULT NULL,                                       -- note
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo

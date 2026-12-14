@@ -271,9 +271,9 @@
         $cf['controller']['campi_contenuto']['relazioni_anagrafica'] = array( 'id_anagrafica_collegata' );
     }
 
-    // barcode delle confezioni di un articolo: senza il barcode la riga non c'e'
-    if( ! isset( $cf['controller']['campi_contenuto']['barcode_articoli'] ) ) {
-        $cf['controller']['campi_contenuto']['barcode_articoli'] = array( 'barcode' );
+    // barcode di articoli e prodotti: senza il barcode la riga non c'e'
+    if( ! isset( $cf['controller']['campi_contenuto']['barcode'] ) ) {
+        $cf['controller']['campi_contenuto']['barcode'] = array( 'barcode' );
     }
 
     /**

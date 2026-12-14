@@ -148,7 +148,7 @@
         array( 'id' => 'giornata', '__label__' => 'giornata' )
     );
 
-    // il subform dei barcode delle confezioni ( tabella barcode_articoli )
+    // il subform dei barcode ( tabella barcode )
     $ct['etc']['barcode'] = true;
 
     // macro di default per l'entità articoli

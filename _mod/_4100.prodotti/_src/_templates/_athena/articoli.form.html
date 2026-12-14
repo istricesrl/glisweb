@@ -202,9 +202,9 @@
 
         {% endif %}
 
-        {# SUBFORM BARCODE DELLE CONFEZIONI #}
+        {# SUBFORM BARCODE #}
         {% if etc.barcode %}
-        {{ bc.barcode( table, 'barcode_articoli', 'barcode', site, page, pages, localization.language.ietf, etc, request, session ) }}
+        {{ bc.barcode( table, 'barcode', 'barcode', 'id_articolo', site, page, pages, localization.language.ietf, etc, request, session ) }}
         {% endif %}
 
 	    {# BOTTONI E COMANDI DEL MODULO #}
