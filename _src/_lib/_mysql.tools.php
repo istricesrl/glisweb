@@ -3169,6 +3169,105 @@
     }
 
     /**
+     * traduce per MySQL una CALL a una procedura con un ALTER TABLE in stringa, per mysqlPatchTranslate()
+     *
+     * È la forma di __patch_statiche_forma__ e colonne.tabelle.viste: la procedura esegue l'ALTER, quindi gli IF [NOT]
+     * EXISTS non si possono lasciare a lei e si risolvono prima, leggendo lo schema:
+     *
+     * - un DROP INDEX / KEY IF EXISTS resta senza IF se l'indice c'è e si toglie se non c'è ( __patch_statiche_forma__
+     *   tollera solo 1060 e 1061, su un indice assente si fermerebbe con 1091; 15/12/2026, la 202612151013 su Azure );
+     * - ADD COLUMN / KEY / UNIQUE KEY IF NOT EXISTS: se c'è già tutto non resta niente da fare, se mancano solo indici si
+     *   aggiungono con un ALTER diretto, se non c'è niente si tolgono gli IF;
+     * - ogni altra forma, o un oggetto in parte presente, non è traducibile.
+     *
+     * Si chiama direttamente anche su MariaDB, dove mysqlPatchTranslate() lascia passare la query così com'è: è il modo
+     * di provarla sul deploy di test.
+     *
+     * @param       object      $c      la connessione mysqli
+     * @param       string      $q      la CALL, senza commenti
+     * @param       array       $n      l'array in cui accumulare le note, modificato sul posto
+     *
+     * @return      mixed               le query da eseguire ( vuoto se non resta niente da fare ), o false se non traducibile
+     *
+     */
+    function mysqlPatchTranslateCall($c, $q, &$n = array())
+    {
+        if (! preg_match("/'\\s*ALTER TABLE `([a-z0-9_]+)`/i", $q, $m)) {
+            $n[] = 'CALL con IF EXISTS senza tabella riconoscibile';
+            return false;
+        }
+        $t = $m[1];
+        // DROP INDEX / KEY IF EXISTS: se l'indice c'è resta la DROP senza IF, se non c'è la clausola si toglie
+        // ( 15/12/2026, la 202612151013 su Azure: prima la CALL si fermava come forma non prevista )
+        if (preg_match_all('/DROP (INDEX|KEY) IF EXISTS `([a-z0-9_]+)`/i', $q, $dd, PREG_SET_ORDER)) {
+            foreach ($dd as $x) {
+                if (mysqlPatchSchemaHas($c, 'indice', $t, $x[2])) {
+                    $q = str_replace($x[0], 'DROP ' . $x[1] . ' `' . $x[2] . '`', $q);
+                    $n[] = $t . ': indice ' . $x[2] . ' presente, tolto l\'IF EXISTS';
+                } else {
+                    $y = preg_quote($x[0], '/');
+                    $q = preg_replace('/\s*' . $y . '\s*,|,\s*' . $y . '|\s*' . $y . '/', '', $q, 1);
+                    $n[] = $t . ': indice ' . $x[2] . ' assente, tolta la DROP';
+                }
+            }
+            if (preg_match('/\bIF\s+(NOT\s+)?EXISTS\b(?!\s*\()/i', $q)) {
+                $n[] = 'CALL con DROP INDEX IF EXISTS insieme ad altre forme IF EXISTS';
+                return false;
+            }
+            if (preg_match("/'\\s*ALTER TABLE `[a-z0-9_]+`\\s*'/i", $q)) {
+                return array();
+            }
+            return array($q);
+        }
+        preg_match_all('/ADD COLUMN IF NOT EXISTS `([a-z0-9_]+)`/i', $q, $cc);
+        preg_match_all('/ADD (?:UNIQUE )?KEY IF NOT EXISTS `([a-z0-9_]+)`/i', $q, $kk);
+        $e = array();
+        $f = array();
+        foreach ($cc[1] as $x) {
+            if (mysqlPatchSchemaHas($c, 'colonna', $t, $x)) {
+                $e[] = 'colonna ' . $x;
+            } else {
+                $f[] = 'colonna ' . $x;
+            }
+        }
+        foreach ($kk[1] as $x) {
+            if (mysqlPatchSchemaHas($c, 'indice', $t, $x)) {
+                $e[] = 'indice ' . $x;
+            } else {
+                $f[] = 'indice ' . $x;
+            }
+        }
+        if (preg_match('/\bIF\s+(NOT\s+)?EXISTS\b(?!\s*\()/i', preg_replace('/ADD (COLUMN|(UNIQUE )?KEY) IF NOT EXISTS/i', '', $q))) {
+            $n[] = 'CALL con forme IF EXISTS non previste';
+            return false;
+        }
+        if (empty($f)) {
+            $n[] = $t . ': ' . implode(', ', $e) . ' già presenti';
+            return array();
+        }
+        // colonne già presenti e mancano solo indici: aggiungo gli indici con un ALTER diretto
+        if (! empty($e) && ! preg_grep('/^colonna /', $f)) {
+            $d = array();
+            foreach ($f as $x) {
+                $x = substr($x, 7);
+                if (! preg_match('/ADD ((?:UNIQUE )?KEY) IF NOT EXISTS `' . preg_quote($x, '/') . '` (\([^)]*\))/i', $q, $y)) {
+                    $n[] = $t . ': definizione dell\'indice ' . $x . ' non trovata';
+                    return false;
+                }
+                $d[] = 'ADD ' . $y[1] . ' `' . $x . '` ' . $y[2];
+            }
+            $n[] = $t . ': ' . implode(', ', $e) . ' già presenti, aggiunti ' . implode(', ', $f);
+            return array('ALTER TABLE `' . $t . '` ' . implode(', ', $d));
+        }
+        if (! empty($e)) {
+            $n[] = $t . ': in parte presenti ( ' . implode(', ', $e) . ' ), in parte no';
+            return false;
+        }
+        $n[] = $t . ': tolti gli IF NOT EXISTS';
+        return array(preg_replace('/(ADD (?:COLUMN|(?:UNIQUE )?KEY)) IF NOT EXISTS/i', '$1', $q));
+    }
+
+    /**
      * traduce per MySQL gli ALTER TABLE con IF [NOT] EXISTS scritti nel corpo di una procedura, per mysqlPatchTranslate()
      *
      * Nel corpo di una procedura lo schema non si può leggere prima: la procedura gira dopo, e le sue istruzioni precedenti
@@ -3249,7 +3348,9 @@
      *   mysqlPatchTranslateAlter();
      * - CREATE OR REPLACE PROCEDURE / FUNCTION: diventa DROP ... IF EXISTS più CREATE;
      * - CREATE VIEW IF NOT EXISTS: se la vista c'è già non resta niente da fare, altrimenti si toglie l'IF;
-     * - CALL di una procedura con ALTER in stringa ( colonne.tabelle.viste ): si decide prima, leggendo lo schema;
+     * - CALL di una procedura con ALTER in stringa ( colonne.tabelle.viste ): si decide prima, leggendo lo schema; un
+     *   DROP INDEX / KEY IF EXISTS resta senza IF se l'indice c'è e si toglie se non c'è ( __patch_statiche_forma__, che
+     *   tollera solo 1060 e 1061, su un indice assente si fermerebbe con 1091 );
      * - i confronti con information_schema: su MySQL 8 i nomi lì sono utf8mb3_tolower_ci, e un COLLATE utf8_general_ci
      *   dall'altra parte dà 1267 ( Illegal mix of collations ). Contro REFERENCED_TABLE_NAME e
      *   REFERENTIAL_CONSTRAINTS.TABLE_NAME lo dà anche una variabile senza COLLATE, quindi il lato che non è
@@ -3349,57 +3450,7 @@
 
         // ALTER passati come stringa a una procedura ( colonne.tabelle.viste ): si decide prima, leggendo lo schema
         if (preg_match('/^CALL\b/i', $s) && preg_match('/\bIF\s+(NOT\s+)?EXISTS\b/i', $s)) {
-            if (! preg_match("/'\\s*ALTER TABLE `([a-z0-9_]+)`/i", $s, $m)) {
-                $n[] = 'CALL con IF EXISTS senza tabella riconoscibile';
-                return false;
-            }
-            $t = $m[1];
-            preg_match_all('/ADD COLUMN IF NOT EXISTS `([a-z0-9_]+)`/i', $s, $cc);
-            preg_match_all('/ADD (?:UNIQUE )?KEY IF NOT EXISTS `([a-z0-9_]+)`/i', $s, $kk);
-            $e = array();
-            $f = array();
-            foreach ($cc[1] as $x) {
-                if (mysqlPatchSchemaHas($c, 'colonna', $t, $x)) {
-                    $e[] = 'colonna ' . $x;
-                } else {
-                    $f[] = 'colonna ' . $x;
-                }
-            }
-            foreach ($kk[1] as $x) {
-                if (mysqlPatchSchemaHas($c, 'indice', $t, $x)) {
-                    $e[] = 'indice ' . $x;
-                } else {
-                    $f[] = 'indice ' . $x;
-                }
-            }
-            if (preg_match('/\bIF\s+(NOT\s+)?EXISTS\b(?!\s*\()/i', preg_replace('/ADD (COLUMN|(UNIQUE )?KEY) IF NOT EXISTS/i', '', $s))) {
-                $n[] = 'CALL con forme IF EXISTS non previste';
-                return false;
-            }
-            if (empty($f)) {
-                $n[] = $t . ': ' . implode(', ', $e) . ' già presenti';
-                return array();
-            }
-            // colonne già presenti e mancano solo indici: aggiungo gli indici con un ALTER diretto
-            if (! empty($e) && ! preg_grep('/^colonna /', $f)) {
-                $d = array();
-                foreach ($f as $x) {
-                    $x = substr($x, 7);
-                    if (! preg_match('/ADD ((?:UNIQUE )?KEY) IF NOT EXISTS `' . preg_quote($x, '/') . '` (\([^)]*\))/i', $s, $y)) {
-                        $n[] = $t . ': definizione dell\'indice ' . $x . ' non trovata';
-                        return false;
-                    }
-                    $d[] = 'ADD ' . $y[1] . ' `' . $x . '` ' . $y[2];
-                }
-                $n[] = $t . ': ' . implode(', ', $e) . ' già presenti, aggiunti ' . implode(', ', $f);
-                return array('ALTER TABLE `' . $t . '` ' . implode(', ', $d));
-            }
-            if (! empty($e)) {
-                $n[] = $t . ': in parte presenti ( ' . implode(', ', $e) . ' ), in parte no';
-                return false;
-            }
-            $n[] = $t . ': tolti gli IF NOT EXISTS';
-            return array(preg_replace('/(ADD (?:COLUMN|(?:UNIQUE )?KEY)) IF NOT EXISTS/i', '$1', $s));
+            return mysqlPatchTranslateCall($c, $s, $n);
         }
 
         // ALTER scritti in una stringa letterale ed eseguiti con PREPARE ( report.sottoscorta e simili )

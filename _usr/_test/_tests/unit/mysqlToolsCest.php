@@ -81,6 +81,16 @@ class mysqlToolsCest
         $I->dontSee('clausola non tradotta');
     }
 
+    // mysqlPatchTranslateCall() -> CALL con DROP INDEX IF EXISTS in stringa: senza IF se l'indice c'è, clausola tolta se non c'è
+    public function mysqlPatchTranslateCall(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_mysql.tools/_mysqlPatchTranslateCall.01.php');
+        $I->see('presente: ["CALL `__patch_statiche_forma__`( \'account\', \'ALTER TABLE `account` DROP INDEX `unica`, ADD UNIQUE KEY `unica` (`username`)\' );"]');
+        $I->see('assente: ["CALL `__patch_statiche_forma__`( \'account\', \'ALTER TABLE `account` ADD UNIQUE KEY `unica` (`username`)\' );"]');
+        $I->see('da sola: []');
+        $I->see('account: indice indice_inesistente assente, tolta la DROP');
+    }
+
     // mysqlQuery() -> il comando si riconosce senza badare alle maiuscole, semplice e preparata
     public function mysqlQuery(UnitTester $I)
     {

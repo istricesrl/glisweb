@@ -15,6 +15,10 @@
 -- dalle viste ( le colonne per nome, quelle della 202612141301 ), al posto dei REPLACE parziali 202610041006,
 -- 202610041207, 202611041302 e 202612141301. Dove le correzioni erano gia' passate le istruzioni non cambiano niente.
 --
+-- I blocchi non si applicano da soli: 202612151015 e 202612151017 presuppongono le colonne aggiunte da 202612151001 e
+-- 202612151004, e un deploy sotto 202612141301 che li lancia senza la catena intera si ferma sul SIGNAL ( nota di
+-- polmasi, 15/12/2026 ). Su MySQL il DROP INDEX IF EXISTS della 202612151013 lo risolve mysqlPatchTranslate().
+--
 -- IDEMPOTENTE.
 
 -- | 202612151000
