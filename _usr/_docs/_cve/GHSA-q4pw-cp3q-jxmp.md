@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | componente | `phpseclib/phpseclib` ( Composer ) |
-| gravita' | high |
-| versioni affette | `>=4.0.0,<=4.0.3\|>=3.0.0,<=3.0.58` |
-| versioni corrette | da ricavare dall'advisory |
+| gravita' | alta ( CVSS non indicato dall'advisory ); CVE non indicato |
+| versioni affette | 3.0.0-3.0.58; 4.0.0-4.0.3 |
+| versioni corrette | 3.0.59; 4.0.4 |
 | pubblicata | 2026-11-20 |
-| valutata | — |
-| esito | da valutare ( bozza automatica di cve-composer.py del 2026-12-15 ) |
+| valutata | 2026-12-15 |
+| esito | non esposto: `Crypt\ChaCha20` con Poly1305 non e' usata dal framework |
 
 riferimenti ufficiali
 =====================
@@ -18,25 +18,24 @@ riferimenti ufficiali
 
 effetti
 =======
-da scrivere ( bozza automatica )
+Integrita' persa: con ChaCha20-Poly1305 su libsodium e chiave Poly1305 derivata automaticamente, `decrypt()` non controlla il tag di autenticazione e restituisce il testo in chiaro anche con tag errato o azzerato, cosi' il cifrato puo' essere modificato senza che nessuno se ne accorga.
 
 come si sfrutta
 ===============
-da scrivere ( bozza automatica )
+L'attaccante deve poter alterare un cifrato prodotto con ChaCha20-Poly1305 e farlo decifrare all'applicazione; il motore libsodium e' quello preferito quando `ext-sodium` e' presente, cioe' quasi sempre.
 
 esposizione del framework
 =========================
-da scrivere ( bozza automatica )
+Il framework non dichiara `phpseclib/phpseclib` ne' in `composer.json` ne' nel `composer.lock` e nessun file di `_src/`, `_mod/`, `src/`, `mod/` ( fuori da `_src/_lib/_ext/` ) usa `phpseclib`: il supporto SFTP di `_src/_lib/_ftp.tools.php` si appoggia all'estensione PHP `ssh2` ( `ssh2_connect()`, `ssh2_sftp()` ), non a questa libreria. `Crypt\ChaCha20` non e' usata. Il framework attuale quindi non e' esposto.
 
 estensione sui deploy
 =====================
-Al 2026-12-15, 3 deploy con versioni colpite. L'elenco per deploy, con le versioni, sta nel rapporto di
-cve-composer.py sul server, non qui: questa documentazione e' pubblica.
+Al 2026-12-15, 3 deploy con versioni colpite. La libreria non e' una dipendenza diretta del framework: arriva solo nei deploy che installano `google/apiclient` o `amzn/amazon-pay-api-sdk-php`, che la richiedono ( versioni osservate nei lock: 3.0.14, 3.0.19, 3.0.37 ). L'elenco per deploy sta nel rapporto di cve-composer.py sul server, non qui: questa documentazione e' pubblica.
 
 come ci siamo protetti
 ======================
-da scrivere ( bozza automatica )
+**Nessuna modifica al framework**: la libreria non e' usata direttamente e non e' nel lock di glisweb. La correzione e' nelle versioni 3.0.59 e 4.0.4. Il ramo 3.0.x ( `require php >=5.6.1` ) gira anche su PHP 7.3, quindi l'aggiornamento e' possibile su tutti i deploy; il ramo 4.x richiede PHP 8.1 e non serve. Nei deploy che la portano si aggiorna con `composer update phpseclib/phpseclib` ( o aggiornando il pacchetto che la richiede ) nel prossimo giro di aggiornamento.
 
 storia
 ======
-- 2026-12-15: bozza automatica di cve-composer.py ( altre chiavi: PKSA-pk8b-hbrx-nn4d ), da valutare
+- 2026-12-15: prima valutazione; non esposto: `Crypt\ChaCha20` con Poly1305 non e' usata dal framework

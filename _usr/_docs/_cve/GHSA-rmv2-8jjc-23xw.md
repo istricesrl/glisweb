@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | componente | `tecnickcom/tcpdf` ( Composer ) |
-| gravita' | medium |
-| versioni affette | `<=6.7.5` |
-| versioni corrette | da ricavare dall'advisory |
+| gravita' | media, CVSS 3.1 6.2 ( `AV:L/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N` ) |
+| versioni affette | fino alla 6.7.5 ( `<=6.7.5` ) |
+| versioni corrette | 6.8.0 |
 | pubblicata | 2024-11-26 |
-| valutata | — |
-| esito | da valutare ( bozza automatica di cve-composer.py del 2026-12-15 ) |
+| valutata | 2026-12-15 |
+| esito | non esposto sulla versione attuale del framework ( TCPDF 6.11.4 ), restano deploy vecchi |
 
 riferimenti ufficiali
 =====================
@@ -16,28 +16,28 @@ riferimenti ufficiali
 - NVD: <https://nvd.nist.gov/vuln/detail/CVE-2024-51058>
 - advisory: <https://github.com/advisories/GHSA-rmv2-8jjc-23xw>
 - Packagist / FriendsOfPHP security advisories: chiave `PKSA-62dz-rc7r-pb8r`
+- advisory del progetto: <https://github.com/tecnickcom/TCPDF/security/advisories/GHSA-rmv2-8jjc-23xw>
 
 effetti
 =======
-da scrivere ( bozza automatica )
+Local file inclusion: l'attributo `src` di un tag `<img>` nell'HTML dato a TCPDF puo' puntare a un file locale, che finisce nel PDF generato ( lettura di file del server ).
 
 come si sfrutta
 ===============
-da scrivere ( bozza automatica )
+Serve far arrivare a TCPDF un HTML con `<img src="/percorso/file">` verso un file locale leggibile dal processo web.
 
 esposizione del framework
 =========================
-da scrivere ( bozza automatica )
+Il framework usa TCPDF solo da `_src/_lib/_pdf.tools.php`: `pdfInit()` crea l'oggetto, `pdfHtmlColumns()` scrive il testo con `writeHTMLCell()` ( le chiamate a `writeHTML()` sono commentate ) e `pdfOutput()` genera il file. I chiamanti sono le stampe dei moduli assistenza, ritiro hardware e etichette ( `_api/_print/` ), lanciate da utenti autenticati del back-office. Il codice del framework non chiama `Image()`, `ImageSVG()`, `setSignature()` ne' `unserializeTCPDFtag()`. Il campo `src` delle immagini nell'HTML delle stampe lo possono scrivere solo utenti autenticati del back-office.
 
 estensione sui deploy
 =====================
-Al 2026-12-15, 14 deploy con versioni colpite. L'elenco per deploy, con le versioni, sta nel rapporto di
-cve-composer.py sul server, non qui: questa documentazione e' pubblica.
+Il `composer.lock` attuale del framework ha TCPDF 6.11.4, fuori dall'intervallo colpito. Restano su versioni colpite 14 deploy ( dato della bozza automatica del 2026-12-15 ), fermi a una 6.x vecchia per un `composer.lock` non aggiornato o legacy non ancora migrati. L'elenco per deploy sta nel rapporto di cve-composer.py sul server, non qui: questa documentazione e' pubblica.
 
 come ci siamo protetti
 ======================
-da scrivere ( bozza automatica )
+**Nessuna modifica al framework**: la correzione c'e' gia' nella 6.11.4 del `composer.lock`, e il `composer.json` ammette `^6.11`. Dove resta una versione colpita basta `composer update tecnickcom/tcpdf` ( resta nella serie 6.x, che gira su PHP 7.3 e 8; la 7.0 vuole PHP 8.2 e non si adotta ).
 
 storia
 ======
-- 2026-12-15: bozza automatica di cve-composer.py ( altre chiavi: CVE-2024-51058, PKSA-62dz-rc7r-pb8r ), da valutare
+- 2026-12-15: prima valutazione; non esposto sulla versione attuale del framework ( TCPDF 6.11.4 ), restano deploy vecchi ( altre chiavi: CVE-2024-51058, PKSA-62dz-rc7r-pb8r )

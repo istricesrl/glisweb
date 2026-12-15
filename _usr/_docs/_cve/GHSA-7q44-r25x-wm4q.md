@@ -3,12 +3,13 @@
 | | |
 |---|---|
 | componente | `phpmailer/phpmailer` ( Composer ) |
-| gravita' | high |
-| versioni affette | `<6.5.0` |
-| versioni corrette | da ricavare dall'advisory |
+| gravita' | alta, CVSS 3.1 8.1 ( `AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H` ) |
+| versioni affette | solo la 6.4.1 ( `<6.5.0` secondo l'advisory, titolo riferito alla 6.4.1 ) |
+| versioni corrette | 6.5.0 |
 | pubblicata | 2021-06-16 |
-| valutata | — |
-| esito | da valutare ( bozza automatica di cve-composer.py del 2026-12-15 ) |
+| valutata | 2026-12-15 |
+| esito | non esposto: il lock attuale ha phpmailer 6.12.0, il framework non chiama `setLanguage()` con input di utenti e il problema riguarda solo Windows |
+
 
 riferimenti ufficiali
 =====================
@@ -16,28 +17,29 @@ riferimenti ufficiali
 - NVD: <https://nvd.nist.gov/vuln/detail/CVE-2021-34551>
 - advisory: <https://github.com/PHPMailer/PHPMailer/releases/tag/v6.5.0>
 - Packagist / FriendsOfPHP security advisories: chiave `PKSA-35kn-2ddp-d3p4`
+- NVD: <https://nvd.nist.gov/vuln/detail/CVE-2021-34551>
+- release con la correzione: <https://github.com/PHPMailer/PHPMailer/releases/tag/v6.5.0>
 
 effetti
 =======
-da scrivere ( bozza automatica )
+Esecuzione di codice arbitrario con i privilegi del processo web/PHP, ma solo su server Windows.
 
 come si sfrutta
 ===============
-da scrivere ( bozza automatica )
+`setLanguage( $codice, $lang_path )` includeva i file di traduzione come codice PHP. Se `$lang_path` arriva da input non filtrato, si puo' passare un percorso UNC ( `\\host\share` ) verso un server remoto controllato dall'attaccante e far eseguire un suo script. Servono Windows, un `$lang_path` controllabile e la possibilita' di montare un percorso remoto.
 
 esposizione del framework
 =========================
-da scrivere ( bozza automatica )
+`grep` su `_src/_lib/`, `_src/_api/`, `_src/_config/`, `_mod/`, `src/`: il framework non chiama `setLanguage()`, e `mailSend()` ( `_src/_lib/_mail.tools.php` ) non passa percorsi di lingua. I server del framework sono Linux/Debian, dove i percorsi UNC non esistono. Il lock attuale ha la 6.12.0.
 
 estensione sui deploy
 =====================
-Al 2026-12-15, 12 deploy con versioni colpite. L'elenco per deploy, con le versioni, sta nel rapporto di
-cve-composer.py sul server, non qui: questa documentazione e' pubblica.
+Colpiti i deploy ancora su phpmailer < 6.5.0: 12 deploy legacy; in pratica nessuno e' sfruttabile, per Linux e per l'assenza della chiamata.
 
 come ci siamo protetti
 ======================
-da scrivere ( bozza automatica )
+**Nessuna modifica al framework**. La 6.5.0 non tratta piu' i file di traduzione come codice PHP; le versioni correnti ammesse dal `composer.json` ( `6.* || 7.*` ) la includono. Sui deploy legacy si aggiorna phpmailer.
 
 storia
 ======
-- 2026-12-15: bozza automatica di cve-composer.py ( altre chiavi: CVE-2021-34551, PKSA-35kn-2ddp-d3p4 ), da valutare
+- 2026-12-15: prima valutazione; non esposto: il lock attuale ha phpmailer 6.12.0, il framework non chiama `setLanguage()` con input di utenti e il problema riguarda solo Windows
