@@ -25,6 +25,11 @@
      * in array associativo; nessuna funzione verifica che il profilo esista, per cui senza configurazione le chiamate
      * partono verso un URL incompleto e falliscono.
      *
+     * Ogni chiamata passa a restCall() il tempo massimo di risposta $cf['archivium']['timeout'] ( 30 secondi, vedi
+     * _src/_config/_560.archivium.php ) invece del default globale di 5 secondi ( REST_TIMEOUT ): le liste annuali
+     * di fatture superano i 180 KB e l'invio di una fattura e' un upload multipart, e una scrittura troncata dal
+     * timeout puo' essere gia' avvenuta lato remoto. Il tempo di connessione resta quello globale.
+     *
      * Sulle aziende va tenuta presente la distinzione fra i due identificativi: l'ID Archivium dell'azienda (il codice
      * assegnato da Archivium, salvato in anagrafica.codice_archivium) e l'ID dell'anagrafica nel database del framework.
      * Allo stesso modo documenti.codice_archivium conserva l'ID Archivium delle fatture e attivita.codice_archivium
@@ -171,7 +176,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // eseguo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -236,7 +241,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // eseguo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -320,7 +325,7 @@
         // print_r( $d );
 
         // eseguo la chiamata
-        $r      = restCall( $u, METHOD_POST, $d, MIME_MULTIPART_FORM_DATA, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_POST, $d, MIME_MULTIPART_FORM_DATA, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -417,7 +422,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // aggiungo l'azienda a ogni elemento dell'array
         foreach( $l as &$e ) {
@@ -467,7 +472,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -527,7 +532,7 @@
         $d['file'] = curl_file_create( $xmlFattura, 'application/xml' );
 
         // eseguo la chiamata
-        $r      = restCall( $u, METHOD_POST, $d, MIME_MULTIPART_FORM_DATA, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_POST, $d, MIME_MULTIPART_FORM_DATA, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // print_r( $d );
@@ -609,7 +614,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // aggiungo l'azienda a ogni elemento dell'array
         foreach( $l as &$e ) {
@@ -658,7 +663,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -708,7 +713,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_XML, $s, array(), NULL, NULL, $error, NULL, NULL, $raw );
+        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_XML, $s, array(), NULL, NULL, $error, NULL, NULL, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -1154,7 +1159,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // aggiungo l'azienda a ogni elemento dell'array
         foreach( $l as &$e ) {
@@ -1347,7 +1352,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );

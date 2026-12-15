@@ -109,6 +109,15 @@ class archiviumUtilsCest
         $I->assertEquals( '/ISC/idprova/chiaveprova/NOTAttive/AZ1/info/N1/IDArchivium', $richieste[0]['percorso'] );
     }
 
+    // archiviumGetListaAziende() -> aspetta Archivium oltre i 5 secondi del default globale di restCall()
+    public function getListaAziendeTimeout(UnitTester $I)
+    {
+        \Helper\RestMock::risposta( 'GET', '#^/Admin/idprova/chiaveprova/Enterprises/list#', array( array( 'IDArchivium' => 'AZ2' ) ), 200, 'esempio.test', 7 );
+        $I->amOnPage('/_usr/_examples/_lib/_archivium.utils/_get.lista.aziende.timeout.01.php');
+        $I->see('"IDArchivium":"AZ2"');
+        $I->see('oltre il default globale: si');
+    }
+
     // settaggi post test
     public function _after(UnitTester $I)
     {
