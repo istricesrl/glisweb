@@ -179,6 +179,23 @@
     }
 
     /**
+     * login via badge
+     * ===============
+     *
+     * il QR del badge contiene un token JWT nudo, che il lettore scrive nel campo __login__[badge] del form di
+     * login; il token si verifica nel blocco del login via token JWT, qui sotto
+     *
+     */
+
+    // intercetto il token letto dal badge
+    // NOTA username e password vuoti del form vanno tolti, altrimenti il blocco di esecuzione del login
+    // confronterebbe la password vuota invece dell'hash letto dal token
+    if( ! empty( $_REQUEST['__login__']['badge'] ) ) {
+        $_REQUEST['j'] = (string) $_REQUEST['__login__']['badge'];
+        unset( $_REQUEST['__login__']['badge'], $_REQUEST['__login__']['user'], $_REQUEST['__login__']['pasw'] );
+    }
+
+    /**
      * login via API key
      * =================
      * 
@@ -241,13 +258,25 @@
     /**
      * login via token JWT
      * ===================
-     * 
-     * 
-     * 
+     * Il token arriva in $_REQUEST['j'] ( parametro, header Authorization: Bearer oppure campo badge del form di
+     * login ) e porta l'utente e l'hash della sua password al blocco di esecuzione del login.
+     *
+     * Le chiavi sono due:
+     * - $cf['auth']['jwt']['secret'], la chiave con il salt giornaliero, firma i token brevi, che valgono fino al
+     *   cambio del salt;
+     * - $cf['auth']['jwt']['key'], la stessa chiave senza salt, firma i token dei badge, che non scadono e
+     *   devono portare data.badge.
+     *
+     * Un token di badge vale solo per un account con se_badge_login, e si rifiuta se il suo iat è precedente
+     * a account.timestamp_cambio_password: cambiare la password revoca i badge già stampati.
+     *
      */
 
     // aggiungo il salt alla chiave segreta JWT
+    // NOTA la chiave senza salt resta in $cf['auth']['jwt']['key'] e firma i token dei badge, che non devono
+    // scadere col cambio del salt ma valere fino alla revoca
     if( isset( $cf['auth']['jwt']['secret'] ) ) {
+        $cf['auth']['jwt']['key'] = $cf['auth']['jwt']['secret'];
         if( isset( $cf['auth']['jwt']['salt'] ) && ! empty( $cf['auth']['jwt']['salt'] ) ) {
             $cf['auth']['jwt']['secret'] .= $cf['auth']['jwt']['salt'];
         }
@@ -257,7 +286,48 @@
     if( ! empty( $_REQUEST['j'] ) ) {
         if( isset( $cf['auth']['jwt']['secret'] ) ) {
             $jwt = jwt2array( $_REQUEST['j'], $cf['auth']['jwt']['secret'] );
-            if( isset( $jwt['data']['user'] ) ) {
+
+            // un token che non si verifica con la chiave salata può essere quello di un badge
+            if( ! isset( $jwt['data']['user'] ) && isset( $cf['auth']['jwt']['key'] ) ) {
+                $jwt = jwt2array( $_REQUEST['j'], $cf['auth']['jwt']['key'] );
+                if( empty( $jwt['data']['badge'] ) ) {
+                    $jwt = array();
+                }
+            }
+
+            // rifiuto i token scaduti o emessi nel futuro
+            if( isset( $jwt['data']['exp'] ) && $jwt['data']['exp'] < time() ) {
+                logger( 'token JWT scaduto per user ' . $jwt['data']['user'], 'auth', LOG_WARNING );
+                $jwt = array();
+            } elseif( isset( $jwt['data']['iat'] ) && $jwt['data']['iat'] > time() + 60 ) {
+                logger( 'token JWT emesso nel futuro per user ' . $jwt['data']['user'], 'auth', LOG_WARNING );
+                $jwt = array();
+            }
+
+            if( isset( $jwt['data']['user'] ) && ! empty( $jwt['data']['badge'] ) ) {
+
+                // NOTA il badge vale solo per gli account abilitati, e il cambio password annulla quelli emessi prima;
+                // il controllo vale anche quando il salt è vuoto e il badge si verifica con la chiave salata
+                $_REQUEST['__login__']['user'] = $jwt['data']['user'];
+                if( isset( $jwt['data']['iat'] ) ) {
+                    $cf['auth']['jwt']['pass'] = mysqlSelectValue(
+                        $cf['mysql']['connection'],
+                        'SELECT password FROM account WHERE username = ? AND id = ? AND se_badge_login = 1 AND ( timestamp_cambio_password IS NULL OR timestamp_cambio_password <= ? )',
+                        array(
+                            array( 's' => $jwt['data']['user'] ),
+                            array( 's' => $jwt['data']['id'] ),
+                            array( 's' => $jwt['data']['iat'] )
+                        )
+                    );
+                }
+                if( empty( $cf['auth']['jwt']['pass'] ) ) {
+                    logger( 'badge non valido per user ' . $jwt['data']['user'], 'auth', LOG_WARNING );
+                } else {
+                    logger( 'login via badge per user ' . $jwt['data']['user'], 'auth' );
+                    $cf['session']['spam']['check'] = true;
+                }
+
+            } elseif( isset( $jwt['data']['user'] ) ) {
                 $_REQUEST['__login__']['user'] = $jwt['data']['user'];
                 $cf['auth']['jwt']['pass'] = mysqlSelectValue(
                     $cf['mysql']['connection'],

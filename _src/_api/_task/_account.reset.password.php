@@ -52,7 +52,7 @@
         // aggiorno la password
         mysqlQuery(
             $cf['mysql']['connection'],
-            'UPDATE account SET password = ? WHERE id = ?',
+            'UPDATE account SET password = ?, timestamp_cambio_password = unix_timestamp() WHERE id = ?',
             array(
                 array( 's' => passwordHash( $password ) ),
                 array( 's' => $account['id'] )

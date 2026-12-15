@@ -5,7 +5,7 @@
      *
      * verifica le strade con cui si entra nel back-end e quelle con cui non si deve entrare: il form di login con
      * credenziali giuste e sbagliate, l'account disattivato, il logout, la rigenerazione dell'id di sessione, il
-     * token JWT, gli header HTTP Basic e Bearer, l'API key, il diniego per gruppo e il giro di reimpostazione della password
+     * token JWT, il badge, gli header HTTP Basic e Bearer, l'API key, il diniego per gruppo e il giro di reimpostazione della password
      *
      * il login dal form si puo' provare perche' per la durata della suite il reCAPTCHA e' spento ( vedi l'helper
      * Glisweb ); gli header HTTP Basic e Bearer il browser non li sa mandare, quindi quelle prove passano da
@@ -126,6 +126,57 @@
             $account = $I->grabTestAccount( 'roots' );
 
             $I->amOnPage( '/admin.it-IT.html?j=' . $account['jwt'] . 'x' );
+            $I->seeElement( '#formLogin' );
+
+        }
+
+        // login dal campo badge del form, col token che sta nel QR del badge
+        public function loginBadge( BackendTester $I ) {
+
+            $account = $I->grabTestAccount( 'roots' );
+
+            $I->updateInDatabase( 'account', array( 'id' => $account['id'], 'se_badge_login' => 1 ) );
+
+            $this->loginBadgeForm( $I, $this->badge( $account ) );
+            $I->dontSeeElement( '#formLogin' );
+
+        }
+
+        // un account senza se_badge_login non entra col badge, anche se il token e' buono
+        public function badgeNonAbilitato( BackendTester $I ) {
+
+            $account = $I->grabTestAccount( 'roots' );
+
+            $this->loginBadgeForm( $I, $this->badge( $account ) );
+            $I->seeElement( '#formLogin' );
+
+        }
+
+        // un badge emesso prima dell'ultimo cambio password e' revocato
+        public function badgeRevocato( BackendTester $I ) {
+
+            $account = $I->grabTestAccount( 'roots' );
+            $cambio = $I->grabFromDatabase( 'SELECT timestamp_cambio_password FROM account WHERE id = ?', array( $account['id'] ) );
+
+            $I->updateInDatabase( 'account', array( 'id' => $account['id'], 'se_badge_login' => 1, 'timestamp_cambio_password' => time() ) );
+
+            try {
+                $this->loginBadgeForm( $I, $this->badge( $account, time() - 3600 ) );
+                $I->seeElement( '#formLogin' );
+            } finally {
+                $I->updateInDatabase( 'account', array( 'id' => $account['id'], 'timestamp_cambio_password' => $cambio ) );
+            }
+
+        }
+
+        // il token di un badge firmato con una chiave diversa non apre niente
+        public function badgeAlterato( BackendTester $I ) {
+
+            $account = $I->grabTestAccount( 'roots' );
+
+            $I->updateInDatabase( 'account', array( 'id' => $account['id'], 'se_badge_login' => 1 ) );
+
+            $this->loginBadgeForm( $I, $this->badge( $account ) . 'x' );
             $I->seeElement( '#formLogin' );
 
         }
@@ -254,6 +305,34 @@
         }
 
         /**
+         * login dal campo badge del form, come lo farebbe il lettore di QR
+         *
+         * il campo badge c'e' nel login di minerva, quindi si apre l'app e non la dashboard, che e' su athena
+         *
+         */
+        protected function loginBadgeForm( BackendTester $I, $token ) {
+
+            $I->amOnPageId( 'app' );
+            $I->seeElement( '#formLogin' );
+            $I->submitForm( '#formLogin', array( '__login__[badge]' => $token ) );
+
+        }
+
+        /**
+         * il token di un badge, firmato con la chiave senza salt come lo firma la stampa dei badge
+         *
+         * @return      string                      il token JWT
+         *
+         */
+        protected function badge( $account, $iat = NULL ) {
+
+            global $cf;
+
+            return getJwt( array( 'id' => $account['id'], 'user' => $account['username'], 'iat' => ( ( $iat === NULL ) ? time() : $iat ), 'badge' => 1 ), $cf['auth']['jwt']['key'] );
+
+        }
+
+        /**
          * scarica una pagina senza browser, con gli header di autenticazione che il browser non sa mandare
          *
          * @return      string                      l'HTML della risposta
@@ -273,7 +352,7 @@
         }
 
         /**
-         * toglie la mail di test dall'account, la mail stessa e le mail rimaste in coda
+         * toglie la mail di test dall'account, la mail stessa e le mail rimaste in coda, e spegne il badge
          *
          */
         protected function pulisci( BackendTester $I ) {
@@ -283,6 +362,10 @@
             $I->updateInDatabase( 'account', array( 'id' => $account['id'], 'id_mail' => NULL, 'token' => NULL ) );
             $I->deleteTestRecords( 'mail_out', 'destinatari', true );
             $I->deleteTestRecords( 'mail', 'indirizzo' );
+
+            $badge = $I->grabTestAccount( 'roots' );
+
+            $I->updateInDatabase( 'account', array( 'id' => $badge['id'], 'se_badge_login' => NULL ) );
 
         }
 

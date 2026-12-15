@@ -89,6 +89,22 @@ Se l'installazione ha i moduli che le gestiscono, compaiono anche le linguette d
 dei **video**, dei **file** allegati e dei **metadati**. Dove il modulo non c'è, la linguetta non
 c'è: non è un permesso che manca.
 
+## i badge di accesso
+<!-- @pubblico: amministratore -->
+
+Un collaboratore può entrare nell'applicazione **leggendo col lettore il QR del suo badge**, senza scrivere
+username e password. Il badge si stampa dalla linguetta *stampe* della sua scheda, oppure per molti contatti
+insieme dalle *stampe* dell'elenco: si apre una finestra con un contatto per riga ( l'ID, il codice, o un
+intervallo di ID come `1-3` ), già compilata con i contatti nei segnalibri. I badge escono in formato
+carta di credito, dieci per foglio A4.
+
+Si stampa solo il badge di chi ha un account **attivo** e con la spunta *login da badge*: gli altri sono
+elencati nell'ultima pagina, col motivo.
+
+> **attenzione** — il badge **non scade**: chi lo trova entra come il suo titolare. Se un badge si perde,
+> si **cambia la password** dell'account, che annulla tutti i badge stampati prima, e se ne stampa uno
+> nuovo; per togliere il login da badge del tutto si toglie la spunta.
+
 ## archiviare invece di cancellare
 <!-- @pubblico: operatore, amministratore -->
 

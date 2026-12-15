@@ -8,6 +8,13 @@
 
 ## i file del modulo
 
+### /_mod/_AN000.anagrafica/_src/_api/_print/_badge.pdf.php
+Stampa i badge per il login da QR ( 85 × 54 mm, dieci per foglio A4 ): nome, codice o ID dell'anagrafica e il
+QR del token JWT firmato con `$cf['auth']['jwt']['key']`, la chiave senza salt, perché il badge non scade.
+Prende `id` ( una anagrafica ) o `__badge__[elenco]` ( una riga per anagrafica ), stampa solo gli account attivi
+con `se_badge_login` ed elenca gli scarti col motivo nell'ultima pagina. Vuole `GESTIONE_ANAGRAFICA`. Il
+meccanismo di login è descritto nel capitolo dell'autenticazione ( `_usr/_docs/_read/130.autenticazione.md` ).
+
 ### /_mod/_AN000.anagrafica/_src/_api/_task/_anagrafica.indirizzi.normalizzazione.php
 Normalizza una riga di `anagrafica_indirizzi` per giro, fra quelle con l'indirizzo scritto in linea e senza `id_indirizzo`:
 ne ricava il comune, cerca o crea la riga in `indirizzi` e la collega. Il campo `indirizzo` importato si legge nel formato
@@ -122,13 +129,16 @@ Questa è la macro della scheda relazioni della pagina di gestione anagrafica. L
 collegata* ) e chiede ruolo e anagrafica collegata.
 
 ### /_mod/_AN000.anagrafica/_src/_inc/_macro/_anagrafica.form.stampe.php
-Questa è la macro della scheda stampe della pagina di gestione anagrafica.
+Questa è la macro della scheda stampe della pagina di gestione anagrafica. Tra le stampe c'è il **badge di
+accesso** dell'account collegato, fatto da `_src/_api/_print/_badge.pdf.php`.
 
 ### /_mod/_AN000.anagrafica/_src/_inc/_macro/_anagrafica.form.tools.php
 Queata è la macro della pagina strumenti della gestione anagrafica.
 
 ### /_mod/_AN000.anagrafica/_src/_inc/_macro/_anagrafica.stampe.php
-Questa è la macro della scheda stampe dell'anagrafica.
+Questa è la macro della scheda stampe dell'anagrafica. Il **badge di accesso** apre il popup
+`_src/_tpl/_athena/inc/anagrafica.stampe.modal.badge.twig`, con una textarea precompilata dalle anagrafiche
+nei segnalibri: una riga per anagrafica, ID, codice o intervallo di ID come `1-3`.
 
 ### /_mod/_AN000.anagrafica/_src/_inc/_macro/_anagrafica.tools.php
 Questa è la macro della pagina strumenti della view dell'anagrafica.

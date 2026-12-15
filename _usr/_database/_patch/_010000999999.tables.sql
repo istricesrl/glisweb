@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS `account` (                        --
   `username` char(64) DEFAULT NULL,                           -- nome utente per il login
   `password` char(128) DEFAULT NULL,                          -- password (hash) per il login
   `se_attivo` tinyint(1) DEFAULT NULL,                        -- flag che indica se l'account è attivo o meno
+  `se_badge_login` tinyint(1) DEFAULT NULL,                   -- flag che consente il login con il badge ( token JWT senza scadenza )
   `token` char(128) DEFAULT NULL,                             -- token per il recupero password
   `timestamp_login` int(11) DEFAULT NULL,                     -- timestamp dell'ultimo login
   `timestamp_cambio_password` int(11) DEFAULT NULL,           -- timestamp dell'ultimo cambio password
@@ -163,7 +164,8 @@ CREATE TABLE IF NOT EXISTS `account` (                        --
   `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
--- NOTA la timestamp di cambio password non viene attualmente utilizzata ma è stata mantenuta per eventuali sviluppi futuri
+-- NOTA la timestamp di cambio password la scrive chi cambia la password ( form account, reset password ); un badge
+-- emesso prima del cambio non vale più ( _src/_config/_210.auth.php )
 --
 -- NOTA la password si salva con password_hash() ( passwordHash() in _src/_lib/_cryptography.tools.php ); i vecchi hash MD5
 -- restano validi e vengono ricalcolati al primo login riuscito

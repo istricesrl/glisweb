@@ -12,11 +12,15 @@
         <legend>login</legend>
         <div class="form-group form-row row">
             <label class="d-none d-md-block col-md col-form-label">username</label>
-            <div class="col-12 col-md"><input type="text" class="form-control form-control-sm" name="__login__[user]" placeholder="username"></div>
+            <div class="col-12 col-md"><input type="text" class="form-control form-control-sm" id="loginUser" name="__login__[user]" placeholder="username"></div>
         </div>
         <div class="form-group form-row row">
             <label class="d-none d-md-block col-md col-form-label">password</label>
             <div class="col-12 col-md"><input type="password" class="form-control form-control-sm" name="__login__[pasw]" placeholder="password"></div>
+        </div>
+        <div class="form-group form-row row">
+            <label class="d-none d-md-block col-md col-form-label">badge</label>
+            <div class="col-12 col-md"><input type="password" class="form-control form-control-sm" id="loginBadge" name="__login__[badge]" placeholder="badge" autocomplete="off"></div>
         </div>
         <div class="form-group form-row row">
             <div class="d-grid gap-2 col-12">{{ cms.formButton( { 'field': { 'text': 'login' }, 'form': { 'id': 'formLogin', 'table': '__login__' }, 'recaptcha': google.profile.recaptcha } ) }}</div>
@@ -25,3 +29,15 @@
 </form>
 <!-- fine blocco {{ _self }}::main -->
 {% endblock main %}
+
+{# BLOCCO JAVASCRIPT #}
+{% block javascript %}
+<script>
+    // NOTA sui dispositivi touch ( i terminali con lettore di QR ) il focus va sul badge, che si legge col lettore;
+    // sul desktop va sullo username
+    ( function() {
+        var campo = document.getElementById( window.matchMedia( '(pointer: coarse)' ).matches ? 'loginBadge' : 'loginUser' );
+        if( campo ) { campo.focus(); }
+    } )();
+</script>
+{% endblock javascript %}

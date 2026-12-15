@@ -30,6 +30,7 @@ CREATE OR REPLACE VIEW account_view AS                        --
 		account.username,                                     --
 		account.password,                                     --
 		account.se_attivo,                                    --
+		account.se_badge_login,                               --
 		account.token,                                        --
 		account.timestamp_login,                              --
 		account.timestamp_cambio_password,                    --

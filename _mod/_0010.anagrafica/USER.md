@@ -169,7 +169,7 @@ l'anagrafica collegata, se è **attivo** e i **gruppi** a cui appartiene. La sch
 
 | linguetta | cosa ci sta |
 |---|---|
-| gestione | l'anagrafica, l'e-mail per il recupero della password, lo username e la password; il sotto-elenco dei gruppi, con gruppo e ruolo |
+| gestione | l'anagrafica, l'e-mail per il recupero della password, lo username e la password, le spunte *attivo* e *login da badge* ( l'account entra leggendo il QR del badge; cambiare la password revoca i badge già stampati ); il sotto-elenco dei gruppi, con gruppo e ruolo |
 | attribuzione | i gruppi e le entità collegate all'account ( gruppo, entità collegata ) |
 
 La voce **gruppi** elenca i gruppi di utenti. La scheda ha il nome del gruppo, il **genitore** (i

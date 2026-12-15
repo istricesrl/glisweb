@@ -1,0 +1,33 @@
+{% import '_lib/_form.twig' as frm %}
+
+<div class="modal" tabindex="-1" role="dialog" id="stampa_badge">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form method="post" action="/print/AN000.anagrafica/badge.pdf" target="_blank" id="stampa_badge_form">
+            <div class="modal-header">
+                <h5 class="modal-title">stampa i badge di accesso</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="container-fluid">
+                    <div class="form-row">
+                        <div class="col">
+                            <label>anagrafiche, una per riga</label>
+                            {{ frm.textarea({ 'field': { 'name': 'elenco', 'rows': 8, 'required': 1, 'default': etc.badge.elenco }, 'form': { 'table': '__badge__' }, 'page': page }) }}
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col">
+                            per ogni riga l'ID o il codice di un'anagrafica, oppure un intervallo di ID come 1-3; si stampano solo gli account abilitati al login da badge, gli altri sono elencati nell'ultima pagina
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-secondary btn-sm">stampa</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">annulla</button>
+            </div>
+            </form>
+        </div>
+    </div>
+</div>

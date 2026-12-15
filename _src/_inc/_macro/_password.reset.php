@@ -116,7 +116,7 @@
             // aggiorno la password sul database
             mysqlQuery(
                 $cf['mysql']['connection'],
-                'UPDATE account SET password = ?, token = NULL WHERE id = ?',
+                'UPDATE account SET password = ?, token = NULL, timestamp_cambio_password = unix_timestamp() WHERE id = ?',
                 array( array( 's' => passwordHash( $_REQUEST['__pwreset__']['password'] ) ), array( 's' => $account['id'] ) )
             );
 
