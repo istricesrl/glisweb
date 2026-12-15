@@ -7,8 +7,8 @@
 --
 -- Cosa fa: porta ai tipi della vista 13 colonne di quattro statiche ( anagrafica, attivita, offerte, todo ), aggiunge
 -- a todo_view_static timestamp_inserimento e timestamp_aggiornamento e ne fa UNIQUE la KEY codice. Con la procedura
--- che prova e annota ( il modello e' la 202611042330 ): una statica che su un deploy non c'e' si salta, e questa
--- patch non ne crea nessuna; rilanciata, l'ADD COLUMN dei timestamp fallisce nella nota e il resto rifa' lo stesso.
+-- che prova ( il modello era la 202611042330 ): una statica che su un deploy non c'e' si salta, e questa patch non
+-- ne crea nessuna; tollera il "gia' fatto" ( 1060, 1061 ) e ogni altro errore la ferma ( 15/12/2026, vedi 202612151000 ).
 --
 -- Cosa NON fa: le colonne nuove di documenti_view, offerte_view e todo_view, che arrivano col ricaricamento dei file
 -- base ( 300.database.md, "le viste vivono nei file base" ), e il riempimento dei timestamp di todo_view_static, che
@@ -18,27 +18,34 @@
 
 -- | 202611121300
 
--- la procedura che, se la statica c'e', prova un'istruzione e, se fallisce, lo annota invece di fermare la coda
-CREATE OR REPLACE PROCEDURE `__patch_statiche_forma__`( IN tabella VARCHAR(64), IN istruzione LONGTEXT )
+-- la procedura che, se la statica c'e', prova un'istruzione: tollera il "gia' fatto" ( 1060, 1061 ),
+-- ogni altro errore ferma la patch ( 15/12/2026 )
+CREATE OR REPLACE PROCEDURE `__patch_statiche_forma__`( IN tabella VARCHAR(64) CHARSET utf8 COLLATE utf8_general_ci, IN istruzione LONGTEXT )
 BEGIN
 
     DECLARE messaggio TEXT DEFAULT NULL;
-    DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
-        BEGIN
-            GET DIAGNOSTICS CONDITION 1 messaggio = MESSAGE_TEXT;
-        END;
+    DECLARE numero INT DEFAULT 0;
 
+    -- il controllo di esistenza sta fuori dall'handler: se fallisce ( p.es. 1267, collation del parametro diversa da
+    -- quella di information_schema ) deve fermare la patch, non farla risultare OK senza aver fatto niente ( 15/12/2026 )
     IF EXISTS ( SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = tabella ) THEN
 
-        SET @statiche_forma_sql = istruzione;
-        PREPARE prova FROM @statiche_forma_sql;
-        IF messaggio IS NULL THEN
-            EXECUTE prova;
-            DEALLOCATE PREPARE prova;
-        END IF;
+        BEGIN
+            DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
+                BEGIN
+                    GET DIAGNOSTICS CONDITION 1 numero = MYSQL_ERRNO, messaggio = MESSAGE_TEXT;
+                END;
+            SET @statiche_forma_sql = istruzione;
+            PREPARE prova FROM @statiche_forma_sql;
+            IF messaggio IS NULL THEN
+                EXECUTE prova;
+                DEALLOCATE PREPARE prova;
+            END IF;
+        END;
 
-        IF messaggio IS NOT NULL THEN
-            SET @statiche_forma_note = CONCAT_WS( '\n', @statiche_forma_note, CONCAT( tabella, ': ', messaggio ) );
+        -- si tollera solo il "gia' fatto" ( 1060 colonna duplicata, 1061 chiave duplicata ), il resto ferma la patch
+        IF messaggio IS NOT NULL AND numero NOT IN ( 1060, 1061 ) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = messaggio;
         END IF;
 
     END IF;

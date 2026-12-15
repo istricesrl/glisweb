@@ -2166,27 +2166,34 @@ CREATE OR REPLACE VIEW `annunci_view` AS
 
 -- le statiche delle 1287-1291 passano dalla procedura, che qui si crea: la 202610041000 non c'e' sui database nati dai
 -- file base, che non la contengono ( 24/11: www2 di bernispa si fermava con 1305 )
--- la procedura che, se la statica c'e', prova un'istruzione e, se fallisce, lo annota invece di fermare la coda
-CREATE OR REPLACE PROCEDURE `__patch_statiche_forma__`( IN tabella VARCHAR(64), IN istruzione LONGTEXT )
+-- la procedura che, se la statica c'e', prova un'istruzione: tollera il "gia' fatto" ( 1060, 1061 ),
+-- ogni altro errore ferma la patch ( 15/12/2026 )
+CREATE OR REPLACE PROCEDURE `__patch_statiche_forma__`( IN tabella VARCHAR(64) CHARSET utf8 COLLATE utf8_general_ci, IN istruzione LONGTEXT )
 BEGIN
 
     DECLARE messaggio TEXT DEFAULT NULL;
-    DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
-        BEGIN
-            GET DIAGNOSTICS CONDITION 1 messaggio = MESSAGE_TEXT;
-        END;
+    DECLARE numero INT DEFAULT 0;
 
+    -- il controllo di esistenza sta fuori dall'handler: se fallisce ( p.es. 1267, collation del parametro diversa da
+    -- quella di information_schema ) deve fermare la patch, non farla risultare OK senza aver fatto niente ( 15/12/2026 )
     IF EXISTS ( SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = tabella ) THEN
 
-        SET @statiche_forma_sql = istruzione;
-        PREPARE prova FROM @statiche_forma_sql;
-        IF messaggio IS NULL THEN
-            EXECUTE prova;
-            DEALLOCATE PREPARE prova;
-        END IF;
+        BEGIN
+            DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
+                BEGIN
+                    GET DIAGNOSTICS CONDITION 1 numero = MYSQL_ERRNO, messaggio = MESSAGE_TEXT;
+                END;
+            SET @statiche_forma_sql = istruzione;
+            PREPARE prova FROM @statiche_forma_sql;
+            IF messaggio IS NULL THEN
+                EXECUTE prova;
+                DEALLOCATE PREPARE prova;
+            END IF;
+        END;
 
-        IF messaggio IS NOT NULL THEN
-            SET @statiche_forma_note = CONCAT_WS( '\n', @statiche_forma_note, CONCAT( tabella, ': ', messaggio ) );
+        -- si tollera solo il "gia' fatto" ( 1060 colonna duplicata, 1061 chiave duplicata ), il resto ferma la patch
+        IF messaggio IS NOT NULL AND numero NOT IN ( 1060, 1061 ) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = messaggio;
         END IF;
 
     END IF;

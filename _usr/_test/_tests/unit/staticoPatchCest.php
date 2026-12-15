@@ -193,4 +193,31 @@
 
         }
 
+        /**
+         * __patch_statiche_forma__ confronta con la collation di information_schema, e un errore ferma la patch
+         *
+         * Il parametro tabella arrivava in utf8_unicode_ci e information_schema.tables e' in utf8_general_ci: il
+         * confronto dava 1267, il CONTINUE HANDLER lo inghiottiva e la patch risultava OK senza aver fatto niente
+         * ( 15/12/2026, vedi _202612151000.statiche.forma.collation.sql ).
+         */
+        public function staticheFormaFermaSuErrore( UnitTester $I ) {
+
+            $difettose = array();
+            $trovate = 0;
+
+            foreach( glob( DIR_BASE . '_usr/_database/_patch/_*.sql' ) as $f ) {
+                preg_match_all( '/CREATE OR REPLACE PROCEDURE `__patch_statiche_forma__`.*?^END;/ms', file_get_contents( $f ), $m );
+                foreach( $m[0] as $corpo ) {
+                    $trovate++;
+                    if( strpos( $corpo, 'COLLATE utf8_general_ci' ) === false || strpos( $corpo, 'SIGNAL SQLSTATE' ) === false ) {
+                        $difettose[] = basename( $f );
+                    }
+                }
+            }
+
+            $I->assertNotEmpty( $trovate, 'nessuna definizione di __patch_statiche_forma__ letta: il test non prova niente' );
+            $I->assertEmpty( $difettose, 'patch con __patch_statiche_forma__ senza COLLATE o senza SIGNAL: ' . implode( ', ', $difettose ) );
+
+        }
+
     }
