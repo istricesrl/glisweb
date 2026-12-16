@@ -24,6 +24,14 @@
         $cf['auth'] = array_replace_recursive( $cf['auth'], $cx['auth'] );
     }
 
+    // configurazione extra per sito
+    if( isset( $cf['site']['auth'] ) ) {
+        $cf['auth'] = array_replace_recursive( $cf['auth'], $cf['site']['auth'] );
+    }
+
+    // collegamento a $ct: solo il ramo password, il resto di auth ( account, segreti JWT ) non va ai template
+    $ct['auth']['password'] = &$cf['auth']['password'];
+
     /**
      * lettura dell'indice delle sessioni attive
      * =========================================

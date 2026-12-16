@@ -340,6 +340,19 @@
     );
 
     /**
+     * configurazioni per le password
+     * ==============================
+     * Il ramo password raccoglie le impostazioni sulle password degli account; per ora c'è solo l'interruttore
+     * del recupero ( il link "password dimenticata?" della login e la macro _password.reset.php ), ma è il posto
+     * dove aggiungere le prossime, p.es. la robustezza richiesta. Si sovrascrive per deploy con la chiave auth di
+     * config.json/yaml e per sito con la chiave auth del sito in sites ( _205.auth.php ).
+     *
+     */
+
+    // recupero della password dalla login
+    $cf['auth']['password']['recupero']['attivo'] = true;
+
+    /**
      * configurazioni per JWT
      * ======================
      * 

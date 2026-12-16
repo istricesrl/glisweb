@@ -287,6 +287,16 @@
 
         }
 
+        // col default di _200.auth.php ( auth.password.recupero.attivo ) la login di athena offre il recupero
+        // NOTA il ramo spento vorrebbe cambiare la configurazione del deploy durante la suite: non coperto
+        public function recuperoPasswordAttivoDiDefault( BackendTester $I ) {
+
+            $I->amOnPageId( 'dashboard' );
+            $I->seeElement( '#formLogin' );
+            $I->seeLink( 'password dimenticata?' );
+
+        }
+
         /**
          * login dal form della pagina indicata, come lo farebbe un utente
          *
