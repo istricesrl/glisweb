@@ -96,6 +96,14 @@ else
 
     fi
 
+    ## svuotamento della cache: si controlla prima di copiare, dopo sarebbe tardi
+    if ! deploy-check-cache-credentials; then
+        exit 1
+    fi
+
+    # esito dello svuotamento della cache, letto all'uscita
+    CACHE_ESITO=0
+
     ## l'elenco dei file trasferiti va in var/deploy/, nel DEPLOY.md solo il riassunto
     # NOTA fino al 26/10/2026 l'output di rsync -av finiva nel DEPLOY.md, file per file, e quello
     # di bernispa era arrivato a 4 MB: il DEPLOY.md e' il diario dei deploy, si legge con less
@@ -303,7 +311,9 @@ else
                 fi
 
                 # cache dei contenuti
-                deploy-task-http "memcache.clean?deploy=1"
+                if [ "$DST_SKIP_CACHE" != "1" ]; then
+                    deploy-task-http "memcache.clean?deploy=1" || CACHE_ESITO=1
+                fi
 
                 echo "deploy completato su $DST_HOST"
 
@@ -461,7 +471,7 @@ else
                 deploy-realign-protections "$DST_PATH" "ssh $SPORT -i $SSH_PRIVATE $SSH_USER@$DST_HOST"
 
                 # invalidazione delle cache della destinazione
-                deploy-invalidate-caches "$DST_PATH" "ssh $SPORT -i $SSH_PRIVATE $SSH_USER@$DST_HOST"
+                deploy-invalidate-caches "$DST_PATH" "ssh $SPORT -i $SSH_PRIVATE $SSH_USER@$DST_HOST" || CACHE_ESITO=1
 
                 # patch del database della destinazione e controllo: se uno dei due fallisce si torna
                 # al codice di prima, che gira anche sul database aggiornato ( patch compatibili all'indietro )
@@ -582,7 +592,7 @@ else
                 deploy-realign-protections "$DST_PATH"
 
                 # invalidazione delle cache della destinazione
-                deploy-invalidate-caches "$DST_PATH"
+                deploy-invalidate-caches "$DST_PATH" || CACHE_ESITO=1
 
                 # patch del database della destinazione e controllo: se uno dei due fallisce si torna
                 # al codice di prima, che gira anche sul database aggiornato ( patch compatibili all'indietro )
@@ -608,6 +618,15 @@ else
 
     esac
 
+fi
+
+## cache non svuotata: il codice nuovo e' sul target e non si torna indietro, ma il deploy non e' riuscito
+# NOTA fino al 16/12/2026 era un'ATTENZIONE in mezzo all'output e l'uscita restava 0
+if [ "$CACHE_ESITO" = "1" ]; then
+    echo
+    echo "ERRORE: codice aggiornato ma cache dei contenuti NON svuotata: il sito puo' servire la versione precedente"
+    echo "        lanciare a mano /task/memcache.clean?deploy=1 sul sito di destinazione"
+    exit 2
 fi
 
 ## uscita
