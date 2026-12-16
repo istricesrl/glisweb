@@ -3177,8 +3177,9 @@
      * - un DROP INDEX / KEY IF EXISTS resta senza IF se l'indice c'è e si toglie se non c'è ( __patch_statiche_forma__
      *   tollera solo 1060 e 1061, su un indice assente si fermerebbe con 1091; 15/12/2026, la 202612151013 su Azure );
      * - ADD COLUMN / KEY / UNIQUE KEY IF NOT EXISTS: se c'è già tutto non resta niente da fare, se mancano solo indici si
-     *   aggiungono con un ALTER diretto, se non c'è niente si tolgono gli IF;
-     * - ogni altra forma, o un oggetto in parte presente, non è traducibile.
+     *   aggiungono con un ALTER diretto, se non c'è niente si tolgono gli IF, se c'è una parte si tolgono le clausole
+     *   di quello che c'è e alle altre gli IF ( è quello che fa MariaDB: le colonne presenti non si spostano );
+     * - ogni altra forma non è traducibile.
      *
      * Si chiama direttamente anche su MariaDB, dove mysqlPatchTranslate() lascia passare la query così com'è: è il modo
      * di provarla sul deploy di test.
@@ -3259,9 +3260,43 @@
             $n[] = $t . ': ' . implode(', ', $e) . ' già presenti, aggiunti ' . implode(', ', $f);
             return array('ALTER TABLE `' . $t . '` ' . implode(', ', $d));
         }
+        // in parte presenti: si tolgono le clausole di quello che c'è già e alle altre si toglie l'IF, come fa MariaDB
+        // ( 16/12/2026, la 202611121288 rifà la forma intera delle statiche e di nuove porta solo le colonne dei diritti )
         if (! empty($e)) {
-            $n[] = $t . ': in parte presenti ( ' . implode(', ', $e) . ' ), in parte no';
-            return false;
+            if (! preg_match("/^(.*?'\\s*ALTER TABLE `" . $t . "`)(.*)('\\s*\\)\\s*;?\\s*)$/is", $q, $b)) {
+                $n[] = $t . ': in parte presenti, corpo dell\'ALTER non riconoscibile';
+                return false;
+            }
+            // clausole al primo livello: le virgole fra parentesi o fra apici non separano
+            $k = array('');
+            $p = 0;
+            $a = false;
+            $z = '';
+            foreach (str_split($b[2]) as $x) {
+                if ($x == "'" && $z != '\\') {
+                    $a = ! $a;
+                } elseif (! $a && $x == '(') {
+                    $p++;
+                } elseif (! $a && $x == ')') {
+                    $p--;
+                } elseif (! $a && $p == 0 && $x == ',') {
+                    $k[] = '';
+                    $z = $x;
+                    continue;
+                }
+                $k[count($k) - 1] .= $x;
+                $z = $x;
+            }
+            $d = array();
+            foreach ($k as $x) {
+                if (preg_match('/^\s*ADD (COLUMN|(?:UNIQUE )?KEY) IF NOT EXISTS `([a-z0-9_]+)`/i', $x, $y)
+                    && in_array((strtoupper($y[1]) == 'COLUMN' ? 'colonna ' : 'indice ') . $y[2], $e)) {
+                    continue;
+                }
+                $d[] = $x;
+            }
+            $n[] = $t . ': ' . implode(', ', $e) . ' già presenti, aggiunti ' . implode(', ', $f);
+            return array(preg_replace('/(ADD (?:COLUMN|(?:UNIQUE )?KEY)) IF NOT EXISTS/i', '$1', $b[1] . implode(',', $d) . $b[3]));
         }
         $n[] = $t . ': tolti gli IF NOT EXISTS';
         return array(preg_replace('/(ADD (?:COLUMN|(?:UNIQUE )?KEY)) IF NOT EXISTS/i', '$1', $q));

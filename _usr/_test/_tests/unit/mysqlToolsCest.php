@@ -89,6 +89,8 @@ class mysqlToolsCest
         $I->see('assente: ["CALL `__patch_statiche_forma__`( \'account\', \'ALTER TABLE `account` ADD UNIQUE KEY `unica` (`username`)\' );"]');
         $I->see('da sola: []');
         $I->see('account: indice indice_inesistente assente, tolta la DROP');
+        $I->see('in parte: ["CALL `__patch_statiche_forma__`( \'account\', \'ALTER TABLE `account` ADD COLUMN `colonna_inesistente` decimal(10,2) DEFAULT NULL AFTER `username`\' );"]');
+        $I->see('account: colonna username già presenti, aggiunti colonna colonna_inesistente');
     }
 
     // mysqlQuery() -> il comando si riconosce senza badare alle maiuscole, semplice e preparata

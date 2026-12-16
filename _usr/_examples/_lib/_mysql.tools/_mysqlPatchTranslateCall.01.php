@@ -29,5 +29,8 @@
     // indice che non c'è, unica clausola
     echo 'da sola: ' . json_encode( mysqlPatchTranslateCall( $c, 'CALL `__patch_statiche_forma__`( \'account\', \'ALTER TABLE `account` DROP KEY IF EXISTS `indice_inesistente`\' );', $n ), JSON_UNESCAPED_UNICODE ) . PHP_EOL;
 
+    // colonne in parte presenti, come nella 202611121288: restano solo le clausole di quelle che mancano, senza IF
+    echo 'in parte: ' . json_encode( mysqlPatchTranslateCall( $c, 'CALL `__patch_statiche_forma__`( \'account\', \'ALTER TABLE `account` ADD COLUMN IF NOT EXISTS `username` char(255) DEFAULT NULL, ADD COLUMN IF NOT EXISTS `colonna_inesistente` decimal(10,2) DEFAULT NULL AFTER `username`\' );', $n ), JSON_UNESCAPED_UNICODE ) . PHP_EOL;
+
     // note
     echo implode( PHP_EOL, $n ) . PHP_EOL;

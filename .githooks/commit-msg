@@ -50,6 +50,22 @@ if [ ! -f "$GIT_DIR/MERGE_HEAD" ]; then
     fi
 fi
 
+## guardia delle patch su MySQL 8.4, su ogni branch
+#
+# un commit che aggiunge o modifica una patch datata la fa passare dal banco MySQL 8.4 di web03, con la
+# catena intera tradotta da mysqlPatchTranslate(), o dichiara perche' no con una riga "Senza-mysql:
+# <motivo>" ( decisione di Fabio del 16/12/2026, vedi _src/_sh/_patch.mysql.guardia.sh ): una forma che
+# il traduttore non conosce si ferma qui, non al notturno del deploy MySQL; dove il banco non c'e' passa
+if [ ! -f "$GIT_DIR/MERGE_HEAD" ]; then
+    if ! SENZA="$( bash _src/_sh/_patch.mysql.guardia.sh --staged "$MSG_FILE" )"; then
+        echo "commit rifiutato: una patch non passa sul banco MySQL 8.4" >&2
+        echo "$SENZA" | sed 's/^/    /' >&2
+        echo "aggiungi il ramo in mysqlPatchTranslate() col suo test unit, o riscrivi la patch in una forma" >&2
+        echo "che il traduttore conosce; se e' voluto, dichiara 'Senza-mysql: <motivo>' ( _usr/_docs/_read/219.file.database.md )" >&2
+        rifiuta
+    fi
+fi
+
 if [ "$BRANCH" != "master" ]; then
     exit 0
 fi
