@@ -82,22 +82,55 @@ buchi noti.
 
 ## 4. Le proposte, in ordine di rapporto valore/costo
 
-### P1. Il criterio di chiusura nella voce ( `-- fatto quando:` )
+### P1. Ogni voce ha la sua definizione di fatto ( `-- fatto quando:` )
 
-Una nota fissa, facoltativa ma raccomandata per le voci `(-!!)` e `(!!!)`:
+**Deciso da Fabio il 17/12/2026: è obbligatoria su ogni voce.** Una definizione di fatto chiara è
+quello che permette di chiudere una todo. Può essere **esplicita** o **implicita**.
+
+**Implicita** quando il testo della voce dice già lo stato finale, verificabile senza
+interpretare. Allora non si scrive niente:
+
+    - [ ] (!--) spostare la pagina x da z a k ( aperta 17/12/2026 )
+
+Qui la definizione è *"fatto quando la pagina x sta in k e non più in z"*: non serve la nota.
+
+**Esplicita** in tutti gli altri casi, con la nota subito sotto la voce:
 
     - [ ] (-!!) il registro presenze in PDF ( avvisare: Melania ) ( aperta 08/10/2026 )
     -- fatto quando: dalla scheda del corso il PDF si scarica, ha una riga per iscritto con le
        firme, e funziona su stable
 
-È la forma glisweb dello scenario WHEN/THEN, senza SHALL e senza inglese. Dove serve:
+⚠ **Semplice non vuol dire poco urgente o poco impattante.** La definizione è implicita perché la
+voce è semplice da verificare, non perché conta poco. Anche una `(!!!)` può essere implicita, e
+una `(---)` può avere bisogno della nota.
 
-- il passo 3 del triage verifica il criterio scritto, invece di ricostruirlo;
+**Il test, in una riga:** *chi legge solo la riga sa dire "fatta" o "non fatta" senza chiedere a
+nessuno?* Se sì, la definizione è implicita. Se no, va scritta. Va scritta di sicuro quando:
+
+- il verbo non ha un punto d'arrivo: *sistemare, migliorare, rivedere, gestire, verificare,
+  valutare*, oppure la voce è un nome e basta ( *"i report"* );
+- conta l'ambiente e la voce non lo dice ( dev, stable, prod );
+- la chiusura dipende da qualcun altro: il cliente la prova, un fornitore conferma;
+- la voce ha più pezzi, o ha la cartella di P2.
+
+⚠ **La definizione implicita si legge alla lettera.** Chi verifica la chiusura, nel triage o alla
+fine del lavoro, usa il testo della voce così com'è. Se "fatto" vuol dire di più ( anche su
+stable, anche i test ), la definizione non è implicita, e va scritta.
+
+Dove serve:
+
+- il passo 3 del triage verifica la definizione scritta o il testo, invece di ricostruire il
+  criterio a ogni giro;
 - è anche il test da scrivere: la regola "applicazione e test sempre allineati" ha un punto di
   partenza;
-- se manca "e su stable", la voce non si chiude quando è fatta solo su dev.
+- chi apre la voce la scrive mentre ha il contesto, non chi la chiude settimane dopo.
 
-**Costo:** una sezione in `cinque-file.md`. Il triage legge `fatto quando:` se c'è.
+**Le voci che ci sono già** non si completano a tappeto, come per `( aperta … )`. La definizione si
+aggiunge quando qualcuno ci mette mano. Nel triage, una voce che non passa il test è un difetto
+di forma: il report propone la definizione, e la si scrive solo dopo il via, come i flag.
+
+**Costo:** una sezione in `cinque-file.md` e una riga nella sintesi del `SKILL.md`. Il triage
+cerca le voci che non passano il test.
 
 ### P2. La cartella della voce, con una forma fissa
 
@@ -107,19 +140,23 @@ una cartella `var/AAAAMMGG-<id>/` con tre file a nome fisso, il modello di OpenS
 ```
 var/20261217-registro-presenze/
 ├── proposta.md     <- perché, cosa si fa, cosa resta fuori, "fatto quando"
-├── compiti.md      <- 1. / 1.1 / 1.2 …: l'avanzamento della voce
+├── compiti.md      <- 1.1 [ ] … 1.2 [v] …: l'avanzamento della voce
 └── design.md       <- solo se ci sono decisioni tecniche da ricordare
 ```
 
-- `compiti.md` usa le caselle, ma sta **fuori** da `TODO.md` e `DONE.md`: i conteggi del burndown
-  non lo vedono e non cambiano. `todo.py` può mostrare `[3/7]` accanto alla voce, leggendo la
-  cartella;
+- ⚠ **`compiti.md` è opaco per il burndown** ( deciso da Fabio il 17/12/2026 ): i passi non
+  contano come frazioni di voce, per non avere curve che si muovono senza che si chiuda niente. Per
+  questo i passi si scrivono `1.1 [ ] testo`, col numero davanti, e **non** `- [ ] 1.1 testo` come
+  in OpenSpec. Così nessuno strumento li conta per errore, nemmeno con un `grep '^- \['` lanciato
+  sulla cartella intera. Il burndown, `avanzamenti-todo` e `panoramica.py` leggono solo la voce;
+- l'avanzamento si vede solo nel dettaglio della voce: `todo.py -v N` può mostrare `passi 3/7`.
+  Nell'elenco e nei conteggi non compare;
 - la voce ci rimanda come oggi: `-- piano in var/20261217-registro-presenze/`;
 - alla chiusura la cartella resta dov'è, con la data di nascita. Non serve un `archive/`: il
   `DONE.md` è già l'archivio, e la regola "le cartelle non si rinominano" tiene.
 
-**Costo:** una sezione nella skill, il modello dei tre file in `templates/`, una colonna in
-`todo.py`. Le cartelle `var/` che ci sono già restano come sono.
+**Costo:** una sezione nella skill, il modello dei tre file in `templates/`, il dettaglio in
+`todo.py -v`. Le cartelle `var/` che ci sono già restano come sono.
 
 ### P3. L'identificativo della voce è il nome della sua cartella
 
@@ -151,7 +188,10 @@ Riunisce in uno script i controlli che oggi sono sparsi, come fa `openspec valid
 - ⚠ voce nuova senza `( aperta GG/MM/AAAA )`, intestazione che è un contenitore e non un'area
   ( data, canale, "da classificare" ), segreto in chiaro, rimando a una cartella `var/` che non
   esiste;
-- ⚠ voce `(-!!)` o `(!!!)` senza `fatto quando:` ( dopo P1 ).
+- ⚠ voce senza `fatto quando:` con un verbo senza punto d'arrivo ( *sistemare, migliorare,
+  rivedere…* ) o fatta di un nome solo. Lo script non può decidere se una definizione implicita
+  basta, quindi avvisa e basta: la decisione resta a chi legge ( dopo P1 );
+- ✗ in `compiti.md`, una riga che comincia con `- [` ( dopo P2 ).
 
 Uscita 0 / 1 / 2 come `chiusura.py`, che lo chiama. La diagnosi del triage parte da qui invece che
 da quattro `grep`.
@@ -174,16 +214,18 @@ da quattro `grep`.
 - **Nomi inglesi e convenzioni di OpenSpec.** I nomi restano italiani ( `proposta.md`,
   `compiti.md` ), coerenti con `READ.md`, `TODO.md` e il resto della skill.
 
-## 6. Come si potrebbe procedere
+## 6. Decisioni prese e come si procede
 
-1. **P1 e P4**: solo regole, nessuno script. Si scrivono in `cinque-file.md` e nella sintesi del
-   `SKILL.md`, e si provano su un progetto per due settimane.
+Decise da Fabio il 17/12/2026:
+
+- **`fatto quando:` è obbligatorio su ogni voce**, esplicito o implicito ( P1 );
+- **i passi di `compiti.md` sono opachi per il burndown** ( P2 ).
+
+L'ordine:
+
+1. **P1 e P4**: solo regole, nessuno script. Si scrivono in `cinque-file.md`, nella sintesi del
+   `SKILL.md` e nella procedura del triage ( `pulizia-todo.md` ), e si provano su un progetto per
+   due settimane.
 2. **P5**: lo script, prima in sola lettura, poi dentro `chiusura.py`.
 3. **P2 e P3**: si provano su un progetto con voci grandi ( polmasi o gimbe ), creando la cartella
-   solo per le voci nuove. Si estende se `todo.py` con `[3/7]` si dimostra utile.
-
-Due cose da decidere prima:
-
-- `fatto quando:` è facoltativo ovunque, o obbligatorio sulle voci rilevanti e impattanti?
-- `compiti.md` vale come avanzamento nel burndown ( frazione di voce ), o resta solo un'informazione
-  di `todo.py`? La seconda strada non cambia le curve esistenti.
+   solo per le voci nuove.
