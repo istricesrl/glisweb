@@ -7,7 +7,7 @@ conviene prendere, cosa no, e in che ordine. Le regole attuali citate stanno in
 ## 1. OpenSpec in breve
 
 OpenSpec ( Fission-AI, MIT, CLI Node `openspec` ) è un metodo di *spec-driven development* per
-lavorare con gli agenti. Ogni modifica diventa una cartella, la si lavora e alla fine la si archivia:
+lavorare con gli agenti. Ogni modifica diventa una cartella, che si lavora e alla fine si archivia:
 
 ```
 openspec/
@@ -60,21 +60,21 @@ buchi noti.
    ricostruiscono in due modi. In OpenSpec ogni requisito ha i suoi scenari WHEN/THEN, e quelli sono
    il criterio di chiusura.
 2. **Una voce grande non ha avanzamento.** Le sotto-voci rientrate sono vietate, giustamente, perché
-   falsano i conteggi. Così un lavoro di tre settimane è una riga sola, `[ ]` fino all'ultimo giorno,
-   e nel burndown non si muove. In OpenSpec il `tasks.md` numerato sta nella cartella della modifica,
-   non nella lista globale.
+   falsano i conteggi. Così un lavoro di tre settimane è una riga sola, `[ ]` fino all'ultimo
+   giorno, e nel burndown non si muove. In OpenSpec il `tasks.md` numerato sta nella cartella della
+   modifica, non nella lista globale.
 3. **L'analisi in `var/` non ha forma.** La regola dice dove va ( `var/AAAAMMGG-scopo/` ), non cosa
    contiene. Ogni analisi ha una struttura diversa, e chi riprende la voce deve rileggerla tutta per
    capire perché, cosa e cosa no.
 4. **La voce non ha un identificativo stabile.** `applica-triage.py` la riconosce dal numero di riga
-   più 30-40 caratteri di testo, e tutto il controllo "tutto o niente" esiste per questo. OpenSpec dà
+   più 30-40 caratteri di testo, e il controllo "tutto o niente" esiste per questo. OpenSpec dà
    a ogni modifica un id kebab-case che non cambia.
 5. **Chiudere una voce non obbliga a dire cosa cambia nel `READ.md`.** I gesti della chiusura sono
    tre o quattro: marcatore, `DONE.md`, `CHAT.md`, issue. Che il fatto stabile entri nel `READ.md`
    ( "mappa delle personalizzazioni" ) è affidato a "si scrive quando si scopre". OpenSpec tratta il
    delta sulle spec come parte della modifica, e chiede di dichiarare `skip_specs` per saltarlo.
 6. **La forma del `TODO.md` si controlla a pezzi.** `normalizza-urgenze.py`, `md-leggibile.py`, la
-   diagnosi in tre chiamate, i quattro difetti di forma del triage: non c'è un validatore unico con un
+   diagnosi in tre chiamate, i quattro difetti di forma del triage: non c'è un validatore unico con
    codice d'uscita, come `openspec validate --strict`.
 7. **La concorrenza sul `TODO.md`.** Con l'analisi e l'avanzamento nella cartella della voce, il
    `TODO.md` si tocca solo per aprire e chiudere. Due sessioni su due voci diverse scrivono in due
@@ -111,8 +111,9 @@ var/20261217-registro-presenze/
 └── design.md       <- solo se ci sono decisioni tecniche da ricordare
 ```
 
-- `compiti.md` usa le caselle, ma sta **fuori** da `TODO.md` e `DONE.md`: i conteggi del burndown non
-  lo vedono e non cambiano. `todo.py` può mostrare `[3/7]` accanto alla voce leggendo la cartella;
+- `compiti.md` usa le caselle, ma sta **fuori** da `TODO.md` e `DONE.md`: i conteggi del burndown
+  non lo vedono e non cambiano. `todo.py` può mostrare `[3/7]` accanto alla voce, leggendo la
+  cartella;
 - la voce ci rimanda come oggi: `-- piano in var/20261217-registro-presenze/`;
 - alla chiusura la cartella resta dov'è, con la data di nascita. Non serve un `archive/`: il
   `DONE.md` è già l'archivio, e la regola "le cartelle non si rinominano" tiene.
@@ -143,7 +144,7 @@ segnalare ⚠ le chiusure di oggi senza la riga `READ:`.
 
 ### P5. `valida-todo.py`: un validatore con codice d'uscita
 
-Riunisce in uno script i controlli che oggi sono sparsi, sul modello di `openspec validate --strict`:
+Riunisce in uno script i controlli che oggi sono sparsi, come fa `openspec validate --strict`:
 
 - ✗ marcatori non canonici, voce rientrata o senza `- `, marcatore citato a inizio riga;
 - ✗ `[=]` senza nome o senza data, `( scad!: … )` passata e aperta;
