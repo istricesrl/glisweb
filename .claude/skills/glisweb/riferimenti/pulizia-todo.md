@@ -101,8 +101,14 @@ un agente **`model: "sonnet"`, in sola lettura**, che scrive un **TSV** nella sc
 ( `riga \t esito \t prova o motivo` ) e restituisce solo i conteggi. Fra gli esiti possibili ci
 sono anche i tre difetti di forma ( `contenitore → <area>`, `nota di <riga madre>`,
 `comunicazione → <persona>` ): l'agente vede la riga sopra e l'intestazione della sezione, e li
-riconosce se il prompt gli dice di cercarli. Conviene dividere i blocchi **per sezione**, non per
-numero di riga, così un agente vede un contenitore intero. Gli agenti leggono la voce con
+riconosce se il prompt gli dice di cercarli. ⚠ Per ogni voce che resta aperta l'agente controlla
+anche la **definizione di fatto** ( `cinque-file.md`, *"Quando è fatta"* ): se la voce non ha la
+nota `-- fatto quando:` e il testo non basta a dire quando è chiusa, l'esito porta in più
+`fatto quando → <proposta>`, una riga verificabile ricavata dalla voce e dalle sue note. La
+proposta va nel report come le altre, e si scrive solo dopo il via ( azione `nota` di
+`applica-triage.py` ): la definizione la conferma chi conosce il lavoro, come i flag. Conviene
+dividere i blocchi **per sezione**, non per numero di riga, così un agente vede un contenitore
+intero. Gli agenti leggono la voce con
 `todo.py -v N`, cercano nel `DONE.md` e nel `CHAT.md` con `grep`, guardano codice e dati quando serve.
 Nel prompt: le credenziali del DB stanno in `dev/src/shadow.json`, niente query pesanti in produzione,
 niente scritture, nel dubbio l'esito è "resta aperta".
@@ -110,9 +116,15 @@ niente scritture, nel dubbio l'esito è "resta aperta".
 **3. Riverifica delle chiusure, con prova concreta.** Il primo giro è generoso: su polmasi un quarto
 delle voci date per chiuse non lo era. Le candidate alla chiusura vanno a un **secondo** giro di
 agenti, che deve trovare la prova **che copre tutta la voce** ( non una parte, non solo dev se la voce
-dice anche stable ) e rispondere `CONFERMATA`, `SCARTATA` o `NO`. Solo `CONFERMATA` e `SCARTATA` si
-applicano; `NO` resta aperta. Diffidare delle note generiche ( "prova nel DONE.md" senza riga ): una
-nota che non dice dove sta la prova non è una prova, e nel `DONE.md` finisce così.
+dice anche stable ) e rispondere `CONFERMATA`, `SCARTATA` o `NO`. Il metro è la **definizione di
+fatto**: la nota `-- fatto quando:` se c'è, altrimenti il testo della voce letto alla lettera. Solo
+`CONFERMATA` e `SCARTATA` si applicano; `NO` resta aperta. Diffidare delle note generiche
+( "prova nel DONE.md" senza riga ): una nota che non dice dove sta la prova non è una prova, e
+nel `DONE.md` finisce così.
+Per ogni `CONFERMATA` l'agente dà anche la riga `-- READ: …` della chiusura ( `cinque-file.md`, i
+gesti della chiusura ): se il fatto stabile che la voce ha prodotto è già nel `READ.md`, quale voce;
+se non lo riguarda, `niente da cambiare`; se manca, la proposta di aggiornamento va nel report, e
+il `READ.md` si aggiorna dopo il via, prima di applicare la chiusura.
 
 **4. Doppioni, uno a uno.** Il primo giro trova gruppi di voci simili; **simili non vuol dire uguali**.
 Ogni gruppo si confronta voce per voce e prende uno di tre verdetti:

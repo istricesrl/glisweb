@@ -472,6 +472,51 @@ Regola data da Fabio l'**08/10/2026**. In fondo alla riga, in quest'ordine:
   due i campi da solo. Chi aggiunge la voce con Edit li scrive a mano.
 - le voci già esistenti non si ridatano a tappeto: una data inventata è peggio di nessuna data.
 
+#### Quando è fatta: la definizione di fatto ( `-- fatto quando:` )
+
+Regola data da Fabio il **17/12/2026**: *"una definition of done chiara aiuta a chiudere le todo"*.
+**Ogni voce ha la sua definizione di fatto**: lo stato in cui la si può dire chiusa. Può essere
+esplicita o implicita, ma c'è sempre.
+
+- **implicita** quando il testo della voce dice già lo stato finale, verificabile senza
+  interpretare. Allora non si scrive niente:
+
+      - [ ] (!--) spostare la pagina x da z a k ( aperta 17/12/2026 )
+
+  vuol dire *"fatto quando la pagina x sta in k e non più in z"*, e la nota non serve;
+- **esplicita** in tutti gli altri casi, con la nota `-- fatto quando:` subito sotto la voce:
+
+      - [ ] (-!!) il registro presenze in PDF ( avvisare: Melania ) ( aperta 08/10/2026 )
+      -- fatto quando: dalla scheda del corso il PDF si scarica, ha una riga per iscritto con
+         le firme, e funziona su stable
+
+**Il test, in una riga**: *chi legge solo la riga sa dire "fatta" o "non fatta" senza chiedere a
+nessuno?* Se sì, basta l'implicita; se no, la nota va scritta. Va scritta di sicuro quando:
+
+- il verbo non ha un punto d'arrivo ( *sistemare, migliorare, rivedere, gestire, verificare,
+  valutare* ), oppure la voce è un nome e basta ( *"i report"* );
+- conta l'ambiente ( dev, stable, prod ) e la voce non lo dice;
+- la chiusura dipende da qualcun altro: il cliente la prova, un fornitore conferma;
+- la voce ha più pezzi, o un'analisi in `var/`.
+
+⚠ **Semplice non vuol dire poco urgente o poco impattante.** La definizione è implicita perché la
+voce è semplice da verificare, non perché conta poco: anche una `(!!!)` può esserlo, e una `(---)`
+può avere bisogno della nota.
+
+⚠ **La definizione implicita si legge alla lettera.** Chi verifica la chiusura, alla fine del lavoro
+o nel triage, usa il testo della voce così com'è. Se "fatto" vuol dire di più ( anche su stable,
+anche i test, anche il cliente che prova ), l'implicita non basta e la nota va scritta.
+
+- la scrive **chi apre la voce**, mentre ha il contesto: non chi la chiude settimane dopo;
+- **si chiude solo quando la definizione è soddisfatta tutta**. Se si è fatto meno, la voce resta
+  aperta con una nota datata su cosa manca; se si è deciso di fare meno, la definizione si
+  riscrive prima di chiudere, e il perché va nel `DONE.md`;
+- la definizione è anche il punto di partenza del test ( *"TASSATIVO: applicazione e test sempre
+  allineati"* nel `SKILL.md` );
+- **le voci già esistenti non si completano a tappeto**, come per `( aperta … )`: la nota si
+  aggiunge quando qualcuno ci mette mano, e il triage propone quelle mancanti ( vedi
+  `pulizia-todo.md` ).
+
 #### Quanto dettaglio ci sta in una voce
 
 ⚠ **Nel TODO ci sta quello che serve per decidere e per cominciare. Niente di più.** Ogni compito
@@ -690,7 +735,16 @@ Chiudere una voce sono **tre gesti nello stesso turno** ( quattro se è nata da 
 
 1. il marcatore diventa `[v]` ( o `[x]` se si è deciso di non farla );
 2. la voce **trasloca** nel `DONE.md`, nel capitolo di oggi, con **com'è andata e perché si è deciso
-   così** — è l'unica cosa che risponderà a *"perché l'avevamo fatto così?"* fra sei mesi;
+   così** — è l'unica cosa che risponderà a *"perché l'avevamo fatto così?"* fra sei mesi. ⚠ Fra le
+   note di chiusura c'è **sempre** la riga che dice cosa è cambiato nel `READ.md` ( dal 17/12/2026 ):
+
+       -- READ: §4 aggiornato ( listini per macchina )
+       -- READ: niente da cambiare
+
+   Se il lavoro ha cambiato un fatto stabile del progetto ( una personalizzazione, una procedura,
+   un servizio, un deploy ), il `READ.md` si aggiorna **prima** di chiudere, e la riga dice quale
+   voce si è toccata. Se non l'ha cambiato, lo si dice: saltare il `READ.md` si può, ma va
+   dichiarato, così la mappa delle personalizzazioni non invecchia in silenzio;
 3. ⚠ se è una cosa che **il cliente vede o che stava aspettando**, la stessa riga va **anche nel
    `CHAT.md`**, nella sezione `### Da dirgli alla prossima occasione` della persona giusta, **il giorno
    stesso**. Se la voce ha il campo `( avvisare: … )`, la persona giusta è ognuna di quelle.
@@ -770,6 +824,10 @@ impatto, `!` se sì e `-` se no:
 **urgente** = scadenza vicina o qualcuno fermo ad aspettare adesso; **rilevante** = c'è qualcuno che
 l'aspetta, altrimenti `-`; **impattante** = se non si fa qualcosa si rompe o resta bloccato. Senza questi
 tre elementi non si può decidere cosa lasciar cadere, e quindi non si lascia cadere niente.
+
+⚠ **Ogni voce ha la sua definizione di fatto** ( dal 17/12/2026 ): implicita se il testo dice già lo
+stato finale, altrimenti esplicita in una nota `-- fatto quando: …` sotto la voce ( vedi *"Quando è
+fatta"* sopra ).
 
 ⚠ **La scadenza vera si scrive dopo i flag**: `( scad: GG/MM/AAAA )` indicativa, `( scad!: GG/MM/AAAA )`
 tassativa, p.es. `- [ ] (!!-) ( scad: 15/12/2026 ) testo ( aperta 24/11/2026 )` ( vedi *"La scadenza"* sopra ).

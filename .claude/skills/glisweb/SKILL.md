@@ -153,8 +153,16 @@ scritta: se non entra, il `READ.md` è sbagliato. Regola di Fabio del 06/10/2026
 root di un dev è stata ruotata senza scriverla, e per due giorni nessuno è più potuto entrare nel proprio
 gestionale.
 
+⚠ **Ogni voce ha la sua definizione di fatto** ( Fabio, 17/12/2026 ): implicita quando il testo dice
+già lo stato finale ( *"spostare la pagina x da z a k"* ), altrimenti esplicita in una nota
+`-- fatto quando: …` scritta da chi apre la voce. Il test: *chi legge solo la riga sa dire se è fatta
+senza chiedere?* Semplice non vuol dire poco urgente; l'implicita si legge alla lettera; si chiude solo
+quando la definizione è soddisfatta tutta. Dettaglio in `riferimenti/cinque-file.md`, *"Quando è fatta"*.
+
 ⚠ **Chiudere una voce sono tre gesti nello stesso turno**: marcatore `[v]` o `[x]`, trasloco nel
-`DONE.md` con com'è andata e perché, e — se il cliente la vede o l'aspettava — la stessa riga nel
+`DONE.md` con com'è andata e perché ( e **sempre** la riga `-- READ: §N aggiornato ( … )` oppure
+`-- READ: niente da cambiare`, col `READ.md` aggiornato prima di chiudere se il lavoro ha cambiato un
+fatto stabile ), e — se il cliente la vede o l'aspettava — la stessa riga nel
 `CHAT.md`, in `### Da dirgli alla prossima occasione`, **il giorno stesso**. Uno sviluppo finito e non
 comunicato, per il cliente, non è finito. ⚠ Se la voce porta il tag `[gh#N]`, c'è un **quarto gesto**:
 la issue GitHub si chiude **nello stesso turno** con `~/.claude/bin/issue-todo.py -C <deploy> --chiudi`,

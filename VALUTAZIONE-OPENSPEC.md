@@ -223,9 +223,12 @@ Decise da Fabio il 17/12/2026:
 
 L'ordine:
 
-1. **P1 e P4**: solo regole, nessuno script. Si scrivono in `cinque-file.md`, nella sintesi del
-   `SKILL.md` e nella procedura del triage ( `pulizia-todo.md` ), e si provano su un progetto per
-   due settimane.
+1. **P1 e P4**: solo regole, nessuno script. **Scritte il 17/12/2026** su questo branch:
+   `riferimenti/cinque-file.md` ( *"Quando è fatta"*, il secondo gesto della chiusura, la sintesi in
+   appendice ), `riferimenti/pulizia-todo.md` ( passi 2 e 3 del triage ), `SKILL.md` e
+   `_etc/_claude/_claude.framework.md`. Il controllo in `chiusura.py` della riga `READ:` resta per
+   dopo la prova. Ora si provano su un progetto per due settimane. Resta da portare la stessa
+   modifica nella copia della skill di `glisdev`.
 2. **P5**: lo script, prima in sola lettura, poi dentro `chiusura.py`.
 3. **P2 e P3**: si provano su un progetto con voci grandi ( polmasi o gimbe ), creando la cartella
    solo per le voci nuove.
