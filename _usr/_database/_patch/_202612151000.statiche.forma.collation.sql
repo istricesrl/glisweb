@@ -11,13 +11,23 @@
 -- esistenza fuori dall'handler e un SIGNAL su ogni errore che non sia il "gia' fatto" ( 1060, 1061 ), quindi una patch
 -- che non riesce non risulta piu' OK; poi rilancia tutte le istruzioni passate dalla procedura nelle patch 202610041206,
 -- 202611041301, 202611121287-291, 202611121301-306, 202611121401 e 202612141300, nello stesso ordine, con ADD COLUMN e
--- ADD KEY in IF NOT EXISTS e DROP INDEX in IF EXISTS; in fondo ripopola offerte_view_static e articoli_view_static
--- dalle viste ( le colonne per nome, quelle della 202612141301 ), al posto dei REPLACE parziali 202610041006,
--- 202610041207, 202611041302 e 202612141301. Dove le correzioni erano gia' passate le istruzioni non cambiano niente.
+-- ADD KEY in IF NOT EXISTS e DROP INDEX in IF EXISTS; in fondo ripopola offerte_view_static dalla vista e svuota
+-- articoli_view_static, al posto dei REPLACE parziali 202610041006, 202610041207, 202611041302 e 202612141301. Dove le
+-- correzioni erano gia' passate le istruzioni non cambiano niente.
+--
+-- La 202612151017 ripopolava articoli_view_static da articoli_view, ma le viste si ricaricano dopo l'ultima patch
+-- ( mysqlPatchReload() ): a meta' catena la vista e' quella del livello di partenza, e partendo dalla 202611102302
+-- ( lo stable di gimbe ) su MySQL 8.4 si fermava con 1054 su id_account_proprietario. Dal 17/12/2026 la statica si
+-- svuota e basta, come per la 202610041006: una statica vuota fa leggere la vista, e _mysql.upgrade.sh la riempie con
+-- fillStaticViews() appena il ricaricamento dei file base ha creato la vista nuova.
 --
 -- I blocchi non si applicano da soli: 202612151015 e 202612151017 presuppongono le colonne aggiunte da 202612151001 e
 -- 202612151004, e un deploy sotto 202612141301 che li lancia senza la catena intera si ferma sul SIGNAL ( nota di
 -- polmasi, 15/12/2026 ). Su MySQL il DROP INDEX IF EXISTS della 202612151013 lo risolve mysqlPatchTranslate().
+--
+-- Dal 17/12/2026 l'handler legge l'ULTIMA condizione ( GET DIAGNOSTICS ... = NUMBER ), non la prima: su MySQL 8.4 la
+-- prima e' spesso l'avviso utf8mb3 della definizione, e il SIGNAL riportava quello al posto dell'errore vero ( il
+-- passaggio di gimbe ad Azure, TODO glisweb ). La correzione e' fatta in tutte e sette le patch che creano la procedura.
 --
 -- IDEMPOTENTE.
 
@@ -29,6 +39,7 @@ BEGIN
 
     DECLARE messaggio TEXT DEFAULT NULL;
     DECLARE numero INT DEFAULT 0;
+    DECLARE condizioni INT DEFAULT 0;
 
     -- il controllo di esistenza sta fuori dall'handler: se fallisce ( p.es. 1267, collation del parametro diversa da
     -- quella di information_schema ) deve fermare la patch, non farla risultare OK senza aver fatto niente ( 15/12/2026 )
@@ -37,7 +48,8 @@ BEGIN
         BEGIN
             DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
                 BEGIN
-                    GET DIAGNOSTICS CONDITION 1 numero = MYSQL_ERRNO, messaggio = MESSAGE_TEXT;
+                    GET DIAGNOSTICS condizioni = NUMBER;
+                    GET DIAGNOSTICS CONDITION condizioni numero = MYSQL_ERRNO, messaggio = MESSAGE_TEXT;
                 END;
             SET @statiche_forma_sql = istruzione;
             PREPARE prova FROM @statiche_forma_sql;
@@ -388,7 +400,8 @@ CALL `__patch_statiche_forma__`( 'offerte_view_static', 'REPLACE INTO `offerte_v
 
 -- | 202612151017
 
--- articoli_view_static: il ripopolamento dalla vista ( erano le 202610041207, 202611041302 e 202612141301 )
-CALL `__patch_statiche_forma__`( 'articoli_view_static', 'REPLACE INTO `articoli_view_static` ( `id_tipologia_pubblicazione`, `pubblicazione`, `tipologia_listino`, `id`, `codice`, `id_prodotto`, `prodotto`, `ordine`, `ean`, `isbn`, `codice_produttore`, `id_reparto`, `id_taglia`, `id_colore`, `id_periodicita`, `periodicita`, `id_tipologia_rinnovo`, `tipologia_rinnovo`, `larghezza`, `lunghezza`, `altezza`, `id_udm_dimensioni`, `udm_dimensioni`, `peso`, `id_udm_peso`, `udm_peso`, `volume`, `id_udm_volume`, `udm_volume`, `capacita`, `id_udm_capacita`, `udm_capacita`, `durata`, `id_udm_durata`, `udm_durata`, `nome`, `note`, `note_codifica`, `id_categorie`, `categorie`, `prezzi`, `data_archiviazione`, `note_archiviazione`, `id_account_proprietario`, `id_gruppo_proprietario`, `id_diritto_proprietario`, `id_diritto_gruppo`, `id_diritto_altri`, `id_account_inserimento`, `timestamp_inserimento`, `id_account_aggiornamento`, `timestamp_aggiornamento`, `__label__` ) SELECT `id_tipologia_pubblicazione`, `pubblicazione`, `tipologia_listino`, `id`, `codice`, `id_prodotto`, `prodotto`, `ordine`, `ean`, `isbn`, `codice_produttore`, `id_reparto`, `id_taglia`, `id_colore`, `id_periodicita`, `periodicita`, `id_tipologia_rinnovo`, `tipologia_rinnovo`, `larghezza`, `lunghezza`, `altezza`, `id_udm_dimensioni`, `udm_dimensioni`, `peso`, `id_udm_peso`, `udm_peso`, `volume`, `id_udm_volume`, `udm_volume`, `capacita`, `id_udm_capacita`, `udm_capacita`, `durata`, `id_udm_durata`, `udm_durata`, `nome`, `note`, `note_codifica`, `id_categorie`, `categorie`, `prezzi`, `data_archiviazione`, `note_archiviazione`, `id_account_proprietario`, `id_gruppo_proprietario`, `id_diritto_proprietario`, `id_diritto_gruppo`, `id_diritto_altri`, `id_account_inserimento`, `timestamp_inserimento`, `id_account_aggiornamento`, `timestamp_aggiornamento`, `__label__` FROM `articoli_view`' );
+-- articoli_view_static: si svuota, e la riempie fillStaticViews() dopo il ricaricamento delle viste ( erano le
+-- 202610041207, 202611041302 e 202612141301 )
+CALL `__patch_statiche_forma__`( 'articoli_view_static', 'TRUNCATE TABLE `articoli_view_static`' );
 
 -- | FINE

@@ -198,7 +198,8 @@
          *
          * Il parametro tabella arrivava in utf8_unicode_ci e information_schema.tables e' in utf8_general_ci: il
          * confronto dava 1267, il CONTINUE HANDLER lo inghiottiva e la patch risultava OK senza aver fatto niente
-         * ( 15/12/2026, vedi _202612151000.statiche.forma.collation.sql ).
+         * ( 15/12/2026, vedi _202612151000.statiche.forma.collation.sql ). Dal 17/12/2026 l'handler deve leggere l'ultima
+         * condizione: su MySQL 8.4 la prima e' l'avviso utf8mb3 e nascondeva l'errore vero.
          */
         public function staticheFormaFermaSuErrore( UnitTester $I ) {
 
@@ -209,14 +210,34 @@
                 preg_match_all( '/CREATE OR REPLACE PROCEDURE `__patch_statiche_forma__`.*?^END;/ms', file_get_contents( $f ), $m );
                 foreach( $m[0] as $corpo ) {
                     $trovate++;
-                    if( strpos( $corpo, 'COLLATE utf8_general_ci' ) === false || strpos( $corpo, 'SIGNAL SQLSTATE' ) === false ) {
+                    if( strpos( $corpo, 'COLLATE utf8_general_ci' ) === false || strpos( $corpo, 'SIGNAL SQLSTATE' ) === false || strpos( $corpo, 'GET DIAGNOSTICS condizioni = NUMBER;' ) === false || strpos( $corpo, 'CONDITION 1 ' ) !== false ) {
                         $difettose[] = basename( $f );
                     }
                 }
             }
 
             $I->assertNotEmpty( $trovate, 'nessuna definizione di __patch_statiche_forma__ letta: il test non prova niente' );
-            $I->assertEmpty( $difettose, 'patch con __patch_statiche_forma__ senza COLLATE o senza SIGNAL: ' . implode( ', ', $difettose ) );
+            $I->assertEmpty( $difettose, 'patch con __patch_statiche_forma__ senza COLLATE, senza SIGNAL o che legge la prima condizione: ' . implode( ', ', $difettose ) );
+
+        }
+
+        /**
+         * la 202612151017 svuota articoli_view_static e non la ripopola da articoli_view
+         *
+         * Le viste si ricaricano dopo l'ultima patch ( mysqlPatchReload() ): a meta' catena articoli_view e' quella del
+         * livello di partenza, e partendo dalla 202611102302 su MySQL 8.4 il REPLACE ... SELECT si fermava con 1054 su
+         * id_account_proprietario ( 17/12/2026 ). La statica vuota la riempie fillStaticViews() dopo il ricaricamento.
+         */
+        public function articoliStaticaSvuotataNonRipopolata( UnitTester $I ) {
+
+            $codice = file_get_contents( DIR_BASE . '_usr/_database/_patch/_202612151000.statiche.forma.collation.sql' );
+            $I->assertMatchesRegularExpression( '/^-- \| 202612151017$.*?^-- \| FINE$/ms', $codice, 'blocco 202612151017 non trovato' );
+            preg_match( '/^-- \| 202612151017$.*?^-- \| FINE$/ms', $codice, $blocco );
+
+            $I->assertStringContainsString( 'TRUNCATE TABLE `articoli_view_static`', $blocco[0], 'la 202612151017 deve svuotare articoli_view_static' );
+            $I->assertStringNotContainsString( 'FROM `articoli_view`', $blocco[0], 'la 202612151017 non deve leggere articoli_view, a meta\' catena e\' ancora vecchia' );
+
+            $I->assertStringNotContainsString( '-- | 202612141301', file_get_contents( DIR_BASE . '_usr/_database/_patch/_202612141300.articoli.static.id.categorie.sql' ), 'il blocco 202612141301 e\' doppione della 202612151017' );
 
         }
 

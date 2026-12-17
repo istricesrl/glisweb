@@ -77,6 +77,7 @@ BEGIN
 
     DECLARE messaggio TEXT DEFAULT NULL;
     DECLARE numero INT DEFAULT 0;
+    DECLARE condizioni INT DEFAULT 0;
 
     -- il controllo di esistenza sta fuori dall'handler: se fallisce ( p.es. 1267, collation del parametro diversa da
     -- quella di information_schema ) deve fermare la patch, non farla risultare OK senza aver fatto niente ( 15/12/2026 )
@@ -85,7 +86,8 @@ BEGIN
         BEGIN
             DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
                 BEGIN
-                    GET DIAGNOSTICS CONDITION 1 numero = MYSQL_ERRNO, messaggio = MESSAGE_TEXT;
+                    GET DIAGNOSTICS condizioni = NUMBER;
+                    GET DIAGNOSTICS CONDITION condizioni numero = MYSQL_ERRNO, messaggio = MESSAGE_TEXT;
                 END;
             SET @statiche_forma_sql = istruzione;
             PREPARE prova FROM @statiche_forma_sql;
