@@ -252,4 +252,5 @@ Da guardare nel rodaggio:
 - se il formato del capitolo del giorno nel `DONE.md` è quello che `chiusura.py` si aspetta
   ( un'intestazione con la data di oggi, `GG/MM/AAAA` o `AAAA-MM-GG` ): se non lo trova, il
   controllo della riga `READ:` tace;
-- la copia della skill in `glisdev` va allineata a questa.
+- la skill è la stessa in `glisweb` e in `glisdev`, sui due branch `feature/valutazione-openspec`:
+  chi ne modifica una aggiorna l'altra.
