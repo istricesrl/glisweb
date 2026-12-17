@@ -12,10 +12,13 @@ precede il triage e i quattro difetti di forma che il triage per voce non vede.*
 ## Prima del triage: la diagnosi, in tre chiamate
 
 Il triage è una sessione a sé, che dura ore. Prima di cominciarlo, oppure quando l'utente chiede
-soltanto "come sono messe le todo?", si fa la **diagnosi**: costa tre chiamate e dice se il triage
-serve e da dove partire.
+soltanto "come sono messe le todo?", si fa la **diagnosi**: costa poche chiamate e dice se il
+triage serve e da dove partire. Si parte da **`bin/valida-todo.py`** ( dal 17/12/2026 ), che conta
+in una volta i difetti di forma che i conteggi non perdonano e quelli della sezione qui sotto che
+si riconoscono da uno script ( contenitori, segreti ), più le voci senza definizione di fatto:
 
 ```bash
+valida-todo.py -v                           # la forma: marcatori, flag, [=], scadenze, segreti, cartelle
 todo.py -c                                  # voci per area: si guarda se le "aree" sono aree davvero
 todo.py | grep -oE '\] [-!]{3}' | sort | uniq -c                      # distribuzione delle terne
 grep -E '^- \[ \]' TODO.md | grep -c 'declassata'                     # urgenze già scadute e ancora aperte
@@ -166,6 +169,9 @@ stato chiuso e perché.
 **7. L'applicazione, con `bin/applica-triage.py`.** Mai a mano: ogni chiusura toglie righe e sposta
 tutte quelle sotto. Si costruisce un TSV `riga \t azione \t atteso \t nota`, con `atteso` preso **dal
 `TODO.md` del momento** ( 30-40 caratteri dopo i flag ), e:
+nella colonna `riga`, per una voce che ha la cartella, si può scrivere `@<id>` ( il nome della
+cartella, con o senza data ): lo script trova la voce sul file del momento, e il verdetto non
+dipende più dalle righe che si spostano.
 
 ```bash
 applica-triage.py verdetti.tsv              # prova a secco: controlla che ogni riga sia ancora la voce attesa

@@ -153,6 +153,11 @@ scritta: se non entra, il `READ.md` è sbagliato. Regola di Fabio del 06/10/2026
 root di un dev è stata ruotata senza scriverla, e per due giorni nessuno è più potuto entrare nel proprio
 gestionale.
 
+⚠ **Una voce che ha bisogno di più di due righe di note ha la sua cartella**, `var/AAAAMMGG-<id>/`
+con `proposta.md`, `compiti.md` e, se serve, `design.md` ( modelli in `templates/voce/` ). I passi si
+scrivono `1.1 [ ] testo` e **non contano nel burndown**; il nome della cartella è l'id della voce.
+Dettaglio in `riferimenti/cinque-file.md`, *"La cartella della voce"*.
+
 ⚠ **Ogni voce ha la sua definizione di fatto** ( Fabio, 17/12/2026 ): implicita quando il testo dice
 già lo stato finale ( *"spostare la pagina x da z a k"* ), altrimenti esplicita in una nota
 `-- fatto quando: …` scritta da chi apre la voce. Il test: *chi legge solo la riga sa dire se è fatta
@@ -184,6 +189,9 @@ quelle più vecchie di 7 giorni contro la posta e il `DONE.md`. Regola del 20/10
 todo", di fare il triage del TODO o di capire cosa è già chiuso, si legge **`riferimenti/pulizia-todo.md`**
 ( per "analizza le todo" o "come sono messe le todo?" basta la sua sezione sulla diagnosi, che non tocca il file )
 e si applicano i verdetti con **`bin/applica-triage.py`** ( prova a secco, poi `--applica` ), mai a mano.
+La forma del file la controlla **`bin/valida-todo.py`** ( marcatori, flag, `[=]` senza data, scadenze
+tassative passate, segreti, contenitori, definizioni di fatto mancanti, cartelle delle voci ), e
+`chiusura.py` lo lancia da solo.
 Nel dubbio la voce resta aperta; i doppioni si uniscono solo dopo averli confrontati uno a uno; una voce
 bloccata da una domanda non ancora mandata resta `[ ]` con la nota che rimanda al `CHAT.md`, e passa a
 `[=]` solo quando la domanda parte.
@@ -454,9 +462,10 @@ coi file che tengono il **nome originale** (e, se serve a distinguerli, il loro 
 ├── var/
 │   ├── 20260827-pulizia-composer/    <- copia di sicurezza prima di una modifica
 │   │   └── composer.json             <- nome originale, non composer.json.bak
-│   ├── 20260914-specifiche-listini/
+│   ├── 20261217-specifiche-listini/
 │   │   ├── listini.xlsx              <- l'allegato come è arrivato dal cliente
-│   │   └── analisi.md                <- l'analisi lunga a cui rimanda la voce del TODO
+│   │   ├── proposta.md               <- la cartella di una voce del TODO: perché, cosa, cosa no
+│   │   └── compiti.md                <- i suoi passi, 1.1 [ ] … ( vedi cinque-file.md )
 │   └── fatturazione-elettronica/     <- nome tematico, quando la cosa non ha una data
 └── dev/                              <- document root: qui dentro solo il sito
 ```

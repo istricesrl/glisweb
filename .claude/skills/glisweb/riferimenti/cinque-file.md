@@ -536,6 +536,37 @@ non è una lista, è prosa con dei quadratini dentro.
 - una riga `SAL PIANIFICATA <data>` viene raccolta nel cruscotto `/root/avanzamenti.sh` fra le
   prossime scadenze.
 
+#### La cartella della voce: `proposta.md`, `compiti.md`, `design.md` ( dal 17/12/2026 )
+
+Quando una voce ha bisogno di più di due righe di note, l'analisi va in una **cartella sua**,
+`var/AAAAMMGG-<id>/`, con la data del giorno in cui nasce e un `<id>` minuscolo coi trattini che
+dice di cosa si tratta. Dentro, tre file a nome fisso, ricavati dalle *change* di OpenSpec
+( `VALUTAZIONE-OPENSPEC.md` nel repository ); i modelli sono in `templates/voce/` della skill:
+
+```
+var/20261217-registro-presenze/
+├── proposta.md     <- perché, cosa si fa, cosa resta fuori: sempre
+├── compiti.md      <- i passi, 1.1 [ ] … 1.2 [v] …: quando la voce ha più passi
+├── design.md       <- le decisioni tecniche: solo se ce ne sono
+└── …               <- allegati, dump, screenshot della voce, coi nomi originali
+```
+
+- **la voce ci rimanda** con una nota, come prima: `-- piano in var/20261217-registro-presenze/`.
+  Nel `TODO.md` restano la riga, `-- fatto quando:` e il rimando: la definizione di fatto sta
+  nella voce e non nella cartella, perché è lì che la legge chi chiude e chi fa il triage;
+- ⚠ **i passi di `compiti.md` sono opachi per il burndown** ( Fabio, 17/12/2026: *"per evitare
+  letture poco chiare"* ): non contano come frazioni di voce, e la voce resta una sola finché non
+  chiude. Per questo si scrivono **`1.1 [ ] testo`**, col numero davanti, e **mai** `- [ ] 1.1`:
+  una riga che comincia con `- [` la conterebbe chiunque faccia `grep '^- \['`. L'avanzamento si
+  legge con `bin/valida-todo.py --passi`, voce per voce, e in nessun conteggio;
+- **il nome della cartella è l'identificativo della voce**: `applica-triage.py` accetta `@<id>` al
+  posto del numero di riga, e lo risolve sul file del momento. Per questo **una cartella, una voce**:
+  due voci aperte che rimandano alla stessa cartella sono un errore per `valida-todo.py`;
+- alla chiusura la cartella **resta dov'è**: il `DONE.md` è l'archivio, e la voce traslocata porta
+  con sé il rimando. Le cartelle non si rinominano;
+- le cartelle nate **prima del 17/12/2026** ( `analisi.md`, `piano.md` ) restano come sono: non si
+  convertono, si scrive nella forma nuova solo quello che nasce da oggi.
+
 ### `DONE.md`: l'archivio
 
 **Un capitolo per giornata di lavoro**, in ordine di tempo, con gli stessi marcatori — ma **non si
@@ -744,7 +775,9 @@ Chiudere una voce sono **tre gesti nello stesso turno** ( quattro se è nata da 
    Se il lavoro ha cambiato un fatto stabile del progetto ( una personalizzazione, una procedura,
    un servizio, un deploy ), il `READ.md` si aggiorna **prima** di chiudere, e la riga dice quale
    voce si è toccata. Se non l'ha cambiato, lo si dice: saltare il `READ.md` si può, ma va
-   dichiarato, così la mappa delle personalizzazioni non invecchia in silenzio;
+   dichiarato, così la mappa delle personalizzazioni non invecchia in silenzio. Vale per le `[v]`:
+   una `[x]` non ha fatto niente, e le basta il perché. `chiusura.py` segnala le `[v]` del
+   capitolo di oggi che non hanno la riga;
 3. ⚠ se è una cosa che **il cliente vede o che stava aspettando**, la stessa riga va **anche nel
    `CHAT.md`**, nella sezione `### Da dirgli alla prossima occasione` della persona giusta, **il giorno
    stesso**. Se la voce ha il campo `( avvisare: … )`, la persona giusta è ognuna di quelle.

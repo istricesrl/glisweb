@@ -261,6 +261,7 @@ Le regole che contano di più:
 
 La **pulizia** di un `TODO.md` ( voci già chiuse, doppioni, domande da fare ) ha una procedura sua:
 `.claude/skills/glisweb/riferimenti/pulizia-todo.md`, coi verdetti applicati da `bin/applica-triage.py`.
+La forma del `TODO.md` la controlla `bin/valida-todo.py`, che `bin/chiusura.py` lancia da solo.
 
 ## Documentazione: `READ.md`, `USER.md` e le quickstart
 

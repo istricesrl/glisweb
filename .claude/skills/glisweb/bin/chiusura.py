@@ -204,6 +204,56 @@ def controlla_file_progetto(root, lavoro_oggi):
         dì('·', 'file di progetto', 'TODO: %s; urgenti aperte: %d' % (tot, len(urg)), urg)
 
 
+def controlla_todo(root):
+    """La forma del TODO.md, con valida-todo.py. Un avviso e non un bloccante anche quando lo
+    script trova errori: sui TODO.md vecchi ce ne sono, e la chiusura di una sessione non può
+    aspettare la pulizia di tutto il file."""
+    if not os.path.isfile(os.path.join(root, 'TODO.md')):
+        return
+    rc, out, _ = sh([sys.executable, os.path.join(BIN, 'valida-todo.py'), root])
+    sintesi = [l.strip() for l in out.splitlines() if re.match(r'[✗⚠]  ', l)]
+    if rc:
+        dì('⚠', 'forma TODO', 'valida-todo.py: %s' % (out.splitlines()[-1] if out else 'nessun output'), sintesi)
+    else:
+        dì('✓', 'forma TODO', 'valida-todo.py: la forma del TODO.md è a posto')
+
+
+RE_OGGI = (datetime.date.today().strftime('%d/%m/%Y'), OGGI)
+
+
+def controlla_read_chiusure(root):
+    """Le voci [v] del capitolo di oggi del DONE.md devono avere la riga `-- READ: …`
+    ( regola del 17/12/2026, cinque-file.md, i gesti della chiusura )."""
+    p = os.path.join(root, 'DONE.md')
+    if not os.path.isfile(p) or os.path.getmtime(p) < T_OGGI:
+        return
+    righe = open(p, encoding='utf-8', errors='replace').read().split('\n')
+    inizio = None
+    for i, r in enumerate(righe):
+        titolo = r.startswith('#') or (i + 1 < len(righe) and re.match(r'^[=-]{3,}\s*$', righe[i + 1]))
+        if titolo and any(d in r for d in RE_OGGI):
+            inizio = i
+    if inizio is None:
+        return
+    senza, chiuse = [], 0
+    for i in range(inizio, len(righe)):
+        if not righe[i].startswith('- [v] '):
+            continue
+        chiuse += 1
+        j = i + 1
+        note = []
+        while j < len(righe) and (righe[j].startswith('--') or righe[j].startswith('  ')) and righe[j].strip():
+            note.append(righe[j])
+            j += 1
+        if not any(re.match(r'^--\s*READ\s*:', n) for n in note):
+            senza.append(righe[i][:100])
+    if senza:
+        dì('⚠', 'file di progetto', '%d voci chiuse oggi senza la riga "-- READ: …" ( cosa è cambiato nel READ.md, '
+           'o "niente da cambiare" )' % len(senza), senza)
+    elif chiuse:
+        dì('✓', 'file di progetto', 'le %d voci chiuse oggi dicono cosa è cambiato nel READ.md' % chiuse)
+
+
 # ---------------------------------------------------------------- igiene
 RE_COPIA = re.compile(r'(\.(bak|orig|old|save|tmp)(\.|$)|~$|\.\d{8,14}$|\.\d{8,14}\.)', re.I)
 
@@ -364,6 +414,8 @@ def main():
     if not coppia:
         controlla_standard(root)
     controlla_file_progetto(root, commit_oggi or carichi)
+    controlla_read_chiusure(root)
+    controlla_todo(root)
     controlla_igiene(root)
     controlla_cartella(root)
     controlla_md(root)
@@ -376,7 +428,7 @@ def main():
         print('%s %-16s %s' % (liv, sez, t))
     n = collections.Counter(l for l, _, _ in righe)
     print('\nesito: %d bloccanti, %d da guardare' % (n['✗'], n['⚠']))
-    print('resta al giudizio di Claude: ogni cosa aperta è nel TODO.md coi tre flag? il lavoro a metà ha un file che tiene il filo?\n'
+    print('resta al giudizio di Claude: ogni cosa aperta è nel TODO.md coi tre flag e una definizione di fatto chiara? il lavoro a metà ha un file che tiene il filo?\n'
           'decisioni e domande nate in conversazione sono nei file ( TODO, CHAT )? qualcosa da caricare in PROD che non è un file ( righe di DB )?\n'
           'task in background avviati da questa sessione ( questo script non li vede tutti )?')
     return 2 if n['✗'] else (1 if n['⚠'] else 0)

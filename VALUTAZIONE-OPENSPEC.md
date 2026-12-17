@@ -214,21 +214,39 @@ da quattro `grep`.
 - **Nomi inglesi e convenzioni di OpenSpec.** I nomi restano italiani ( `proposta.md`,
   `compiti.md` ), coerenti con `READ.md`, `TODO.md` e il resto della skill.
 
-## 6. Decisioni prese e come si procede
+## 6. Decisioni prese e stato
 
 Decise da Fabio il 17/12/2026:
 
 - **`fatto quando:` è obbligatorio su ogni voce**, esplicito o implicito ( P1 );
-- **i passi di `compiti.md` sono opachi per il burndown** ( P2 ).
+- **i passi di `compiti.md` sono opachi per il burndown** ( P2 );
+- **niente prova su un progetto prima del rilascio**: i dev si aggiornano da soli ogni notte, quindi
+  si implementa tutto, si rilascia su tutti i dev, e il rodaggio si fa lì.
 
-L'ordine:
+Implementato su questo branch il 17/12/2026:
 
-1. **P1 e P4**: solo regole, nessuno script. **Scritte il 17/12/2026** su questo branch:
-   `riferimenti/cinque-file.md` ( *"Quando è fatta"*, il secondo gesto della chiusura, la sintesi in
-   appendice ), `riferimenti/pulizia-todo.md` ( passi 2 e 3 del triage ), `SKILL.md` e
-   `_etc/_claude/_claude.framework.md`. Il controllo in `chiusura.py` della riga `READ:` resta per
-   dopo la prova. Ora si provano su un progetto per due settimane. Resta da portare la stessa
-   modifica nella copia della skill di `glisdev`.
-2. **P5**: lo script, prima in sola lettura, poi dentro `chiusura.py`.
-3. **P2 e P3**: si provano su un progetto con voci grandi ( polmasi o gimbe ), creando la cartella
-   solo per le voci nuove.
+| proposta | dove                                                                              |
+|----------|-----------------------------------------------------------------------------------|
+| P1       | `cinque-file.md` *"Quando è fatta"*, triage passi 2 e 3, `SKILL.md`, framework    |
+| P2       | `cinque-file.md` *"La cartella della voce"*, `templates/voce/`, `SKILL.md`        |
+| P3       | `applica-triage.py`: `@<id>` al posto del numero di riga                          |
+| P4       | `cinque-file.md`, secondo gesto della chiusura; `chiusura.py` segnala le `[v]`    |
+| P5       | `bin/valida-todo.py` ( `--passi` per l'avanzamento ); `chiusura.py` lo lancia     |
+
+Due scostamenti da quanto scritto sopra:
+
+- l'avanzamento dei passi si legge con `valida-todo.py --passi`, non con `todo.py -v`: `todo.py`
+  sta in `~/.claude/bin/` dei server e non in questo repository. Se si vuole anche lì, va fatto sui
+  server;
+- in `chiusura.py` i problemi di forma del `TODO.md` sono un ⚠ e non un ✗, anche quando
+  `valida-todo.py` esce con 2: i `TODO.md` vecchi hanno difetti, e il primo giorno del rilascio ogni
+  chiusura risulterebbe bloccata. Lanciato da solo, `valida-todo.py` resta severo.
+
+Da guardare nel rodaggio:
+
+- quanti avvisi dà `valida-todo.py` sui `TODO.md` veri, e se l'elenco dei verbi senza punto d'arrivo
+  e quello dei contenitori sono da allargare o da stringere;
+- se il formato del capitolo del giorno nel `DONE.md` è quello che `chiusura.py` si aspetta
+  ( un'intestazione con la data di oggi, `GG/MM/AAAA` o `AAAA-MM-GG` ): se non lo trova, il
+  controllo della riga `READ:` tace;
+- la copia della skill in `glisdev` va allineata a questa.
