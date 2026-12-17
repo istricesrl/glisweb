@@ -239,8 +239,11 @@ Le regole che contano di più:
    **da quando** ), `[?]` sospesa, `[v]` fatta, `[x]` scartata. Le ultime due vivono nel `DONE.md`, `[=]`
    e `[?]` non contano nel carico. La voce comincia a colonna 1 con `- `, e dopo il marcatore porta i tre
    flag urgente/rilevante/impattante, `(!-!)`. Una scadenza vera va subito dopo i flag, `( scad: GG/MM/AAAA )`
-   indicativa o `( scad!: GG/MM/AAAA )` tassativa: chi la legge e cosa ne fa sta in `cinque-file.md`, *"La scadenza"*;
-6. **chiudere una voce sono tre gesti**: marcatore, trasloco nel `DONE.md` col perché, e — se il cliente
+   indicativa o `( scad!: GG/MM/AAAA )` tassativa: chi la legge e cosa ne fa sta in `cinque-file.md`, *"La scadenza"*.
+   Ogni voce ha la sua **definizione di fatto**: implicita se il testo dice già lo stato finale, altrimenti
+   una nota `-- fatto quando: …` sotto la voce ( `cinque-file.md`, *"Quando è fatta"* );
+6. **chiudere una voce sono tre gesti**: marcatore, trasloco nel `DONE.md` col perché e la riga
+   `-- READ: …` ( cosa è cambiato nel `READ.md`, o `niente da cambiare` ), e — se il cliente
    la vede o l'aspettava — la stessa riga nel `CHAT.md` in `### Da dirgli alla prossima occasione`, il
    giorno stesso;
 7. **una domanda per il cliente si scrive quando nasce**: nello stesso turno, nel `CHAT.md` in
@@ -258,6 +261,7 @@ Le regole che contano di più:
 
 La **pulizia** di un `TODO.md` ( voci già chiuse, doppioni, domande da fare ) ha una procedura sua:
 `.claude/skills/glisweb/riferimenti/pulizia-todo.md`, coi verdetti applicati da `bin/applica-triage.py`.
+La forma del `TODO.md` la controlla `bin/valida-todo.py`, che `bin/chiusura.py` lancia da solo.
 
 ## Documentazione: `READ.md`, `USER.md` e le quickstart
 

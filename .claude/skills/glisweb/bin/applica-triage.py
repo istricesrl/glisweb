@@ -15,6 +15,12 @@ Il TSV ha quattro colonne separate da TAB ( le righe vuote e quelle che iniziano
 
   riga   azione   atteso   nota
 
+  riga    il numero di riga della voce, oppure ( dal 17/12/2026 ) il suo identificativo, `@<id>`:
+          il nome della cartella var/todo/AAAAMMGG-<id>/ a cui la voce rimanda, con o senza la data
+          ( `@registro-presenze` o `@20261217-registro-presenze` ). L'id si risolve sul TODO.md
+          del momento, subito prima di toccare la voce, quindi non risente delle righe che si
+          spostano; deve indicare una voce sola, altrimenti non si scrive niente
+
   azione  chiudi   [v] fatta: trasloca nel DONE.md con `voce-progetto.py todo-chiudi`
           scarta   [x] scartata ( superata, doppione ): `voce-progetto.py todo-scarta`
           attesa   `[ ]` -> `[=]`, e la nota ( `-- **Nome, dal GG/MM** — cosa si è chiesto` )
@@ -39,6 +45,7 @@ import argparse, fcntl, os, re, subprocess, sys
 VOCE = re.compile(r'^- \[(.)\] ')
 VOCE_PROGETTO = os.path.expanduser('~/.claude/bin/voce-progetto.py')
 AZIONI = ('chiudi', 'scarta', 'attesa', 'nota')
+RE_RIF = re.compile(r'^(\d+|@[a-z0-9][a-z0-9-]*)$')
 
 
 def normalizza(s):
@@ -62,13 +69,14 @@ def leggi_verdetti(percorso):
             if not r.strip() or r.startswith('#'):
                 continue
             c = r.split('\t')
-            if len(c) != 4 or not c[0].strip().isdigit() or c[1].strip() not in AZIONI:
+            if len(c) != 4 or not RE_RIF.match(c[0].strip()) or c[1].strip() not in AZIONI:
                 errori.append('riga %d del TSV malformata: %s' % (n, r[:100]))
                 continue
             if not c[2].strip() or not c[3].strip():
                 errori.append('riga %d del TSV: atteso e nota sono obbligatori' % n)
                 continue
-            verdetti.append((int(c[0]), c[1].strip(), c[2].strip(), c[3].strip()))
+            rif = c[0].strip()
+            verdetti.append((int(rif) if rif.isdigit() else rif, c[1].strip(), c[2].strip(), c[3].strip()))
     righe = [v[0] for v in verdetti]
     doppie = sorted(set(x for x in righe if righe.count(x) > 1))
     if doppie:
@@ -76,8 +84,32 @@ def leggi_verdetti(percorso):
     return verdetti, errori
 
 
+def risolvi(righe, rif):
+    """( numero di riga, None ) della voce indicata da rif, o ( None, motivo ).
+    rif è un numero di riga, oppure `@id`: la voce aperta che rimanda a var/todo/[AAAAMMGG-]id/."""
+    if isinstance(rif, int):
+        return rif, None
+    nome = rif[1:]
+    cerca = re.compile(r'\bvar/todo/(\d{8}-)?%s/' % re.escape(nome) if not re.match(r'\d{8}-', nome)
+                       else r'\bvar/todo/%s/' % re.escape(nome))
+    trovate = []
+    for i, r in enumerate(righe):
+        if not VOCE.match(r) or r[3] not in ' =?':
+            continue
+        blocco = '\n'.join(righe[i:fine_voce(righe, i) + 1])
+        if cerca.search(blocco):
+            trovate.append(i + 1)
+    if len(trovate) != 1:
+        return None, ('%s: nessuna voce aperta rimanda alla sua cartella' % rif if not trovate
+                      else '%s: più voci rimandano alla sua cartella ( righe %s )' % (rif, ' '.join(map(str, trovate))))
+    return trovate[0], None
+
+
 def controlla(righe, riga, azione, atteso):
     """Ritorna None se la riga è la voce attesa, altrimenti il motivo."""
+    riga, motivo = risolvi(righe, riga)
+    if motivo:
+        return motivo
     if riga < 1 or riga > len(righe):
         return 'la riga %d non esiste ( il file ne ha %d )' % (riga, len(righe))
     r = righe[riga - 1]
@@ -106,7 +138,7 @@ def scrivi_diretto(todo, riga, azione, atteso, nota):
         motivo = controlla(righe, riga, azione, atteso)
         if motivo:
             return motivo
-        i = riga - 1
+        i = risolvi(righe, riga)[0] - 1
         if azione == 'attesa':
             righe[i] = righe[i].replace('- [ ] ', '- [=] ', 1)
         righe.insert(fine_voce(righe, i) + 1, nota if nota.startswith('--') else '-- ' + nota)
@@ -133,6 +165,10 @@ def main():
         motivo = controlla(righe, riga, azione, atteso)
         if motivo:
             errori.append(motivo)
+    risolte = [risolvi(righe, v[0])[0] for v in verdetti]
+    doppie = sorted(set(x for x in risolte if x and risolte.count(x) > 1))
+    if doppie and not errori:
+        errori.append('la stessa voce ha più di un verdetto ( per numero e per @id ): righe %s' % ' '.join(map(str, doppie)))
 
     conta = {x: sum(1 for v in verdetti if v[1] == x) for x in AZIONI}
     print('%s: %d verdetti ( %s )' % (todo, len(verdetti), ', '.join('%s %d' % kv for kv in conta.items() if kv[1])))
@@ -149,12 +185,16 @@ def main():
 
     progetto = os.path.basename(deploy)
     fatti, falliti = 0, []
-    for riga, azione, atteso, nota in sorted(verdetti, key=lambda v: -v[0]):
+    # l'ordine decrescente si calcola sul file del momento: un `@id` vale la riga in cui sta adesso
+    numero = {v[0]: risolvi(righe, v[0])[0] for v in verdetti}
+    for riga, azione, atteso, nota in sorted(verdetti, key=lambda v: -numero[v[0]]):
         if azione in ('chiudi', 'scarta'):
             with open(todo, encoding='utf-8') as fh:
-                motivo = controlla(fh.read().split('\n'), riga, azione, atteso)
+                adesso = fh.read().split('\n')
+            motivo = controlla(adesso, riga, azione, atteso)
             if not motivo:
-                p = subprocess.run([VOCE_PROGETTO, progetto, 'todo-' + azione, str(riga), '-n', nota],
+                n = risolvi(adesso, riga)[0]
+                p = subprocess.run([VOCE_PROGETTO, progetto, 'todo-' + azione, str(n), '-n', nota],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
                 if p.returncode:
                     motivo = 'voce-progetto.py ha risposto %d: %s' % (p.returncode, p.stdout.strip()[:200])
