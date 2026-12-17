@@ -1,7 +1,8 @@
 # <titolo della voce, come nel TODO.md>
 
-*Voce del `TODO.md`, area `<area>`, aperta il GG/MM/AAAA. La definizione di fatto sta nella voce
-( `-- fatto quando: …` ), non qui: qui c'è quello che serve per cominciare.*
+*Cartella `var/todo/AAAAMMGG-<id>/` della voce del `TODO.md`, area `<area>`, aperta il
+GG/MM/AAAA. La definizione di fatto sta nella voce ( `-- fatto quando: …` ), non qui: qui c'è
+quello che serve per cominciare.*
 
 ## Perché
 

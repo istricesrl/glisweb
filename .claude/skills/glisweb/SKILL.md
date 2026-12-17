@@ -153,7 +153,7 @@ scritta: se non entra, il `READ.md` è sbagliato. Regola di Fabio del 06/10/2026
 root di un dev è stata ruotata senza scriverla, e per due giorni nessuno è più potuto entrare nel proprio
 gestionale.
 
-⚠ **Una voce che ha bisogno di più di due righe di note ha la sua cartella**, `var/AAAAMMGG-<id>/`
+⚠ **Una voce che ha bisogno di più di due righe di note ha la sua cartella**, `var/todo/AAAAMMGG-<id>/`
 con `proposta.md`, `compiti.md` e, se serve, `design.md` ( modelli in `templates/voce/` ). I passi si
 scrivono `1.1 [ ] testo` e **non contano nel burndown**; il nome della cartella è l'id della voce.
 Dettaglio in `riferimenti/cinque-file.md`, *"La cartella della voce"*.
@@ -462,10 +462,11 @@ coi file che tengono il **nome originale** (e, se serve a distinguerli, il loro 
 ├── var/
 │   ├── 20260827-pulizia-composer/    <- copia di sicurezza prima di una modifica
 │   │   └── composer.json             <- nome originale, non composer.json.bak
-│   ├── 20261217-specifiche-listini/
-│   │   ├── listini.xlsx              <- l'allegato come è arrivato dal cliente
-│   │   ├── proposta.md               <- la cartella di una voce del TODO: perché, cosa, cosa no
-│   │   └── compiti.md                <- i suoi passi, 1.1 [ ] … ( vedi cinque-file.md )
+│   ├── todo/                         <- le cartelle delle voci del TODO, una per voce
+│   │   └── 20261217-specifiche-listini/
+│   │       ├── listini.xlsx          <- l'allegato come è arrivato dal cliente
+│   │       ├── proposta.md           <- perché, cosa, cosa resta fuori
+│   │       └── compiti.md            <- i passi, 1.1 [ ] … ( vedi cinque-file.md )
 │   └── fatturazione-elettronica/     <- nome tematico, quando la cosa non ha una data
 └── dev/                              <- document root: qui dentro solo il sito
 ```

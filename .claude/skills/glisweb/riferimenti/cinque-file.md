@@ -539,19 +539,21 @@ non è una lista, è prosa con dei quadratini dentro.
 #### La cartella della voce: `proposta.md`, `compiti.md`, `design.md` ( dal 17/12/2026 )
 
 Quando una voce ha bisogno di più di due righe di note, l'analisi va in una **cartella sua**,
-`var/AAAAMMGG-<id>/`, con la data del giorno in cui nasce e un `<id>` minuscolo coi trattini che
-dice di cosa si tratta. Dentro, tre file a nome fisso, ricavati dalle *change* di OpenSpec
+`var/todo/AAAAMMGG-<id>/`, con la data del giorno in cui nasce e un `<id>` minuscolo coi trattini
+che dice di cosa si tratta. Le cartelle delle voci stanno **tutte in `var/todo/`** ( Fabio,
+17/12/2026 ): si distinguono a colpo d'occhio da copie, dump e allegati sparsi in `var/`, e gli
+strumenti le cercano in un posto solo. Dentro, tre file a nome fisso, ricavati dalle *change* di OpenSpec
 ( `VALUTAZIONE-OPENSPEC.md` nel repository ); i modelli sono in `templates/voce/` della skill:
 
 ```
-var/20261217-registro-presenze/
+var/todo/20261217-registro-presenze/
 ├── proposta.md     <- perché, cosa si fa, cosa resta fuori: sempre
 ├── compiti.md      <- i passi, 1.1 [ ] … 1.2 [v] …: quando la voce ha più passi
 ├── design.md       <- le decisioni tecniche: solo se ce ne sono
 └── …               <- allegati, dump, screenshot della voce, coi nomi originali
 ```
 
-- **la voce ci rimanda** con una nota, come prima: `-- piano in var/20261217-registro-presenze/`.
+- **la voce ci rimanda** con una nota, come prima: `-- piano in var/todo/20261217-registro-presenze/`.
   Nel `TODO.md` restano la riga, `-- fatto quando:` e il rimando: la definizione di fatto sta
   nella voce e non nella cartella, perché è lì che la legge chi chiude e chi fa il triage;
 - ⚠ **i passi di `compiti.md` sono opachi per il burndown** ( Fabio, 17/12/2026: *"per evitare
@@ -564,8 +566,11 @@ var/20261217-registro-presenze/
   due voci aperte che rimandano alla stessa cartella sono un errore per `valida-todo.py`;
 - alla chiusura la cartella **resta dov'è**: il `DONE.md` è l'archivio, e la voce traslocata porta
   con sé il rimando. Le cartelle non si rinominano;
-- le cartelle nate **prima del 17/12/2026** ( `analisi.md`, `piano.md` ) restano come sono: non si
-  convertono, si scrive nella forma nuova solo quello che nasce da oggi.
+- le cartelle nate **prima del 17/12/2026** restano dove sono, in `var/AAAAMMGG-scopo/` con
+  `analisi.md` o `piano.md`: non si spostano, perché TODO e DONE ci rimandano. Si scrive nella
+  forma nuova solo quello che nasce da oggi;
+- `var/todo/` contiene **solo** cartelle di voci: una copia di sicurezza o un dump che non è di una
+  voce va in `var/AAAAMMGG-scopo/` come sempre.
 
 ### `DONE.md`: l'archivio
 

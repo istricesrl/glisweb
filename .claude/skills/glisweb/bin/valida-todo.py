@@ -10,13 +10,14 @@ Cosa guarda:
   ✗ bloccante   — i conteggi sbagliano in silenzio, o c'è un rischio vero:
                   marcatore non canonico, voce rientrata o senza `- `, terna dei flag mancante,
                   `[=]` senza data, scadenza tassativa passata e aperta, segreto in chiaro,
-                  passo di un compiti.md scritto `- [ ]` ( lo conterebbe chi fa grep '^- \\[' ),
+                  passo di un var/todo/*/compiti.md scritto `- [ ]` ( lo conterebbe chi fa grep '^- \\[' ),
                   due voci aperte che rimandano alla stessa cartella ( l'id non è più unico )
   ⚠ da guardare — può essere voluto, va giudicato:
                   `[v]` o `[x]` ancora nel TODO.md, intestazione che è un contenitore e non
                   un'area, rimando a una cartella var/ che non esiste, voce senza definizione di
                   fatto che non passa il test ( verbo senza punto d'arrivo, oppure voce con la
-                  cartella ), cartella della voce senza proposta.md
+                  cartella ), cartella della voce senza proposta.md o con un nome che non è
+                  var/todo/AAAAMMGG-<id>/
   ·  informazione — voci senza `( aperta GG/MM/AAAA )`: le vecchie non si ridatano a tappeto
 
 La definizione di fatto implicita non si può riconoscere con uno script: l'avviso esce solo sui
@@ -42,7 +43,9 @@ RE_DATA = re.compile(r'(?<![\d/])\d{1,2}/\d{1,2}(/\d{2,4})?(?![\d/])|\b20\d\d-\d
 RE_APERTA_IL = re.compile(r'\( aperta \d{2}/\d{2}/\d{4} \)')
 RE_SCAD_T = re.compile(r'\( scad!: (\d{2})/(\d{2})/(\d{4}) \)')
 RE_FATTO = re.compile(r'^--\s*fatto quando\s*:', re.I)
-RE_CARTELLA = re.compile(r'\bvar/((\d{8})-([a-z0-9][a-z0-9-]*)|[a-z0-9][a-z0-9-]*)/')
+RE_TODO = re.compile(r'\bvar/todo/([^/\s`)]+)/')               # la cartella di una voce
+RE_NOME_TODO = re.compile(r'^\d{8}-[a-z0-9][a-z0-9-]*$')        # var/todo/AAAAMMGG-<id>/
+RE_VAR = re.compile(r'\bvar/([a-z0-9][a-z0-9.-]*)/')            # ogni altro rimando a var/
 RE_SEGRETO = re.compile(r'\b(password|passwd|pwd|pass|token|secret|api[_-]?key)\s*[:=]\s*(?!\.\.\.|…|<)\S{6,}', re.I)
 RE_CONTENITORE = re.compile(r'(\d{1,2}/\d{1,2}|\b20\d\d-\d\d-\d\d\b|da classificare|arrivat[oaie]|whatsapp|'
                             r'\bmail\b|da chiudere|\bgiro\b)', re.I)
@@ -50,7 +53,6 @@ RE_CONTENITORE = re.compile(r'(\d{1,2}/\d{1,2}|\b20\d\d-\d\d-\d\d\b|da classific
 VAGHI = ('sistemare', 'sistema', 'migliorare', 'rivedere', 'gestire', 'verificare', 'valutare',
          'controllare', 'capire', 'approfondire', 'ottimizzare', 'analizzare', 'studiare',
          'pensare', 'ragionare', 'guardare', 'vedere')
-DAL_PROPOSTA = '20261217'   # le cartelle nate da questo giorno hanno proposta.md ( le vecchie restano come sono )
 RE_PASSO = re.compile(r'^(\d+(?:\.\d+)*)\.?\s+\[([ vx])\]\s')
 
 
@@ -90,7 +92,13 @@ def testo_voce(r):
 
 
 def cartelle_della_voce(r, note):
-    return sorted(set(m.group(0)[len('var/'):-1] for m in RE_CARTELLA.finditer('\n'.join([r] + note))))
+    """I nomi delle cartelle in var/todo/ a cui la voce rimanda."""
+    return sorted(set(RE_TODO.findall('\n'.join([r] + note))))
+
+
+def altri_rimandi(r, note):
+    """Le cartelle di var/ fuori da var/todo/ a cui la voce rimanda ( le analisi di prima )."""
+    return sorted(set(c for c in RE_VAR.findall('\n'.join([r] + note)) if c != 'todo'))
 
 
 def passi(cartella):
@@ -117,13 +125,14 @@ def main():
     righe = open(os.path.join(root, 'TODO.md'), encoding='utf-8', errors='replace').read().split('\n')
     elenco = voci(righe)
     var = os.path.join(root, 'var')
+    todo = os.path.join(var, 'todo')
 
     if solo_passi:
         for i, r, note, _ in elenco:
             if not RE_APERTA.match(r):
                 continue
             for c in cartelle_della_voce(r, note):
-                p = passi(os.path.join(var, c))
+                p = passi(os.path.join(todo, c))
                 if p:
                     print('%5d  passi %d/%d  %s  %s' % (i + 1, p[0], p[1], c, r[:70]))
         return 0
@@ -168,33 +177,37 @@ def main():
         cartelle = cartelle_della_voce(r, note)
         for c in cartelle:
             usate[c].append(i)
-            d = os.path.join(var, c)
+            d = os.path.join(todo, c)
+            if not RE_NOME_TODO.match(c):
+                dì('⚠', 'cartella della voce con un nome che non è AAAAMMGG-<id>', i, 'var/todo/%s/  ← %s' % (c, r))
             if not os.path.isdir(d):
+                dì('⚠', 'rimando a una cartella var/ che non esiste', i, 'var/todo/%s/  ← %s' % (c, r))
+            elif not os.path.isfile(os.path.join(d, 'proposta.md')):
+                dì('⚠', 'cartella della voce senza proposta.md', i, 'var/todo/%s/' % c)
+        for c in altri_rimandi(r, note):
+            if not os.path.isdir(os.path.join(var, c)) and not os.path.isfile(os.path.join(var, c)):
                 dì('⚠', 'rimando a una cartella var/ che non esiste', i, 'var/%s/  ← %s' % (c, r))
-            elif (RE_CARTELLA.match('var/%s/' % c).group(2) or '') >= DAL_PROPOSTA \
-                    and not os.path.isfile(os.path.join(d, 'proposta.md')):
-                dì('⚠', 'cartella della voce senza proposta.md', i, 'var/%s/' % c)
         if marc != '?' and not any(RE_FATTO.match(n) for n in note):
             t = testo_voce(r)
             vago = t.split(' ', 1)[0] in VAGHI
-            con_piano = any(os.path.isfile(os.path.join(var, c, 'proposta.md')) for c in cartelle)
+            con_piano = bool(cartelle)
             if vago or con_piano:
                 dì('⚠', 'senza "-- fatto quando:" e il testo non basta ( %s )' % ('verbo senza punto d\'arrivo' if vago else 'voce con la cartella'), i, r)
 
     for c, ii in usate.items():
         if len(ii) > 1:
             dì('✗', 'più voci aperte rimandano alla stessa cartella: l\'id non è unico', ii[0],
-               'var/%s/  ← righe %s' % (c, ', '.join(str(x + 1) for x in ii)))
+               'var/todo/%s/  ← righe %s' % (c, ', '.join(str(x + 1) for x in ii)))
 
     # --- i compiti.md: i passi non devono essere contati come voci
-    if os.path.isdir(var):
-        for c in sorted(os.listdir(var)):
-            p = os.path.join(var, c, 'compiti.md')
+    if os.path.isdir(todo):
+        for c in sorted(os.listdir(todo)):
+            p = os.path.join(todo, c, 'compiti.md')
             if os.path.isfile(p):
                 for n, l in enumerate(open(p, encoding='utf-8', errors='replace'), 1):
                     if re.match(r'^\s*- \[', l):
                         dì('✗', 'passo scritto "- [ ]" in un compiti.md ( si scrive "1.1 [ ] testo" )', None,
-                           'var/%s/compiti.md:%d  %s' % (c, n, l.strip()))
+                           'var/todo/%s/compiti.md:%d  %s' % (c, n, l.strip()))
 
     aperte = sum(1 for _, r, _, _ in elenco if RE_APERTA.match(r))
     print('valida-todo %s — %d voci aperte' % (os.path.join(root, 'TODO.md'), aperte))

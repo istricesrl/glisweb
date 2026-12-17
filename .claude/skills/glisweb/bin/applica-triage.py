@@ -16,7 +16,7 @@ Il TSV ha quattro colonne separate da TAB ( le righe vuote e quelle che iniziano
   riga   azione   atteso   nota
 
   riga    il numero di riga della voce, oppure ( dal 17/12/2026 ) il suo identificativo, `@<id>`:
-          il nome della cartella var/AAAAMMGG-<id>/ a cui la voce rimanda, con o senza la data
+          il nome della cartella var/todo/AAAAMMGG-<id>/ a cui la voce rimanda, con o senza la data
           ( `@registro-presenze` o `@20261217-registro-presenze` ). L'id si risolve sul TODO.md
           del momento, subito prima di toccare la voce, quindi non risente delle righe che si
           spostano; deve indicare una voce sola, altrimenti non si scrive niente
@@ -86,12 +86,12 @@ def leggi_verdetti(percorso):
 
 def risolvi(righe, rif):
     """( numero di riga, None ) della voce indicata da rif, o ( None, motivo ).
-    rif è un numero di riga, oppure `@id`: la voce aperta che rimanda a var/[AAAAMMGG-]id/."""
+    rif è un numero di riga, oppure `@id`: la voce aperta che rimanda a var/todo/[AAAAMMGG-]id/."""
     if isinstance(rif, int):
         return rif, None
     nome = rif[1:]
-    cerca = re.compile(r'\bvar/(\d{8}-)?%s/' % re.escape(nome) if not re.match(r'\d{8}-', nome)
-                       else r'\bvar/%s/' % re.escape(nome))
+    cerca = re.compile(r'\bvar/todo/(\d{8}-)?%s/' % re.escape(nome) if not re.match(r'\d{8}-', nome)
+                       else r'\bvar/todo/%s/' % re.escape(nome))
     trovate = []
     for i, r in enumerate(righe):
         if not VOCE.match(r) or r[3] not in ' =?':

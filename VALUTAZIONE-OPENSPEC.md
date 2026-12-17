@@ -135,10 +135,10 @@ cerca le voci che non passano il test.
 ### P2. La cartella della voce, con una forma fissa
 
 Quando una voce ha bisogno di più di due righe di note, l'analisi non va in un file sciolto. Va in
-una cartella `var/AAAAMMGG-<id>/` con tre file a nome fisso, il modello di OpenSpec tradotto:
+una cartella `var/todo/AAAAMMGG-<id>/` con tre file a nome fisso, il modello di OpenSpec tradotto:
 
 ```
-var/20261217-registro-presenze/
+var/todo/20261217-registro-presenze/
 ├── proposta.md     <- perché, cosa si fa, cosa resta fuori, "fatto quando"
 ├── compiti.md      <- 1.1 [ ] … 1.2 [v] …: l'avanzamento della voce
 └── design.md       <- solo se ci sono decisioni tecniche da ricordare
@@ -151,7 +151,7 @@ var/20261217-registro-presenze/
   sulla cartella intera. Il burndown, `avanzamenti-todo` e `panoramica.py` leggono solo la voce;
 - l'avanzamento si vede solo nel dettaglio della voce: `todo.py -v N` può mostrare `passi 3/7`.
   Nell'elenco e nei conteggi non compare;
-- la voce ci rimanda come oggi: `-- piano in var/20261217-registro-presenze/`;
+- la voce ci rimanda come oggi: `-- piano in var/todo/20261217-registro-presenze/`;
 - alla chiusura la cartella resta dov'è, con la data di nascita. Non serve un `archive/`: il
   `DONE.md` è già l'archivio, e la regola "le cartelle non si rinominano" tiene.
 
@@ -220,6 +220,9 @@ Decise da Fabio il 17/12/2026:
 
 - **`fatto quando:` è obbligatorio su ogni voce**, esplicito o implicito ( P1 );
 - **i passi di `compiti.md` sono opachi per il burndown** ( P2 );
+- **le cartelle delle voci stanno tutte in `var/todo/`** ( P2 ): si distinguono da copie, dump e
+  allegati, e gli strumenti le cercano in un posto solo. `cartella-progetto.py` accetta già
+  `var/todo/` come cartella tematica senza data;
 - **niente prova su un progetto prima del rilascio**: i dev si aggiornano da soli ogni notte, quindi
   si implementa tutto, si rilascia su tutti i dev, e il rodaggio si fa lì.
 

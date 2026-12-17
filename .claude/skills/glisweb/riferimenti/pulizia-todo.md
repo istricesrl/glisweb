@@ -169,8 +169,8 @@ stato chiuso e perché.
 **7. L'applicazione, con `bin/applica-triage.py`.** Mai a mano: ogni chiusura toglie righe e sposta
 tutte quelle sotto. Si costruisce un TSV `riga \t azione \t atteso \t nota`, con `atteso` preso **dal
 `TODO.md` del momento** ( 30-40 caratteri dopo i flag ), e:
-nella colonna `riga`, per una voce che ha la cartella, si può scrivere `@<id>` ( il nome della
-cartella, con o senza data ): lo script trova la voce sul file del momento, e il verdetto non
+nella colonna `riga`, per una voce che ha la cartella in `var/todo/`, si può scrivere `@<id>` ( il
+nome della cartella, con o senza data ): lo script trova la voce sul file del momento, e il verdetto non
 dipende più dalle righe che si spostano.
 
 ```bash
