@@ -73,7 +73,101 @@ CREATE OR REPLACE VIEW `__report_utilizzi_coupon__` AS
         INNER JOIN documenti ON documenti.id = pagamenti.id_documento
 ;
 
--- | 100000020550
+-- | 100000020000
+-- __report_giacenza_magazzini__
+-- tipologia: report
+DROP TABLE IF EXISTS `__report_giacenza_magazzini__`;
+
+-- | 100000020001
+-- __report_giacenza_magazzini__
+-- tipologia: report
+CREATE TABLE `__report_giacenza_magazzini__` (
+  `id` varchar(56) NOT NULL,
+  `id_mastro` int(11) DEFAULT NULL,
+  `codice` text DEFAULT NULL,
+  `nome` text DEFAULT NULL,
+  `id_articolo` char(32) DEFAULT NULL,
+  `codice_articolo` char(32) DEFAULT NULL,
+  `articolo` varchar(331) DEFAULT NULL,
+  `id_prodotto` char(32) DEFAULT NULL,
+  `codice_prodotto` char(64) DEFAULT NULL,
+  `prodotto` char(128) DEFAULT NULL,
+  `codice_produttore` char(64) DEFAULT NULL,
+  `categorie` text DEFAULT NULL,
+  `id_matricola` int(11) DEFAULT NULL,
+  `matricola` char(128) DEFAULT NULL,
+  `data_scadenza` date DEFAULT NULL,
+  `carico` decimal(21,2) DEFAULT NULL,
+  `scarico` decimal(21,2) DEFAULT NULL,
+  `totale_proprio` decimal(21,2) DEFAULT NULL,
+  `totale_figli` decimal(21,2) DEFAULT NULL,
+  `totale` decimal(21,2) DEFAULT NULL,
+  `peso` decimal(21,2) DEFAULT NULL,
+  `sigla_udm_peso` char(8) DEFAULT NULL,
+  `se_foglia` int(1) DEFAULT NULL,
+  `note_aggiornamento` text NULL,
+  `timestamp_aggiornamento` int(11) DEFAULT NULL,
+  `__label__` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `nome` (`nome`(1024)),
+  KEY `id_articolo` (`id_articolo`),
+  KEY `codice_articolo` (`codice_articolo`),
+  KEY `id_prodotto` (`id_prodotto`),
+  KEY `codice_prodotto` (`codice_prodotto`),
+  KEY `id_matricola` (`id_matricola`),
+  KEY `indice_articolo_mastro` (`id_articolo`,`id_mastro`,`id_matricola`),
+  KEY `timestamp_aggiornamento` (`timestamp_aggiornamento`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- | 100000021000
+-- __report_movimenti_magazzini__
+-- tipologia: report
+DROP TABLE IF EXISTS `__report_movimenti_magazzini__`;
+
+-- | 100000021001
+-- __report_movimenti_magazzini__
+-- tipologia: report
+CREATE TABLE `__report_movimenti_magazzini__` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nome` mediumint(9) DEFAULT NULL,
+  `categorie` mediumtext DEFAULT NULL,
+  `id_prodotto` char(32) DEFAULT NULL,
+  `codice_prodotto` char(64) DEFAULT NULL,
+  `prodotto` char(255) DEFAULT NULL,
+  `codice_produttore` char(128) DEFAULT NULL,
+  `id_articolo` char(32) DEFAULT NULL,
+  `codice_articolo` char(32) DEFAULT NULL,
+  `articolo` char(255) DEFAULT NULL,
+  `id_matricola` int(11) DEFAULT NULL,
+  `matricola` char(128) DEFAULT NULL,
+  `data` date DEFAULT NULL,
+  `data_scadenza` date DEFAULT NULL,
+  `id_tipologia` int(11) DEFAULT NULL,
+  `tipologia` char(128) DEFAULT NULL,
+  `id_documento` int(11) DEFAULT NULL,
+  `documento` char(255) DEFAULT NULL,
+  `numero` char(32) DEFAULT NULL,
+  `sezionale` char(32) DEFAULT NULL,
+  `emittente` char(255) DEFAULT NULL,
+  `destinatario` char(255) DEFAULT NULL,
+  `id_mastro_provenienza` int(11) DEFAULT NULL,
+  `codice_mastro_provenienza` char(255) DEFAULT NULL,
+  `mastro_provenienza` char(255) DEFAULT NULL,
+  `id_mastro_destinazione` int(11) DEFAULT NULL,
+  `codice_mastro_destinazione` char(255) DEFAULT NULL,
+  `mastro_destinazione` char(255) DEFAULT NULL,
+  `quantita` decimal(9,2) DEFAULT NULL,
+  `quantita_movimento` decimal(16,2) DEFAULT NULL,
+  `udm_movimento` char(32) DEFAULT NULL,
+  `note_aggiornamento` text DEFAULT NULL,
+  `timestamp_aggiornamento` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `codice_articolo` (`codice_articolo`),
+  KEY `codice_prodotto` (`codice_prodotto`),
+  KEY `timestamp_aggiornamento` (`timestamp_aggiornamento`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+
+-- | 100000021002
 
 -- __report_immagini_scalate__
 CREATE OR REPLACE VIEW __report_immagini_scalate__ AS
@@ -101,7 +195,7 @@ CREATE OR REPLACE VIEW __report_immagini_scalate__ AS
 -- id_disciplina_progetto / disciplina_progetto usano max() perche' il LEFT JOIN su
 -- progetti_categorie produce comunque una riga per ogni categoria del progetto
 -- (anche non-disciplina): max() scarta i NULL e tiene la sola foglia-disciplina.
--- | 100000020551
+-- | 100000021003
 
 -- __report_iscrizioni_anagrafica__
 CREATE OR REPLACE VIEW __report_iscrizioni_anagrafica__ AS
@@ -135,7 +229,7 @@ CREATE OR REPLACE VIEW __report_iscrizioni_anagrafica__ AS
         rinnovi.id_pianificazione AS id_pianificazione,
         rinnovi.id_account_inserimento AS id_account_inserimento,
         rinnovi.id_account_aggiornamento AS id_account_aggiornamento,
-        concat( 'rinnovo ', rinnovi.id, ' dal ', concat_ws( '-', rinnovi.data_inizio ), ' al ', concat_ws( '-', rinnovi.data_fine ) ) AS __label__
+        concat( 'rinnovo ', coalesce( rinnovi.codice, rinnovi.id ), ' dal ', concat_ws( '-', rinnovi.data_inizio ), ' al ', concat_ws( '-', rinnovi.data_fine ) ) AS __label__
     FROM
         contratti
         LEFT JOIN rinnovi ON rinnovi.id_contratto = contratti.id
@@ -153,7 +247,7 @@ CREATE OR REPLACE VIEW __report_iscrizioni_anagrafica__ AS
         contratti.id, contratti_anagrafica.id_anagrafica, rinnovi.id, progetti.id
 ;
 
--- | 100000020605
+-- | 100000021004
 
 -- __report_sottoscorta__
 -- tabella, non vista: la riscrive per intero il task _mod/_0500.mastri/_src/_api/_task/_rifornimenti.da.sottoscorta.php
@@ -163,6 +257,7 @@ CREATE OR REPLACE VIEW __report_iscrizioni_anagrafica__ AS
 CREATE TABLE IF NOT EXISTS `__report_sottoscorta__` (
   `id` varchar(56) NOT NULL,
   `id_articolo` bigint(20) DEFAULT NULL,
+  `codice_articolo` char(32) DEFAULT NULL,
   `articolo` varchar(331) DEFAULT NULL,
   `id_mastro` bigint(20) DEFAULT NULL,
   `collocazione` char(64) DEFAULT NULL,
@@ -186,13 +281,14 @@ CREATE TABLE IF NOT EXISTS `__report_sottoscorta__` (
   `__label__` mediumtext DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `id_articolo` (`id_articolo`),
+  KEY `codice_articolo` (`codice_articolo`),
   KEY `id_mastro` (`id_mastro`),
   KEY `esito` (`esito`),
   KEY `se_allarme` (`se_allarme`),
   KEY `timestamp_aggiornamento` (`timestamp_aggiornamento`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
--- | 100000020606
+-- | 100000021005
 
 -- __report_scorte_non_valutabili__
 -- tabella, non vista: la riscrive lo stesso task di __report_sottoscorta__ con le ubicazioni la cui soglia non si puo'
@@ -200,6 +296,7 @@ CREATE TABLE IF NOT EXISTS `__report_sottoscorta__` (
 CREATE TABLE IF NOT EXISTS `__report_scorte_non_valutabili__` (
   `id` varchar(56) NOT NULL,
   `id_articolo` bigint(20) DEFAULT NULL,
+  `codice_articolo` char(32) DEFAULT NULL,
   `articolo` varchar(331) DEFAULT NULL,
   `id_mastro` bigint(20) DEFAULT NULL,
   `collocazione` char(64) DEFAULT NULL,
@@ -211,6 +308,7 @@ CREATE TABLE IF NOT EXISTS `__report_scorte_non_valutabili__` (
   `__label__` mediumtext DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `id_articolo` (`id_articolo`),
+  KEY `codice_articolo` (`codice_articolo`),
   KEY `id_mastro` (`id_mastro`),
   KEY `timestamp_aggiornamento` (`timestamp_aggiornamento`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;

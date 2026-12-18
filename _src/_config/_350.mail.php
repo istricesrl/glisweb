@@ -3,15 +3,45 @@
     /**
      * dichiarazione dei template per la posta
      *
+     * In questo file vengono impostati i parametri della coda di invio e dichiarati i template mail standard, ai quali
+     * si aggiungono quelli della tabella template con se_mail = 1; un template si usa passandolo a queueMailFromTemplate()
+     * ( _src/_lib/_mail.tools.php ), che ne rende con Twig mittente, oggetto e testo nella lingua richiesta.
      *
+     * struttura della configurazione
+     * ------------------------------
+     * chiave                                | dettagli
+     * --------------------------------------|----------------------------------------------------------------------
+     * mail.minuti_sblocco                   | minuti dopo i quali una mail marcata e mai rilasciata torna in coda
+     *                                       | ( default 60 )
+     * mail.tentativi_massimi                | tentativi falliti dopo i quali una mail non si riprova più ( default
+     *                                       | 10, 0 per nessun limite )
+     * mail.tpl.<codice>.type                | motore del template; l'unico supportato è twig
+     * mail.tpl.<codice>.<ietf>.from         | mittente, come array nome => indirizzo ( obbligatorio )
+     * mail.tpl.<codice>.<ietf>.oggetto      | oggetto della mail, sorgente Twig
+     * mail.tpl.<codice>.<ietf>.testo        | corpo della mail, sorgente Twig
+     * mail.tpl.<codice>.<ietf>.to           | destinatari fissi, come array nome => indirizzo, fusi con quelli
+     *                                       | passati all'invio
+     * mail.tpl.<codice>.<ietf>.to_cc        | destinatari in copia, con la stessa forma di to
+     * mail.tpl.<codice>.<ietf>.to_bcc       | destinatari in copia nascosta, con la stessa forma di to
+     * mail.tpl.<codice>.<ietf>.attach       | allegati, come array nome => percorso del file
      *
+     * Un progetto può cambiare i parametri della coda o aggiungere e ridefinire template, ad esempio in src/config.yaml:
      *
+     * mail:
+     *   tentativi_massimi: 5
+     *   tpl:
+     *     CONFERMA_ORDINE:
+     *       type: "twig"
+     *       it-IT:
+     *         from:
+     *           "Esempio": "noreply@esempio.it"
+     *         oggetto: "conferma dell'ordine {{ dt.numero }}"
+     *         testo: "<p>Gentile {{ dt.nome }}, abbiamo ricevuto il suo ordine.</p>"
      *
-     *
-     *
-     * TODO documentare
-     *
-     * NOTA per convenzione passare sempre al template mail le seguenti chiavi 'ct' => $ct e 'dt' => \<datiDellaMail\>
+     * NOTA per convenzione passare sempre al template mail le seguenti chiavi 'ct' => $ct e 'dt' => \<datiDellaMail\>;
+     * mittente, oggetto e testo vedono le stesse variabili. La configurazione dei file JSON/YAML viene fusa al runlevel
+     * 355, dopo il prelievo dal database, quindi a parità di codice vince il template dichiarato nei file; i template del
+     * database sono letti a ogni richiesta, e quelli nuovi si vedono dopo lo svuotamento della cache.
      *
      */
 
@@ -47,9 +77,9 @@
     /**
      * DICHIARAZIONE DEI TEMPLATE MAIL
      * ===============================
-     * 
-     * 
-     * 
+     * I template standard sono quelli che il framework e i moduli usano per le notifiche di sistema ( creazione e
+     * attivazione degli account, reimpostazione della password ); la struttura è descritta in testa al file.
+     *
      */
 
     // array del template mail di default
@@ -145,10 +175,10 @@
     /**
      * PRELIEVO DEI TEMPLATE MAIL DAL DATABASE
      * =======================================
-     * 
-     * 
-     * 
-     * 
+     * I template della tabella template con se_mail = 1 si aggiungono a quelli dichiarati sopra, col codice come chiave;
+     * mittente e destinatari vengono dai campi serializzati dei contenuti, oggetto e testo da cappello e testo, gli
+     * allegati dai file collegati al template, una lingua per riga.
+     *
      */
 
     // recupero dei template dal database
@@ -165,8 +195,13 @@
         // ciclo sui template trovati e li inserisco in $cf['mail']['tpl']
         foreach( $tpls as $tpl ) {
 
+            // NOTA fino al 2026-11-05 il codice del template si chiamava ruolo ( _202611051200.template.codice.sql ): la lettura
+            // del nome vecchio tiene in piedi i database dove la patch non è ancora passata, e si toglie al punto 12 dello
+            // schema canonico, quando la patch è su tutti
+            $tpl['codice'] = $tpl['codice'] ?? $tpl['ruolo'];
+
             // inizializzo l'oggetto
-            $cf['mail']['tpl'][ $tpl['ruolo'] ] = array(
+            $cf['mail']['tpl'][ $tpl['codice'] ] = array(
                 'type' => $tpl['tipo'],
                 'nome' => $tpl['nome']
             );
@@ -185,7 +220,7 @@
 
             // ciclo sui contenuti
             foreach( $cnts as $cnt ) {
-                $cf['mail']['tpl'][ $tpl['ruolo'] ][ $cnt['ietf'] ] = array(
+                $cf['mail']['tpl'][ $tpl['codice'] ][ $cnt['ietf'] ] = array(
                     'from' => safe_unserialize( $cnt['mittente_mail'] ?? '' ),
                     'to' => safe_unserialize( $cnt['destinatari_mail'] ?? '' ),
                     'to_cc' => safe_unserialize( $cnt['destinatari_cc_mail'] ?? '' ),
@@ -207,7 +242,7 @@
 
             // ciclo sugli allegati
             foreach( $files as $file ) {
-                $cf['mail']['tpl'][ $tpl['ruolo'] ][ $file['ietf'] ]['attach'][ basename( $file['path'] ) ] = DIR_BASE . $file['path'];
+                $cf['mail']['tpl'][ $tpl['codice'] ][ $file['ietf'] ]['attach'][ basename( $file['path'] ) ] = DIR_BASE . $file['path'];
             }
 
         }

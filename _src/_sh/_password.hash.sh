@@ -33,7 +33,7 @@ else
 fi
 
 ## calcolo hash
-HASH="$(php -r 'echo password_hash( $argv[1], PASSWORD_DEFAULT );' -- "$PASS")"
+HASH="$(PHP_ROOT_OK=1 php -r 'echo password_hash( $argv[1], PASSWORD_DEFAULT );' -- "$PASS")"
 
 ## output
 echo "password: $PASS"

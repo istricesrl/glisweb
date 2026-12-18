@@ -1,6 +1,6 @@
 ---
 name: glisweb
-description: Bootstrap, configurazione e uso quotidiano di progetti basati sul framework PHP glisweb. Vale sui deploy che dichiarano una release in _etc/_current.release: su quelli che non ce l hanno le convenzioni descritte qui non esistono e non vanno applicate ( vedi la sezione "Release e version" ). Attivare quando si rileva _src/_config.php + _etc/_claude/_claude.framework.md nella cwd, quando l'utente chiede di "creare/inizializzare un progetto glisweb", "scaricare il framework glisweb", "aggiungere CLAUDE.md a un progetto glisweb", oppure quando si lavora in una directory con cartelle _src/, _mod/, _usr/ con convenzione underscore-prefix tipica di glisweb. Attivare anche prima di toccare src/config.yaml o src/config.json, di aggiungere una chiave di configurazione o un runlevel custom, o di gestire un valore che cambia fra DEV/TEST/PROD: la sezione "Configurazione multi-ambiente" contiene la convenzione profiles/profile e la coppia di runlevel N0/N5. Attivare inoltre prima di toccare uno dei cinque file di progetto ( CLAUDE.md, READ.md, TODO.md, DONE.md, CHAT.md ) o il burndown.md, quando si sta per scrivere a un cliente o si riporta una conversazione con lui ( mail, messaggi, telefonate ), e quando l'utente parla di "todo", "cose da fare", "backlog", "task aperti", "avanzamento" o "burndown", e quando chiede di "pulire le todo", fare il triage o la pulizia del TODO.md, trovare le voci già chiuse o i doppioni ( riferimenti/pulizia-todo.md e bin/applica-triage.py ). Attivare in particolare quando si CHIUDE una voce o si finisce un lavoro: la chiusura non si esaurisce nello spostamento in DONE.md, se è una cosa che il cliente vede o che stava aspettando la stessa riga va anche in CHAT.md, nella sezione "Da dirgli alla prossima occasione", il giorno stesso — vedi la sezione "Quando una voce chiude, il giro non finisce nel DONE.md". Attivare anche quando durante il lavoro nasce una domanda che solo il cliente può sciogliere: va scritta nello stesso turno nel CHAT.md, in "Da chiedergli alla prossima occasione", e non lasciata in conversazione — vedi "Quando nasce una domanda per il cliente". Per i dettagli: i cinque marcatori ([ ] da fare e nel carico, [=] in attesa di un altro e FUORI dal carico, [?] sospesa e FUORI dal carico, [v] fatta, [x] annullata), l'organizzazione del TODO per aree e non per data, i tre flag di urgenza/rilevanza/impatto e le regole di scrittura da cui dipendono i conteggi stanno nella sezione "I cinque file di un progetto" di _etc/_claude/_claude.framework.md. Attivare TASSATIVAMENTE ogni volta che si implementa, modifica o corregge una funzionalità, nello standard o in un progetto: applicazione e test vanno tenuti sempre allineati, la funzionalità nuova nasce col suo test e la modifica aggiorna i test relativi — vedi "TASSATIVO: applicazione e test sempre allineati". Attivare sempre prima di scrivere codice nuovo — una libreria, un modulo, un runlevel, un template, una query, uno script: vale la REGOLA D'ORO in cima al file, non si inventa niente se nel framework esiste già un pattern simile, lo si riusa. Attivare anche quando Claude Code avvisa che i file di istruzioni superano il limite ("instruction files add up to … over the 150.0k-char total limit"), quando un CLAUDE.md di progetto cresce o gli si vuole aggiungere una sezione lunga, e quando il contesto della sessione supera i 120k, e quando l'utente chiede "posso chiudere?", "abbiamo finito?", "posso fare clear?" ( si lancia bin/chiusura.py prima di rispondere ): la sezione "Il contesto costa" e riferimenti/contesto.md dicono come si lavora parsimoniosi e dove vanno le trattazioni. Attivare TASSATIVAMENTE quando si cambia, si ruota o si rigenera una password ( root dell'applicazione, DB, SSH, servizi ): va scritta nello stesso turno nel READ.md della root del deploy, nella sezione dell'accesso, e provata col login. Attivare infine prima di creare un backup o una copia di sicurezza di un file di progetto: i backup non vanno mai dentro la document root ma in <progetto>/var/<identificativo>/, e un nome tipo file.php.bak.<data> aggira il FilesMatch del .htaccess ed espone il sorgente.
+description: Bootstrap, configurazione e uso quotidiano di progetti basati sul framework PHP glisweb. Vale sui deploy che dichiarano una release in _etc/_current.release: su quelli che non ce l hanno le convenzioni descritte qui non esistono e non vanno applicate ( vedi la sezione "Release e version" ). Attivare quando si rileva _src/_config.php + _etc/_claude/_claude.framework.md nella cwd, quando l'utente chiede di "creare/inizializzare un progetto glisweb", "scaricare il framework glisweb", "aggiungere CLAUDE.md a un progetto glisweb", oppure quando si lavora in una directory con cartelle _src/, _mod/, _usr/ con convenzione underscore-prefix tipica di glisweb. Attivare anche prima di toccare src/config.yaml o src/config.json, di aggiungere una chiave di configurazione o un runlevel custom, o di gestire un valore che cambia fra DEV/TEST/PROD: la sezione "Configurazione multi-ambiente" contiene la convenzione profiles/profile e la coppia di runlevel N0/N5. Attivare inoltre prima di toccare uno dei cinque file di progetto ( CLAUDE.md, READ.md, TODO.md, DONE.md, CHAT.md ) o il burndown.md, quando si sta per scrivere a un cliente o si riporta una conversazione con lui ( mail, messaggi, telefonate ), e quando l'utente parla di "todo", "cose da fare", "backlog", "task aperti", "avanzamento" o "burndown", e quando chiede di "pulire le todo", fare il triage o la pulizia del TODO.md, trovare le voci già chiuse o i doppioni, oppure di "analizzare le todo" o di dire "come sono messe le todo" ( riferimenti/pulizia-todo.md e bin/applica-triage.py ). Attivare in particolare quando si CHIUDE una voce o si finisce un lavoro: la chiusura non si esaurisce nello spostamento in DONE.md, se è una cosa che il cliente vede o che stava aspettando la stessa riga va anche in CHAT.md, nella sezione "Da dirgli alla prossima occasione", il giorno stesso — vedi la sezione "Quando una voce chiude, il giro non finisce nel DONE.md". Attivare anche quando durante il lavoro nasce una domanda che solo il cliente può sciogliere: va scritta nello stesso turno nel CHAT.md, in "Da chiedergli alla prossima occasione", e non lasciata in conversazione — vedi "Quando nasce una domanda per il cliente". Per i dettagli: i cinque marcatori ([ ] da fare e nel carico, [=] in attesa di un altro e FUORI dal carico, [?] sospesa e FUORI dal carico, [v] fatta, [x] annullata), l'organizzazione del TODO per aree e non per data, i tre flag di urgenza/rilevanza/impatto e le regole di scrittura da cui dipendono i conteggi stanno nella sezione "I cinque file di un progetto" di _etc/_claude/_claude.framework.md. Attivare TASSATIVAMENTE ogni volta che si implementa, modifica o corregge una funzionalità, nello standard o in un progetto: applicazione e test vanno tenuti sempre allineati, la funzionalità nuova nasce col suo test e la modifica aggiorna i test relativi — vedi "TASSATIVO: applicazione e test sempre allineati". Attivare sempre prima di scrivere codice nuovo — una libreria, un modulo, un runlevel, un template, una query, uno script: vale la REGOLA D'ORO in cima al file, non si inventa niente se nel framework esiste già un pattern simile, lo si riusa. Attivare anche quando Claude Code avvisa che i file di istruzioni superano il limite ("instruction files add up to … over the 150.0k-char total limit"), quando un CLAUDE.md di progetto cresce o gli si vuole aggiungere una sezione lunga, e quando il contesto della sessione supera i 120k, e quando l'utente chiede "posso chiudere?", "abbiamo finito?", "posso fare clear?" ( si lancia bin/chiusura.py prima di rispondere ): la sezione "Il contesto costa" e riferimenti/contesto.md dicono come si lavora parsimoniosi e dove vanno le trattazioni. Attivare TASSATIVAMENTE quando si cambia, si ruota o si rigenera una password ( root dell'applicazione, DB, SSH, servizi ): va scritta nello stesso turno nel READ.md della root del deploy, nella sezione dell'accesso, e provata col login. Attivare infine prima di creare un backup o una copia di sicurezza di un file di progetto: i backup non vanno mai dentro la document root ma in <progetto>/var/<identificativo>/, e un nome tipo file.php.bak.<data> aggira il FilesMatch del .htaccess ed espone il sorgente.
 ---
 
 # Skill `glisweb`
@@ -62,7 +62,7 @@ Leggila prima di dedurre alcunché dalle date dei file: le due numerazioni dicon
 - **`_etc/_current.release`** — `major.minor.bugfix`, gitflow dalla 2.0.1: tag `X.Y.z` su `master`, il livello patch
   con `_src/_sh/_gw.release.sh` dopo i test verdi, minori e maggiori a mano con la release branch;
 - **il framework si aggiorna solo in `dev/`** ( `_gw.upgrade.sh`, da `develop` o da `master` secondo
-  `update.branch.conf` ); `test/` e `stable/` lo ricevono con `_deploy.run.sh`, che applica le patch del DB
+  `update.branch.conf` ); `test/` e `prod/` lo ricevono con `_deploy.run.sh`, che applica le patch del DB
   della destinazione, controlla e torna indietro se qualcosa non va. Dettaglio: capitolo 211 del manuale;
 - **`_etc/_current.version`** — un timestamp (`20260908161248`). Lo scrive il git hook
   `.githooks/pre-commit` **a ogni commit sul repository di sviluppo del framework**, quindi si muove
@@ -119,9 +119,11 @@ scrive `_deploy.run.sh` a ogni deploy ( quando, quale canale, quanti file, dov'�
 e a mano ci si aggiunge una riga sola quando un deploy fa qualcosa che lo script non vede ( un
 passo a mano, un ritorno indietro ). Non è un log: l'elenco dei file trasferiti sta in
 `var/deploy/`, e il diario resta leggibile con `less`. Dettaglio in `riferimenti/cinque-file.md`.
+Dal 04/11/2026 c'è anche il **`DOWNTIME.md`**, i periodi di down del sito: lo genera il controllo
+di uptime e non si modifica mai a mano.
 
 ⚠ **La cartella del progetto contiene solo i file canonici** ( dal 26/10/2026 ): i sei qui sopra,
-quelli generati e le cartelle `dev/ stable/ test/ var/ backups/ disallineamenti/ .claude/`. Tutto
+quelli generati e le cartelle `dev/ prod/ test/ var/ backups/ disallineamenti/ .claude/`. Tutto
 il resto — dump, copie, analisi, allegati, script di una volta — va in **`var/AAAAMMGG-scopo/`**.
 L'elenco esatto lo tiene **`bin/cartella-progetto.py`**, e l'hook del server blocca i file nuovi
 fuori elenco. Un progetto che ha bisogno di altro lo scrive in `.claude/cartella-progetto.consentiti`.
@@ -142,17 +144,30 @@ accessi è incompleto. Regola di Fabio del 04/10/2026.
 caratteri ): **non si copia mai nel `READ.md` e non si consegna mai a nessuno come password** — il
 05/10/2026 un hash è stato mandato al cliente come password di root. Se la password in chiaro non è
 nel `READ.md`, **se ne genera una nuova** ( `password_hash()` di PHP ), si scrive l'hash in `shadow.json`
-di dev e stable ( copia del vecchio in `var/` prima ), e la password in chiaro va nel `READ.md`; come si usano per le prove è più sotto, in *Le prove sull'applicazione le fa Claude*.
+di dev e prod ( copia del vecchio in `var/` prima ), e la password in chiaro va nel `READ.md`; come si usano per le prove è più sotto, in *Le prove sull'applicazione le fa Claude*.
 ⚠ **TASSATIVO: chi cambia una password aggiorna il `READ.md` nello stesso turno**, nella sezione
 dell'accesso all'applicazione ( o in quella del servizio toccato: DB, SSH, Adminer ). Lo si fa **prima di
 qualunque altra cosa**, anche quando si tratta di una rotazione di sicurezza, e **per ogni installazione**
-se dev e stable divergono, scrivendo su quali vale. Poi si **prova il login** con la password appena
+se dev e prod divergono, scrivendo su quali vale. Poi si **prova il login** con la password appena
 scritta: se non entra, il `READ.md` è sbagliato. Regola di Fabio del 06/10/2026: il 04/10 la password di
 root di un dev è stata ruotata senza scriverla, e per due giorni nessuno è più potuto entrare nel proprio
 gestionale.
 
+⚠ **Una voce che ha bisogno di più di due righe di note ha la sua cartella**, `var/todo/AAAAMMGG-<id>/`
+con `proposta.md`, `compiti.md` e, se serve, `design.md` ( modelli in `templates/voce/` ). I passi si
+scrivono `1.1 [ ] testo` e **non contano nel burndown**; il nome della cartella è l'id della voce.
+Dettaglio in `riferimenti/cinque-file.md`, *"La cartella della voce"*.
+
+⚠ **Ogni voce ha la sua definizione di fatto** ( Fabio, 17/12/2026 ): implicita quando il testo dice
+già lo stato finale ( *"spostare la pagina x da z a k"* ), altrimenti esplicita in una nota
+`-- fatto quando: …` scritta da chi apre la voce. Il test: *chi legge solo la riga sa dire se è fatta
+senza chiedere?* Semplice non vuol dire poco urgente; l'implicita si legge alla lettera; si chiude solo
+quando la definizione è soddisfatta tutta. Dettaglio in `riferimenti/cinque-file.md`, *"Quando è fatta"*.
+
 ⚠ **Chiudere una voce sono tre gesti nello stesso turno**: marcatore `[v]` o `[x]`, trasloco nel
-`DONE.md` con com'è andata e perché, e — se il cliente la vede o l'aspettava — la stessa riga nel
+`DONE.md` con com'è andata e perché ( e **sempre** la riga `-- READ: §N aggiornato ( … )` oppure
+`-- READ: niente da cambiare`, col `READ.md` aggiornato prima di chiudere se il lavoro ha cambiato un
+fatto stabile ), e — se il cliente la vede o l'aspettava — la stessa riga nel
 `CHAT.md`, in `### Da dirgli alla prossima occasione`, **il giorno stesso**. Uno sviluppo finito e non
 comunicato, per il cliente, non è finito. ⚠ Se la voce porta il tag `[gh#N]`, c'è un **quarto gesto**:
 la issue GitHub si chiude **nello stesso turno** con `~/.claude/bin/issue-todo.py -C <deploy> --chiudi`,
@@ -172,7 +187,11 @@ quelle più vecchie di 7 giorni contro la posta e il `DONE.md`. Regola del 20/10
 
 ⚠ **Un `TODO.md` si pota, e la pulizia ha una procedura sua**: quando l'utente chiede di "pulire le
 todo", di fare il triage del TODO o di capire cosa è già chiuso, si legge **`riferimenti/pulizia-todo.md`**
+( per "analizza le todo" o "come sono messe le todo?" basta la sua sezione sulla diagnosi, che non tocca il file )
 e si applicano i verdetti con **`bin/applica-triage.py`** ( prova a secco, poi `--applica` ), mai a mano.
+La forma del file la controlla **`bin/valida-todo.py`** ( marcatori, flag, `[=]` senza data, scadenze
+tassative passate, segreti, contenitori, definizioni di fatto mancanti, cartelle delle voci ), e
+`chiusura.py` lo lancia da solo.
 Nel dubbio la voce resta aperta; i doppioni si uniscono solo dopo averli confrontati uno a uno; una voce
 bloccata da una domanda non ancora mandata resta `[ ]` con la nota che rimanda al `CHAT.md`, e passa a
 `[=]` solo quando la domanda parte.
@@ -306,7 +325,7 @@ Se da un progetto cliente serve correggere il framework standard, il workflow è
 4. **Ridistribuzione subito dopo il push**: `./dev/_src/_sh/_gw.upgrade.sh "$(cat update.branch.conf)"`
    dalla root di **ogni** deploy che ha `update.branch.conf` ( mai su glisweb, glisdev, glistest ). Su
    ognuno si controlla `_etc/_current.version`, che il `.diff` del file promosso nella nuova cartella
-   `disallineamenti/` sia vuoto o assente, e che `_smoke.curl.sh status /` risponda 200. Solo a quel
+   `disallineamenti/` sia vuoto o assente, e che `SMOKE_BASE_URL=https://<sito> _smoke.curl.sh status /` risponda 200 ( senza base lo script si ferma ). Solo a quel
    punto la modifica è davvero fatta.
 
 **⚠ Perché subito ( Fabio, 12/10/2026 ).** L'aggiornamento notturno **reinstalla** l'albero `_*` da
@@ -343,6 +362,17 @@ pwd | grep -qE '/var/www/(glisweb\.istricesrl\.it|glisdev\.istricesrl\.com)' \
 Se il check dice **CLIENTE**, applica questa regola in modo assoluto: nessuna modifica all'upstream, per
 nessun motivo. Se dice **UPSTREAM**, vedi sezione "Modalità B — Operatività" e il manuale framework per
 le specificità della valutazione disallineamenti e del rispetto degli hard link fra glisweb e glisdev.
+
+## L'underscore e' riservato a standard e custom
+
+**Scelta di design, non trappola** ( Fabio, 26/11/2026 ): nei percorsi del framework il carattere `_` serve
+**solo** a distinguere lo standard dal custom. La controparte custom di un file si ricava togliendo
+**tutti** gli underscore dal percorso, cartelle e nome del file compresi ( `path2custom()`,
+`_src/_config.php` ); `glob2custom()` li rende facoltativi ( `{,_}` ) quando servono tutte e due le
+versioni. Quindi: lo standard porta l'underscore davanti a ogni componente ( `_src/_tpl/_lydia/`,
+`_inc/_page.head.twig` ), e **nessun nome, standard o custom, usa l'underscore come separatore** — si
+usano punto e trattino. Un nome nuovo con un `_` in mezzo va rifiutato in revisione, come una violazione
+del canone. Il capitolo di riferimento e' `_usr/_docs/_read/030.cartelle.md`.
 
 ## La mappa delle cartelle: tre famiglie, non due
 
@@ -432,9 +462,11 @@ coi file che tengono il **nome originale** (e, se serve a distinguerli, il loro 
 ├── var/
 │   ├── 20260827-pulizia-composer/    <- copia di sicurezza prima di una modifica
 │   │   └── composer.json             <- nome originale, non composer.json.bak
-│   ├── 20260914-specifiche-listini/
-│   │   ├── listini.xlsx              <- l'allegato come è arrivato dal cliente
-│   │   └── analisi.md                <- l'analisi lunga a cui rimanda la voce del TODO
+│   ├── todo/                         <- le cartelle delle voci del TODO, una per voce
+│   │   └── 20261217-specifiche-listini/
+│   │       ├── listini.xlsx          <- l'allegato come è arrivato dal cliente
+│   │       ├── proposta.md           <- perché, cosa, cosa resta fuori
+│   │       └── compiti.md            <- i passi, 1.1 [ ] … ( vedi cinque-file.md )
 │   └── fatturazione-elettronica/     <- nome tematico, quando la cosa non ha una data
 └── dev/                              <- document root: qui dentro solo il sito
 ```
@@ -596,7 +628,7 @@ Claude**, e non chiude con "aprila tu dal browser".
   credenziali*; **2)** si prova il login **nell'ambiente che serve**: un account può entrare in DEV e non in
   PROD ( quelli di `account` stanno nel database di ciascun ambiente, solo quelli dello `shadow.json` sono
   uguali dappertutto se l'hash è lo stesso ); **3)** se non c'è o non entra, **lo si crea** — hash in
-  `shadow.json` di dev e stable come sopra, oppure una riga in `account` col gruppo giusto — e lo si
+  `shadow.json` di dev e prod come sopra, oppure una riga in `account` col gruppo giusto — e lo si
   **scrive subito nel `READ.md`**, con l'ambiente in cui vale. Solo dopo si chiude, e si chiude
   **dopo aver provato**: una verifica rinviata a Fabio "perché mancava l'account" è un lavoro lasciato a metà.
 
@@ -723,14 +755,14 @@ automatico si rincorrano.
 
 **⚠ L'aggiornamento automatico va solo sui `dev/`; produzione e test si aggiornano a mano ( Fabio,
 19/10/2026 ).** Il cron notturno e la ridistribuzione dopo un push ( il giro di riallineamento )
-aggiornano **soltanto** la cartella `dev/` dei deploy che hanno `update.branch.conf`. `stable/` ( la
+aggiornano **soltanto** la cartella `dev/` dei deploy che hanno `update.branch.conf`. `prod/` ( la
 produzione ) e gli stage di test **non si aggiornano mai da un automatismo**: niente cron, niente
 ciclo in uno script, niente "già che ci sono" durante un giro. Si aggiornano lanciando a mano lo script
-della loro cartella ( `/var/www/<deploy>/stable/_src/_sh/_gw.upgrade.sh <branch>` ), quando lo fa Fabio
+della loro cartella ( `/var/www/<deploy>/prod/_src/_sh/_gw.upgrade.sh <branch>` ), quando lo fa Fabio
 o quando lo autorizza lui **per quella volta**: un aggiornamento in produzione in orario di lavoro si
-vede, e il momento lo sceglie lui. Di conseguenza uno `stable/` con una versione più vecchia del `dev/`
+vede, e il momento lo sceglie lui. Di conseguenza uno `prod/` con una versione più vecchia del `dev/`
 è lo stato normale, non un'anomalia: nei controlli "a pari" vuol dire **`dev/` a pari con il branch**, e
-lo scarto di `stable/` si riferisce come informazione, non come cosa da chiudere.
+lo scarto di `prod/` si riferisce come informazione, non come cosa da chiudere.
 
 Il repository da cui si scarica è `glisweb`, a meno che `update.repository.conf`, accanto a
 `update.branch.conf`, non dica `glisdev` ( oppure il terzo argomento, che vince sul file: il secondo è
@@ -880,6 +912,30 @@ altre `DIR_VAR_SPOOL_*` in `_src/_config.php`, non con un `define()` inline nel 
 **Euristica**: se per scrivere quel valore hai dovuto interrogare il database di quell'ambiente, non è
 configurazione — è spool.
 
+## Personalizzare un template
+
+Un deploy non tocca un template standard: lo personalizza nella cartella custom con lo stesso percorso
+al netto degli underscore, `src/tpl/<nome>/` per `_src/_tpl/_<nome>/` e `src/templates/<nome>/` per
+`_src/_templates/_<nome>/`. **Prima** si guarda quale template usa la pagina ( colonna `template` di
+`pagine`, o la definizione nel file della pagina ) e che Bootstrap carica ( il suo `css.external` ).
+Dentro la cartella custom i file hanno lo stesso percorso relativo di quelli standard:
+
+| cosa si cambia | file custom | effetto |
+|---|---|---|
+| colori, font, spaziature | CSS con lo stesso percorso di uno di `css.template` ( `css/main.css` ) | **si aggiunge** dopo l'originale ( `page.css.custom` ): solo la differenza |
+| una direttiva in piu' ( font, JS esterni ) | `etc/template.add.yaml` / `.add.conf` | si fonde con la configurazione standard |
+| la configurazione intera | `etc/template.yaml` / `.conf` | **sostituisce**: da evitare, si preferisce l'`.add` |
+| schema, base, include del template | `home.twig`, `ext/main.twig`, `inc/header.twig` | **sostituisce** ( `prependPath`, `_src/_api/_pages.php` ) |
+| snippet del core ( `_src/_twig/` ) | `src/twig/` senza underscore | solo dove lo standard lo include con la lista `[ 'inc/x.twig', '_inc/_x.twig' ]` |
+| variante per sito o pagina | tema ( `metadati.theme`, `template.theme` ) | CSS in piu' da `css/` o `css/themes/` |
+
+Si copia il meno possibile: un `.twig` o un `template.yaml` copiati non ricevono piu' gli aggiornamenti
+dello standard. Si prova fuori produzione con `?t=` `?s=` `?c=` ( `_src/_config/_420.pages.php` ). In
+`PROD` Twig compila in `var/cache/twig/` senza ricontrollare i file: dopo un `.twig` cambiato serve
+`/task/twig.cache.clean`; `/task/memcache.clean` ( con `?deploy=1` se multisito ) solo se cambia quale
+template o schema usa la pagina. Il capitolo completo: `_usr/_docs/_read/155.template.md`,
+*personalizzare un template*.
+
 ## 5. Mappa rapida task → file
 
 | Cosa vuoi fare | Dove agire |
@@ -890,9 +946,11 @@ configurazione — è spool.
 | Valore che cambia da ambiente ad ambiente | ramo `profiles.<DEV\|TEST\|PROD>` in `config.yaml`/`config.json`, letto da `$cf['<ns>']['profile']` |
 | Valore di lavoro (soglia, cutoff, cursore, ultimo id) | `var/spool/<qualcosa>/`, **mai** nei file di configurazione |
 | Override di una libreria standard | `src/lib/<nome>.php` (replace), `.add.php` (append) |
-| Override di un template Twig | `src/twig/<nome>.twig` |
+| Personalizzare un template ( colori, schemi, configurazione ) | `src/tpl/<nome>/` o `src/templates/<nome>/`, vedi "Personalizzare un template" |
+| Snippet o macro Twig del progetto | `src/twig/` ( sostituisce uno snippet del core solo dove lo standard lo include con la lista dei due nomi ) |
 | Attivare un modulo standard | creare la cartella `mod/<nome>/` corrispondente a `_mod/_<nome>/` |
-| Smoke test di una pagina | `_src/_sh/_smoke.curl.sh status <url>` |
+| Smoke test di una pagina | `SMOKE_BASE_URL=https://<sito> _src/_sh/_smoke.curl.sh status <path>` |
+| Giro di sorveglianza ( login e contenuto ) | `_src/_sh/_smoke.curl.sh sorveglianza https://<sito>`, chiavi `smoke.*` |
 | Lanciare i test automatici | `_src/_sh/_codeception.run.sh <unit\|backend\|frontend\|tutte>` |
 | Aggiungere un test del progetto | `usr/test/tests/<suite>/<nome>Cest.php` (vedi `_usr/_docs/_read/180.test.md`) |
 | Aggiornare dipendenze Composer | `composer update` (dalla root del progetto) |
@@ -956,6 +1014,16 @@ progetto cliente. Se sei in una sessione con `CLAUDE.md` già attivo, il file fr
 **non richiamarlo né rileggerlo**, basta consultarlo per riferimento. Se stai facendo bootstrap di un nuovo
 progetto, il `CLAUDE.md` non esiste ancora — in quel caso leggi `_claude.framework.md` manualmente con `Read`.
 
+## Glossario
+
+Le parole del gergo di glisweb che non si capiscono dal nome.
+
+- **vista virtuale**: la vista di una tabella base ristretta a una **classe** di righe, di solito col flag della tipologia
+  ( `abbonamenti_view`, `iscrizioni_view` e `tesseramenti_view` su `contratti`; `progetti_produzione` su `progetti`;
+  `veicoli_view` sugli `asset` di classe veicolo ). Un modulo che gestisce una sola classe lavora sulla sua vista virtuale e
+  scrive sulla tabella base: non si crea una tabella per ogni classe. Non sono viste virtuali le **viste di stato**
+  ( `*_attivi_*`, `*_archiviati_*` ), che il canone esclude: lo stato il codice lo filtra sulla vista base.
+
 ## 8. Note sulla skill stessa
 
 - Questa skill è distribuita **dentro al repository del framework** (cartella `.claude/skills/glisweb/`). È
@@ -965,8 +1033,8 @@ progetto, il `CLAUDE.md` non esiste ancora — in quel caso leggi `_claude.frame
   deploy gira altrove, come crm.2si.it ) la skill la prende con un **link simbolico**
   `.claude/skills/glisweb -> /var/www/glisweb.istricesrl.it/dev/.claude/skills/glisweb`, non con una
   copia: il 26/10/2026 la copia fatta a mano il 23/09 in crm.2si.it era indietro di un mese, con la
-  regola sui disallineamenti rovesciata dal 12/10. Le copie in `stable/` restano indietro finché
-  stable non si aggiorna a mano, ed è voluto: seguono il framework che hanno accanto.
+  regola sui disallineamenti rovesciata dal 12/10. Le copie in `prod/` restano indietro finché
+  prod non si aggiorna a mano, ed è voluto: seguono il framework che hanno accanto.
 - La skill si può migliorare anche da un deploy cliente: `_gw.upgrade.sh` raccoglie `./.claude` fra i
   disallineamenti, e la modifica risale allo standard col giro di riallineamento. Prima e dopo l'Edit si
   controlla `stat` ( inode e `Links:` ), come per ogni file standard: in alcuni deploy il framework è

@@ -184,6 +184,27 @@
      * /_src/_inc/_pages/ e ne esiste una corrispettiva anche nei moduli; entrambe sono
      * sovrascritte da eventuali configurazioni custom.
      *
+     * ritocchi alle pagine da file di configurazione
+     * ----------------------------------------------
+     * Finita l'inclusione dei file delle pagine, la chiave contents dei file di configurazione
+     * viene fusa in $cf['contents'] con array_replace_recursive(), e dopo di lei la chiave
+     * contents del sito corrente ( $cf['site']['contents'], cioè sites.<id>.contents ); un
+     * progetto può così cambiare una pagina standard senza riscriverne il file di definizione,
+     * indicando solo le chiavi che cambiano. Ad esempio in src/config.yaml:
+     *
+     * contents:
+     *   pages:
+     *     privacy:
+     *       template:
+     *         path: "_src/_templates/_arianna/"
+     *         schema: "privacy.html"
+     *
+     * Le altre chiavi di $cf['contents'] ( cached, updated, tree, index e simili ) sono scritte
+     * dal framework e non si configurano.
+     *
+     * NOTA la fusione avviene solo quando l'albero viene ricostruito: dopo aver cambiato la
+     * configurazione la cache delle pagine va svuotata ( /task/memcache.clean ).
+     *
      * pagine statiche e contenuti statici
      * -----------------------------------
      * [...] si veda _src/_api/_pages.php per ulteriori dettagli sulla gestione delle pagine

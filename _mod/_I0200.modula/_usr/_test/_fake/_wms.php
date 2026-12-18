@@ -18,13 +18,25 @@
      * GET  /api/jobs/{job}     | export: col job delle giacenze le quantita' impostate con /giacenze, con
      *                          | gli altri lo stato di al massimo due ordini, come CFG-EXP-ORDRIG-STATO; alla
      *                          | lettura gli ordini si eseguono: righe C per intero, tranne gli articoli MANCA
-     *                          | ( I a zero ), PARZIALE ( I a meta' ), ATTESA ( W ) e LANCIATO ( E ); finche'
+     *                          | ( I a zero ), PARZIALE ( I a meta' ), ATTESA ( W ), LANCIATO ( E ) e le righe
+     *                          | fissate con /esecuzione ( I con la testata EXE ); finche'
      *                          | non arriva l'ack ripete lo stesso pacchetto; senza dati risponde 204
      * POST /api/jobs/{job}/ack | conferma il pacchetto del job col suo GUID, e gli ordini COMPL spariscono;
      *                          | GUID sbagliato 400
      * POST /giacenze           | solo del finto: imposta le giacenze, { "codice": quantita', … }
      * POST /evasioni           | solo del finto: fissa l'evaso per RIG_HOSTINF, { "hostinf": quantita', … }, e la
      *                          | riga torna I se l'evaso e' minore del richiesto
+     *                          |
+     * Gli ordini di inventario ( ORD_TIPOOP I ) chiedono RIG_QTAR "-1,000", tutta la giacenza, come sul WMS vero
+     * ( prova del 26/11/2026 ): all'export la riga riporta in RIG_QTAR la giacenza impostata con /giacenze ( 0 se
+     * manca ) e in RIG_QTAE il contato, cioe' l'evaso fissato con /evasioni anche oltre la giacenza, altrimenti la
+     * giacenza stessa; la riga e' C se i due coincidono, I se no.
+     * POST /esecuzione         | solo del finto: { "hostinf": quantita', … }, la riga esce I con quell'evaso e la
+     *                          | testata EXE, come sul WMS mentre l'operatore la lavora ( VER-1500000652, 26/11/2026 )
+     * POST /eliminazioni       | solo del finto: { "hostinf": quantita', … }, la riga esce D ( eliminata ) con
+     *                          | quell'evaso e la testata EXE: D e' finale anche senza COMPL ( 01/12/2026 )
+     * POST /movimento          | solo del finto: { "data": "Y-m-d H:i:s" } fissa RIG_DMOV1 di tutte le righe,
+     *                          | altrimenti e' l'ora della lettura
      * POST /reset              | solo del finto: cancella ordini, anagrafica, giacenze, evasioni e pacchetti
      *
      * Tutto tranne /token vuole Basic ( modula / fake ) oppure il Bearer emesso, altrimenti 401 come il WMS.
@@ -149,7 +161,7 @@
 
     // reset
     if( $metodo == 'POST' && $percorso == '/reset' ) {
-        $stato = array( 'ordini' => array(), 'articoli' => array(), 'giacenze' => array(), 'evasioni' => array(), 'pacchetti' => array(), 'token' => $stato['token'] );
+        $stato = array( 'ordini' => array(), 'articoli' => array(), 'giacenze' => array(), 'evasioni' => array(), 'esecuzione' => array(), 'eliminazioni' => array(), 'movimento' => NULL, 'pacchetti' => array(), 'token' => $stato['token'] );
         rispondi( 200 );
     }
 
@@ -157,6 +169,27 @@
     if( $metodo == 'POST' && $percorso == '/evasioni' ) {
         $dati = json_decode( $corpo, true );
         $stato['evasioni'] = ( is_array( $dati ) ) ? $dati : array();
+        rispondi( 200 );
+    }
+
+    // righe in esecuzione del finto, impostate dal test: RIG_HOSTINF => quantita' evasa finora
+    if( $metodo == 'POST' && $percorso == '/esecuzione' ) {
+        $dati = json_decode( $corpo, true );
+        $stato['esecuzione'] = ( is_array( $dati ) ) ? $dati : array();
+        rispondi( 200 );
+    }
+
+    // righe eliminate del finto, impostate dal test: RIG_HOSTINF => quantita' evasa prima dell'eliminazione
+    if( $metodo == 'POST' && $percorso == '/eliminazioni' ) {
+        $dati = json_decode( $corpo, true );
+        $stato['eliminazioni'] = ( is_array( $dati ) ) ? $dati : array();
+        rispondi( 200 );
+    }
+
+    // data del movimento del finto, impostata dal test: { "data": "Y-m-d H:i:s" }
+    if( $metodo == 'POST' && $percorso == '/movimento' ) {
+        $dati = json_decode( $corpo, true );
+        $stato['movimento'] = ( isset( $dati['data'] ) ) ? $dati['data'] : NULL;
         rispondi( 200 );
     }
 
@@ -244,6 +277,12 @@
 
         // righe per ordine
         $righe = array();
+        $tipi = array();
+        foreach( $dati['IMP_ORDINI'] as $ordine ) {
+            if( isset( $ordine['ORD_ORDINE'], $ordine['ORD_TIPOOP'] ) ) {
+                $tipi[ $ordine['ORD_ORDINE'] ] = $ordine['ORD_TIPOOP'];
+            }
+        }
         foreach( $dati['IMP_ORDINI_RIGHE'] as $i => $riga ) {
             if( empty( $riga['RIG_ORDINE'] ) ) {
                 rispondi( 400, 'IMP_ORDINI_RIGHE[' . $i . ']: RIG_ORDINE mancante' );
@@ -251,7 +290,9 @@
             if( empty( $riga['RIG_ARTICOLO'] ) ) {
                 rispondi( 400, 'IMP_ORDINI_RIGHE[' . $i . ']: RIG_ARTICOLO mancante' );
             }
-            if( ! isset( $riga['RIG_QTAR'] ) || ! is_string( $riga['RIG_QTAR'] ) || ! preg_match( '/^\d+,\d{3}$/', $riga['RIG_QTAR'] ) ) {
+            // le righe d'inventario chiedono -1, cioe' tutta la giacenza ( prova sul WMS del 26/11/2026 )
+            $formato = ( isset( $riga['RIG_ORDINE'], $tipi[ $riga['RIG_ORDINE'] ] ) && $tipi[ $riga['RIG_ORDINE'] ] == 'I' ) ? '/^(-1|\d+),\d{3}$/' : '/^\d+,\d{3}$/';
+            if( ! isset( $riga['RIG_QTAR'] ) || ! is_string( $riga['RIG_QTAR'] ) || ! preg_match( $formato, $riga['RIG_QTAR'] ) ) {
                 rispondi( 400, 'IMP_ORDINI_RIGHE[' . $i . ']: RIG_QTAR non valida, atteso testo come "1,000"' );
             }
             $righe[ $riga['RIG_ORDINE'] ][] = $riga;
@@ -262,7 +303,7 @@
             if( empty( $ordine['ORD_ORDINE'] ) ) {
                 rispondi( 400, 'IMP_ORDINI[' . $i . ']: ORD_ORDINE mancante' );
             }
-            if( ! isset( $ordine['ORD_TIPOOP'] ) || ! in_array( $ordine['ORD_TIPOOP'], array( 'P', 'V' ), true ) ) {
+            if( ! isset( $ordine['ORD_TIPOOP'] ) || ! in_array( $ordine['ORD_TIPOOP'], array( 'P', 'V', 'I' ), true ) ) {
                 rispondi( 400, 'IMP_ORDINI[' . $i . ']: ORD_TIPOOP non valido' );
             }
 
@@ -347,7 +388,17 @@
                     $testata = 'COMPL';
                     foreach( $ordine['righe'] as &$riga ) {
                         $richiesta = (float) str_replace( ',', '.', $riga['RIG_QTAR'] );
-                        if( $riga['RIG_ARTICOLO'] == 'ATTESA' ) {
+                        if( isset( $ordine['ordine']['ORD_TIPOOP'] ) && $ordine['ordine']['ORD_TIPOOP'] == 'I' ) {
+                            // inventario: il WMS riporta in RIG_QTAR la sua giacenza e in RIG_QTAE il contato
+                            $richiesta = ( isset( $stato['giacenze'][ $riga['RIG_ARTICOLO'] ] ) ) ? (float) $stato['giacenze'][ $riga['RIG_ARTICOLO'] ] : 0;
+                            $riga['RIG_QTAR'] = number_format( $richiesta, 3, ',', '' );
+                            $evasa = ( isset( $riga['RIG_HOSTINF'], $stato['evasioni'][ $riga['RIG_HOSTINF'] ] ) ) ? (float) $stato['evasioni'][ $riga['RIG_HOSTINF'] ] : $richiesta;
+                            $riga['RIG_STARIORD'] = ( $evasa != $richiesta ) ? 'I' : 'C';
+                        } elseif( isset( $riga['RIG_HOSTINF'], $stato['eliminazioni'][ $riga['RIG_HOSTINF'] ] ) ) {
+                            $testata = 'EXE'; $riga['RIG_STARIORD'] = 'D'; $evasa = min( $richiesta, (float) $stato['eliminazioni'][ $riga['RIG_HOSTINF'] ] );
+                        } elseif( isset( $riga['RIG_HOSTINF'], $stato['esecuzione'][ $riga['RIG_HOSTINF'] ] ) ) {
+                            $testata = 'EXE'; $riga['RIG_STARIORD'] = 'I'; $evasa = (float) $stato['esecuzione'][ $riga['RIG_HOSTINF'] ];
+                        } elseif( $riga['RIG_ARTICOLO'] == 'ATTESA' ) {
                             $testata = 'WAIT'; $riga['RIG_STARIORD'] = 'W'; $evasa = 0;
                         } elseif( $riga['RIG_ARTICOLO'] == 'LANCIATO' ) {
                             $testata = 'EXE'; $riga['RIG_STARIORD'] = 'E'; $evasa = 0;
@@ -363,7 +414,7 @@
                         }
                         $riga['RIG_QTAE'] = number_format( $evasa, 3, ',', '' );
                         $riga['RIG_EXE_OPERATORE'] = ( $evasa > 0 ) ? 'FINTO' : '';
-                        $riga['RIG_DMOV1'] = date( 'Y-m-d H:i:s' );
+                        $riga['RIG_DMOV1'] = ( ! empty( $stato['movimento'] ) ) ? $stato['movimento'] : date( 'Y-m-d H:i:s' );
                         $dati['EXP_ORDINI_RIGHE'][] = $riga;
                     }
                     unset( $riga );

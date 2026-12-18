@@ -177,6 +177,12 @@
                 // mostra un errore invece di un form senza destinazione
                 if( ! empty( $paymentDetails['redirecturl'] ) ) {
                     $ct['etc']['meta']['action'] = $paymentDetails['redirecturl'];
+                    // salvo il PaymentID, col quale il listener ritrova il carrello se la notifica non lo porta
+                    mysqlQuery(
+                        $cf['mysql']['connection'],
+                        'UPDATE carrelli SET ordine_pagamento = ? WHERE id = ?',
+                        array( array( 's' => $paymentDetails['response']['paymentid'] ), array( 's' => $c['id'] ) )
+                    );
                 } else {
                     $ct['etc']['meta']['action'] = NULL;
                     $ct['etc']['meta']['errore'] = 'pagamento_non_disponibile';

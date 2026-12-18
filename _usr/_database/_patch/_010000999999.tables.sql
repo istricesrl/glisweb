@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS `account` (                        --
   `username` char(64) DEFAULT NULL,                           -- nome utente per il login
   `password` char(128) DEFAULT NULL,                          -- password (hash) per il login
   `se_attivo` tinyint(1) DEFAULT NULL,                        -- flag che indica se l'account è attivo o meno
+  `se_badge_login` tinyint(1) DEFAULT NULL,                   -- flag che consente il login con il badge ( token JWT senza scadenza )
   `token` char(128) DEFAULT NULL,                             -- token per il recupero password
   `timestamp_login` int(11) DEFAULT NULL,                     -- timestamp dell'ultimo login
   `timestamp_cambio_password` int(11) DEFAULT NULL,           -- timestamp dell'ultimo cambio password
@@ -163,7 +164,8 @@ CREATE TABLE IF NOT EXISTS `account` (                        --
   `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
--- NOTA la timestamp di cambio password non viene attualmente utilizzata ma è stata mantenuta per eventuali sviluppi futuri
+-- NOTA la timestamp di cambio password la scrive chi cambia la password ( form account, reset password ); un badge
+-- emesso prima del cambio non vale più ( _src/_config/_210.auth.php )
 --
 -- NOTA la password si salva con password_hash() ( passwordHash() in _src/_lib/_cryptography.tools.php ); i vecchi hash MD5
 -- restano validi e vengono ricalcolati al primo login riuscito
@@ -280,6 +282,11 @@ CREATE TABLE IF NOT EXISTS `anagrafica` (                     --
   `token` char(255) DEFAULT NULL,                             -- token
   `se_importata` tinyint(1) DEFAULT NULL,                     -- flag per importazione
   `se_stampa_privacy` tinyint(1) DEFAULT NULL,                -- flag per stampa privacy
+  `id_account_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account di inserimento
   `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account di aggiornamento
@@ -311,24 +318,36 @@ CREATE TABLE IF NOT EXISTS `anagrafica_categorie` (           --
 
 -- anagrafica_certificazioni
 -- tipologia: tabella gestita
--- rango: tabella principale
+-- rango: tabella di relazione
 -- struttura: tabella base
--- funzione: contiene i anagrafica certificazioni
+-- funzione: associa alle anagrafiche le certificazioni che possiedono
+--
+-- questa tabella registra le certificazioni possedute da un'anagrafica ( certificati medici, documenti
+-- d'identita', attestati, abilitazioni, ecc. ): il tipo sta in certificazioni, qui ci sono il numero del documento
+-- ( codice ), chi l'ha rilasciato ( id_emittente ), le date di emissione e di scadenza; la scadenza serve per i
+-- controlli e gli avvisi sui certificati in scadenza; le scansioni si collegano tramite
+-- file.id_anagrafica_certificazioni; e' gemella di valutazioni_certificazioni
+--
+-- NOTA la terna ( id_anagrafica, id_certificazione, codice ) e' unica, ma codice puo' essere NULL e in quel
+-- caso l'unicita' non vale: un rinnovo senza numero non viene scartato
+-- NOTA id_emittente e' l'anagrafica dell'ente o del professionista che ha rilasciato la certificazione ( ente,
+-- scuola, medico... ); se l'emittente viene cancellato la certificazione resta, senza emittente
 --
 CREATE TABLE IF NOT EXISTS `anagrafica_certificazioni` (
-  `id` bigint(20) NOT NULL,
-  `id_anagrafica` bigint(20) DEFAULT NULL,
-  `id_certificazione` bigint(20) DEFAULT NULL,
-  `id_emittente` bigint(20) DEFAULT NULL,
-  `nome` char(255) DEFAULT NULL,
-  `codice` char(32) DEFAULT NULL,
-  `data_emissione` date DEFAULT NULL,
-  `data_scadenza` date DEFAULT NULL,
-  `note` text DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_anagrafica` bigint(20) DEFAULT NULL,                      -- chiave esterna per l'anagrafica che possiede la certificazione
+  `id_certificazione` bigint(20) DEFAULT NULL,                  -- chiave esterna per il tipo di certificazione
+  `id_emittente` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'anagrafica che ha rilasciato la certificazione
+  `nome` char(255) DEFAULT NULL,                                -- nome o descrizione del documento
+  `codice` char(32) DEFAULT NULL,                               -- numero del documento
+  `data_emissione` date DEFAULT NULL,                           -- data di emissione
+  `data_scadenza` date DEFAULT NULL,                            -- data di scadenza
+  `note` text DEFAULT NULL,                                     -- note
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000000700
@@ -533,6 +552,11 @@ CREATE TABLE IF NOT EXISTS `annunci` (
   `data_fine_validita` date DEFAULT NULL,
   `ora_fine_validita` time DEFAULT NULL,
   `note_fine_validita` text DEFAULT NULL,
+  `id_account_proprietario` bigint(20) DEFAULT NULL,
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,
+  `id_diritto_altri` bigint(20) DEFAULT NULL,
   `id_account_inserimento` bigint(20) DEFAULT NULL,
   `timestamp_inserimento` int(11) DEFAULT NULL,
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,
@@ -613,6 +637,11 @@ CREATE TABLE IF NOT EXISTS `articoli` (
   `note_codifica` text DEFAULT NULL,
   `data_archiviazione` date DEFAULT NULL,
   `note_archiviazione` text DEFAULT NULL,
+  `id_account_proprietario` bigint(20) DEFAULT NULL,
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,
+  `id_diritto_altri` bigint(20) DEFAULT NULL,
   `id_account_inserimento` bigint(20) DEFAULT NULL,
   `timestamp_inserimento` int(11) DEFAULT NULL,
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,
@@ -662,33 +691,47 @@ CREATE TABLE IF NOT EXISTS `articoli_caratteristiche` (
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella ricorsiva
--- funzione: contiene gli asset, cioè gli oggetti fisici o logici gestiti o catalogati tramite il framework
+-- funzione: contiene gli asset, cioè i beni fisici o logici gestiti o catalogati tramite il framework
 -- entità: questa tabella corrisponde all'entità asset
 --
--- questa tabella descrive in astratto oggetti di vario tipo ( cespiti, macchinari, attrezzature... ) che possono essere
--- utilizzati, gestiti o anche semplicemente catalogati tramite il framework; il tipo di oggetto lo dice id_tipologia, che
--- punta a tipologie_asset; la tabella è ricorsiva perché un asset può contenerne altri ( ad esempio un modulo di un
--- macchinario ), e id_genitore punta all'asset che lo contiene
+-- questa tabella descrive in astratto oggetti di vario tipo ( cespiti, macchinari, attrezzature, veicoli... ) che possono
+-- essere utilizzati, gestiti o anche semplicemente catalogati tramite il framework; il tipo di oggetto lo dice id_tipologia,
+-- che punta a tipologie_asset; la tabella è ricorsiva perché un asset può contenerne altri ( ad esempio un modulo di un
+-- macchinario, o l'attrezzo montato su un muletto ), e id_genitore punta all'asset che lo contiene. Le classi di beni
+-- ( veicoli, macchine... ) non hanno una tabella loro: sono rami di tipologie_asset con il flag di classe sulla radice
+-- ( se_veicoli ), e il modulo di una classe legge la sua vista virtuale ( veicoli_view per VE000.veicoli ) e scrive qui
 --
--- NOTA hostname e ip_address servono per gli asset informatici e per le macchine collegate in rete; cespite è il codice
--- che l'asset ha nel registro dei beni ammortizzabili, quando ne fa parte
+-- NOTA hostname e ip_address servono per gli asset informatici e per le macchine collegate in rete, targa per i veicoli;
+-- cespite è il codice che l'asset ha nel registro dei beni ammortizzabili, quando ne fa parte
+-- NOTA id_produttore e modello dicono chi ha fabbricato il bene e quale modello è, come id_produttore di prodotti e
+-- matricole; i veicoli li hanno presi da qui quando la tabella veicoli è confluita in asset ( canone, riga 236 )
 --
 CREATE TABLE IF NOT EXISTS `asset` (                            --
-  `id` bigint(20) NOT NULL,                                        -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                           -- chiave esterna per l'asset che contiene questo
-  `id_tipologia` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia di asset
-  `id_condizione` bigint(20) DEFAULT NULL,                         -- chiave esterna per la condizione dell'asset
-  `codice` char(32) DEFAULT NULL,                               -- codice dell'asset
-  `nome` char(128) DEFAULT NULL,                                -- nome dell'asset
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'asset che contiene questo
+  `id_tipologia` bigint(20) DEFAULT NULL,                       -- chiave esterna per la tipologia di asset
+  `codice` char(32) DEFAULT NULL,                               -- codice dell'asset ( p.es. il numero di flotta di un veicolo )
+  `nome` char(255) DEFAULT NULL,                                -- nome dell'asset
+  `id_condizione` bigint(20) DEFAULT NULL,                      -- chiave esterna per la condizione dell'asset
+  `id_produttore` bigint(20) DEFAULT NULL,                      -- chiave esterna per l'anagrafica del produttore
+  `modello` char(255) DEFAULT NULL,                             -- modello dell'asset
+  `targa` char(16) DEFAULT NULL,                                -- targa, per i veicoli che ce l'hanno
   `hostname` char(128) DEFAULT NULL,                            -- hostname dell'asset
   `ip_address` char(32) DEFAULT NULL,                           -- indirizzo IP dell'asset
   `cespite` char(32) DEFAULT NULL,                              -- codice cespite dell'asset
   `note` text DEFAULT NULL,                                     -- note sull'asset
-  `id_account_inserimento` bigint(20) DEFAULT NULL,                -- chiave esterna per l'account che ha inserito l'asset
+  `data_archiviazione` date DEFAULT NULL,                       -- data di archiviazione
+  `note_archiviazione` text DEFAULT NULL,                       -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito l'asset
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha aggiornato l'asset
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato l'asset
   `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                          --
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000001800
 
@@ -766,10 +809,16 @@ CREATE TABLE IF NOT EXISTS `attivita` (                         --
   `ora_fine` time DEFAULT NULL,                                   -- ora di fine dell'attività
   `latitudine_ora_fine` decimal(11,7) DEFAULT NULL,               -- latitudine al momento della fine dell'attività
   `longitudine_ora_fine` decimal(11,7) DEFAULT NULL,              -- longitudine al momento della fine dell'attività
+  `note_fine` text DEFAULT NULL,                                  -- note sulla fine dell'attività ( distinte da note )
   `timestamp_calcolo_sostituti` int(11) DEFAULT NULL,             -- timestamp dell'ultimo calcolo dei sostituti
   `id_account_archiviazione` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha archiviato l'attività
   `data_archiviazione` date DEFAULT NULL,                         -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                         -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito l'attività
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato l'attività
@@ -796,6 +845,34 @@ CREATE TABLE IF NOT EXISTS `attivita_asset` (                   --
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato l'associazione
   `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
+
+-- | 010000002000
+
+-- attivita_matricole
+-- tipologia: tabella gestita
+-- rango: tabella di relazione
+-- struttura: tabella base
+-- funzione: collega un'attivita' ai singoli pezzi con matricola che vi hanno un ruolo
+--
+-- questa tabella collega un'attivita' ai singoli pezzi con matricola che vi hanno un ruolo ( ruoli_matricole ), che
+-- possono essere piu' d'uno: l'attrezzatura usata, il prodotto realizzato o consegnato; il pezzo su cui si svolge
+-- l'attivita', che e' uno solo, sta invece in attivita.id_matricola, come per attivita_asset e attivita.id_asset
+--
+-- NOTA la chiave unica e' ( id_attivita, id_matricola, id_ruolo ): lo stesso pezzo puo' avere piu' ruoli; le note
+-- precisano il ruolo nel caso specifico
+--
+CREATE TABLE IF NOT EXISTS `attivita_matricole` (               --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_attivita` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'attivita'
+  `id_matricola` bigint(20) DEFAULT NULL,                       -- chiave esterna per la matricola
+  `id_ruolo` bigint(20) DEFAULT NULL,                           -- chiave esterna per il ruolo ( ruoli_matricole )
+  `note` text DEFAULT NULL,                                     -- note che precisano il ruolo
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000002100
@@ -891,6 +968,11 @@ CREATE TABLE IF NOT EXISTS `badge` (                            --
   `id_contratto` bigint(20) DEFAULT NULL,                         -- chiave esterna per il contratto a cui è associato il badge
   `rfid` char(32) DEFAULT NULL,                                   -- codice RFID del badge, unico
   `note` text DEFAULT NULL,                                       -- note
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -1001,6 +1083,34 @@ CREATE TABLE IF NOT EXISTS `banner_zone` (                      --
   `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp dell'ultimo aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
+-- | 010000002650
+
+-- barcode
+-- tipologia: tabella gestita
+-- rango: tabella secondaria
+-- struttura: tabella base
+-- funzione: contiene i codici a barre di articoli e prodotti, ciascuno con la quantità e l'unità di misura che rappresenta
+--
+-- un articolo o un prodotto può avere più barcode ( il pezzo singolo, la scatola da 6, il cartone da 24 ), anche più
+-- d'uno per la stessa quantità: chi legge il barcode sa cosa ha in mano e quanto
+--
+-- NOTA il barcode è unico su tutta la tabella; la riga si lega a un articolo o a un prodotto, mai a tutti e due
+-- ( lo garantiscono form, importatore e app: MariaDB 11 non accetta il CHECK, errore 1901 )
+--
+CREATE TABLE IF NOT EXISTS `barcode` (                          --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_articolo` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'articolo
+  `id_prodotto` bigint(20) DEFAULT NULL,                          -- chiave esterna per il prodotto
+  `barcode` char(64) NOT NULL,                                    -- codice a barre
+  `id_udm` bigint(20) DEFAULT NULL,                               -- chiave esterna per l'unità di misura della quantità
+  `quantita` int(11) NOT NULL,                                    -- quantità rappresentata dal barcode
+  `note` text DEFAULT NULL,                                       -- note
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp dell'ultimo aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
+
 -- | 010000002700
 
 -- campagne
@@ -1041,6 +1151,11 @@ CREATE TABLE IF NOT EXISTS `campagne` (                         --
   `utm_content` char(128) DEFAULT NULL,                           -- UTM content
   `data_inizio` date DEFAULT NULL,                                -- data di inizio della campagna
   `data_fine` date DEFAULT NULL,                                  -- data di fine della campagna
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -1078,6 +1193,7 @@ CREATE TABLE IF NOT EXISTS `caratteristiche` (                  --
   `se_edifici` tinyint(1) DEFAULT NULL,                           -- flag per le caratteristiche assegnabili agli edifici
   `se_indirizzi` tinyint(1) DEFAULT NULL,                         -- flag per le caratteristiche assegnabili agli indirizzi
   `se_vani` tinyint(1) DEFAULT NULL,                            -- flag per le caratteristiche assegnabili ai vani
+  `se_valutazioni` tinyint(1) DEFAULT NULL,                     -- flag per le caratteristiche assegnabili alle valutazioni
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -1709,6 +1825,11 @@ CREATE TABLE IF NOT EXISTS `chiavi` (                             --
   `nome` char(255) DEFAULT NULL,                                  -- nome descrittivo della chiave
   `id_licenza` bigint(20) DEFAULT NULL,                           -- licenza a cui appartiene la chiave
   `seriale` char(32) DEFAULT NULL,                                -- seriale legato alla chiave
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -1760,6 +1881,7 @@ CREATE TABLE IF NOT EXISTS `colli` (                          --
   `id_tipologia` bigint(20) DEFAULT NULL,                     -- tipologia del collo ( container, pallet, scatola )
   `ordine` int(11) DEFAULT NULL,                              -- posizione fra i colli dello stesso genitore
   `codice` char(32) DEFAULT NULL,                             -- codice parlante del collo, p.es. stampato sull'etichetta
+  `sscc` char(18) DEFAULT NULL,                               -- SSCC GS1 del collo ( p.es. del bancale ), facoltativo
   `nome` char(255) DEFAULT NULL,                              -- nome del collo, a uso interno
   `id_anagrafica` bigint(20) DEFAULT NULL,                    -- anagrafica a cui il collo è riferito
   `id_documento` bigint(20) DEFAULT NULL,                     -- documento di trasporto che accompagna il collo
@@ -1790,20 +1912,29 @@ CREATE TABLE IF NOT EXISTS `colli` (                          --
 -- | 010000005100
 
 -- colori
--- tipologia: tabella standard
+-- tipologia: tabella assistita
 -- rango: tabella principale
 -- struttura: tabella ricorsiva
--- funzione: contiene i colori
+-- funzione: contiene i colori, descritti secondo più codifiche e organizzati per famiglie
 --
--- i colori, descritti secondo più codifiche ( esadecimale, RGB, RAL, Pantone, CMYK ) e organizzati ad albero: un
--- colore può avere come figli le sue varianti. È un classificatore, quindi fra fratelli il colore si identifica col
--- nome. Serve soprattutto come variante degli articoli ( articoli.id_colore ), e per associare un colore ad altri
--- oggetti, p.es. ai contenuti o in vista di grafici e infografiche.
+-- i colori, descritti secondo più codifiche ( esadecimale, RGB, RAL, Pantone, CMYK ) e organizzati ad albero: le radici
+-- sono le famiglie di colore, e sotto ognuna stanno i colori che le appartengono e le loro varianti. È un classificatore,
+-- quindi fra fratelli il colore si identifica col nome. Serve soprattutto come variante degli articoli ( articoli.id_colore ),
+-- e per associare un colore ad altri oggetti, p.es. ai contenuti o in vista di grafici e infografiche; il 050 carica a id
+-- fissi le undici famiglie, i 141 colori con nome di CSS Color 4 e tre RAL, che l'utente può modificare o eliminare, e
+-- accanto a quelli l'utente aggiunge i suoi
+--
+-- NOTA codice_css è la parola chiave del colore in CSS Color 4 ( W3C, named colors ), che ne fissa l'hex; le grafie con
+-- grey ( grey, darkgrey… ) sono sinonimi di quelle con gray e non hanno una riga loro; i nomi italiani e il raggruppamento
+-- in famiglie sono una convenzione del framework, perché lo standard elenca i colori in ordine alfabetico
+-- NOTA RAL e Pantone non pubblicano un hex normativo: per i colori RAL l'hex è un'approssimazione, e l'elenco Pantone non
+-- si distribuisce; c, m, y e k restano vuoti nel 050 perché la conversione da RGB dipende dal processo di stampa
 -- NOTA css serve per i colori che non si riducono a una tinta ( p.es. un effetto carbonio ) e può stare da solo
 CREATE TABLE IF NOT EXISTS `colori` (                         --
   `id` bigint(20) NOT NULL,                                   -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                      -- colore di cui questo è una variante
+  `id_genitore` bigint(20) DEFAULT NULL,                      -- famiglia o colore di cui questo è una variante
   `nome` char(255) DEFAULT NULL,                              -- nome del colore, unico fra i fratelli
+  `codice_css` char(32) DEFAULT NULL,                         -- parola chiave del colore in CSS Color 4
   `hex` char(8) DEFAULT NULL,                                 -- colore in esadecimale
   `r` int(3) DEFAULT NULL,                                    -- componente rossa in RGB
   `g` int(3) DEFAULT NULL,                                    -- componente verde in RGB
@@ -1814,7 +1945,11 @@ CREATE TABLE IF NOT EXISTS `colori` (                         --
   `m` decimal(5,2) DEFAULT NULL,                              -- componente magenta in CMYK
   `y` decimal(5,2) DEFAULT NULL,                              -- componente gialla in CMYK
   `k` decimal(5,2) DEFAULT NULL,                              -- componente nera in CMYK
-  `css` text DEFAULT NULL                                     -- dichiarazioni CSS, per i colori che non sono una tinta sola
+  `css` text DEFAULT NULL,                                    -- dichiarazioni CSS, per i colori che non sono una tinta sola
+  `id_account_inserimento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000005300
@@ -2009,6 +2144,11 @@ CREATE TABLE IF NOT EXISTS `contatti` (
   `id_account_archiviazione` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha archiviato il contatto
   `data_archiviazione` date DEFAULT NULL,                       -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                       -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
@@ -2159,6 +2299,11 @@ CREATE TABLE IF NOT EXISTS `contratti` (
   `id_account_archiviazione` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha archiviato il contratto
   `data_archiviazione` date DEFAULT NULL,                       -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                       -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
@@ -2211,6 +2356,11 @@ CREATE TABLE IF NOT EXISTS `conversazioni` (
   `note` text DEFAULT NULL,                                     -- note sulla conversazione
   `timestamp_apertura` int(11) DEFAULT NULL,                    -- timestamp di apertura della conversazione
   `timestamp_chiusura` int(11) DEFAULT NULL,                    -- timestamp di chiusura della conversazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento della riga
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
@@ -2324,6 +2474,11 @@ CREATE TABLE IF NOT EXISTS `corrispondenza` (                 --
   `note_elaborazione` text DEFAULT NULL,                      -- note sull'ultima elaborazione
   `timestamp_gestione` int(11) DEFAULT NULL,                  -- timestamp dell'ultima gestione
   `note_gestione` text DEFAULT NULL,                          -- note sull'ultima gestione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,          -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,           -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,          -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                 -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,           -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- account che ha aggiornato la riga per ultimo
@@ -2486,8 +2641,7 @@ CREATE TABLE IF NOT EXISTS `coupon_listini` (
 --
 -- questa tabella elenca i marchi per i quali e' valido un coupon, cioe' limita il coupon ai prodotti di quei marchi;
 -- e' una delle tabelle di applicazione del coupon ( con coupon_articoli, coupon_prodotti e coupon_categorie_prodotti )
--- e, come tutte le tabelle coupon_*, va affiancata dalla sua gemella negli sconti ( sconti_marchi, che il canone non
--- ha ancora ). Nel framework latest nessuna parte la legge; in oldstable la legge calcolaCoupon() del modulo prodotti,
+-- e, come tutte le tabelle coupon_*, ha la sua gemella negli sconti ( sconti_marchi, dal 29/10/2026 ). Nel framework latest nessuna parte la legge; in oldstable la legge calcolaCoupon() del modulo prodotti,
 -- come ultimo controllo dopo articolo, prodotto e categoria.
 --
 CREATE TABLE IF NOT EXISTS `coupon_marchi` (
@@ -2511,8 +2665,8 @@ CREATE TABLE IF NOT EXISTS `coupon_marchi` (
 --
 -- questa tabella elenca i prodotti per i quali e' valido un coupon, cioe' limita il coupon agli articoli di quei
 -- prodotti; e' una delle tabelle di applicazione del coupon ( con coupon_articoli, coupon_categorie_prodotti e
--- coupon_marchi ) e, come tutte le tabelle coupon_*, va affiancata dalla sua gemella negli sconti ( sconti_prodotti,
--- che il canone non ha ancora ). Nel framework latest nessuna parte la legge; in oldstable la legge calcolaCoupon()
+-- coupon_marchi ) e, come tutte le tabelle coupon_*, ha la sua gemella negli sconti ( sconti_prodotti, dal
+-- 29/10/2026 ). Nel framework latest nessuna parte la legge; in oldstable la legge calcolaCoupon()
 -- del modulo prodotti, come secondo controllo dopo l'articolo.
 --
 CREATE TABLE IF NOT EXISTS `coupon_prodotti` (
@@ -2555,6 +2709,11 @@ CREATE TABLE IF NOT EXISTS `crediti` (
   `quantita` decimal(9,2) DEFAULT NULL,                         -- quantita' di crediti movimentata
   `note` text DEFAULT NULL,                                     -- note sul movimento
   `data` date DEFAULT NULL,                                     -- data del movimento
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
@@ -2592,6 +2751,26 @@ CREATE TABLE IF NOT EXISTS `dichiarazioni_intento` (
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
   `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- | 010000008970
+
+-- diritti
+-- tipologia: tabella standard
+-- rango: tabella secondaria
+-- struttura: tabella base
+-- funzione: contiene la scala dei diritti di riga
+--
+-- la scala dei diritti che un account ha su una riga delle tabelle coi diritti stile Linux: nessuno, lettura, scrittura e
+-- completo, che vuol dire anche cancellare la riga e cambiarne i diritti. Ogni riga di quelle tabelle porta il diritto del
+-- proprietario ( id_diritto_proprietario ), dei membri del gruppo proprietario ( id_diritto_gruppo ) e degli altri account
+-- che hanno il permesso sulla tabella ( id_diritto_altri ). La scala vive nel codice, in $cf['auth']['rights'] di
+-- _200.auth.php, con le azioni che ogni livello concede: questa tabella la rispecchia, e diritti_view la integra per nome
+-- come gruppi_view fa con $cf['auth']['groups'], così il framework funziona anche senza database.
+-- NOTA i nomi restano quelli del codice: è il nome, non l'id, che lega la riga al livello ( punto 6 del canone, 12/11/2026 )
+CREATE TABLE IF NOT EXISTS `diritti` (                        --
+  `id` bigint(20) NOT NULL,                                   -- chiave primaria
+  `nome` char(255) DEFAULT NULL                               -- nome del livello, uguale alla sua chiave in $cf['auth']['rights']
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000009000
 
@@ -2635,7 +2814,7 @@ CREATE TABLE IF NOT EXISTS `disponibilita` (                  --
 --   data_consegna, token
 -- - commercio: id_coupon, id_carrello, id_carrelli_articoli
 -- - magazzino: id_mastro_provenienza, id_mastro_destinazione
--- - trasporto: id_causale, id_trasportatore, porto
+-- - trasporto: id_causale, id_trasportatore, porto, numero_colli, numero_pallet
 -- - collegamenti: id_pianificazione, id_progetto
 -- - note: note, note_consegna, note_cliente
 -- - chiusura: timestamp_chiusura, note_chiusura
@@ -2660,6 +2839,7 @@ CREATE TABLE IF NOT EXISTS `documenti` (                        --
   `id_referente_emittente` bigint(20) DEFAULT NULL,               -- chiave esterna per il referente dell'anagrafica emittente
   `id_sede_emittente` bigint(20) DEFAULT NULL,                    -- chiave esterna per la sede dell'anagrafica emittente
   `id_destinatario` bigint(20) DEFAULT NULL,                      -- chiave esterna per l'anagrafica destinataria
+  `destinatario` text DEFAULT NULL,                               -- destinatario in testo libero, se non è in anagrafica
   `id_sede_destinatario` bigint(20) DEFAULT NULL,                 -- chiave esterna per la sede dell'anagrafica destinataria
   `id_destinatario_spedizione` bigint(20) DEFAULT NULL,           -- chiave esterna per l'anagrafica destinataria della spedizione
   `id_sede_destinatario_spedizione` bigint(20) DEFAULT NULL,      -- chiave esterna per la sede della spedizione
@@ -2687,16 +2867,29 @@ CREATE TABLE IF NOT EXISTS `documenti` (                        --
   `id_causale` bigint(20) DEFAULT NULL,                           -- chiave esterna per la causale del trasporto
   `id_trasportatore` bigint(20) DEFAULT NULL,                     -- chiave esterna per l'anagrafica del trasportatore
   `porto` enum('franco','assegnato','-') DEFAULT NULL,            -- porto del trasporto
+  `numero_colli` int(11) DEFAULT NULL,                            -- numero dei colli, totale dichiarato indipendente dai colli censiti
+  `numero_pallet` int(11) DEFAULT NULL,                           -- numero dei pallet, totale dichiarato indipendente dai colli censiti
   `id_pianificazione` bigint(20) DEFAULT NULL,                    -- chiave esterna per la pianificazione che ha generato il documento
   `id_progetto` bigint(20) DEFAULT NULL,                          -- chiave esterna per il progetto collegato al documento
   `note` text DEFAULT NULL,                                       -- note sul documento
   `note_consegna` text DEFAULT NULL,                              -- note sulla consegna
   `note_cliente` text DEFAULT NULL,                               -- note per il cliente
+  `data_fine_validita` date DEFAULT NULL,                         -- data di fine validità del documento
+  `note_fine_validita` text DEFAULT NULL,                         -- note sulla validità del documento
+  `note_pagamento` text DEFAULT NULL,                             -- note sulle condizioni di pagamento
+  `note_installazione` text DEFAULT NULL,                         -- note sull'installazione e la messa in funzione
+  `note_garanzia` text DEFAULT NULL,                              -- note sulla garanzia
+  `note_fiscali` text DEFAULT NULL,                               -- note sugli oneri fiscali
   `timestamp_chiusura` int(11) DEFAULT NULL,                      -- timestamp di chiusura del documento
   `note_chiusura` text DEFAULT NULL,                              -- note di chiusura
   `id_account_archiviazione` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha archiviato il documento
   `data_archiviazione` date DEFAULT NULL,                         -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                         -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito il documento
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato il documento
@@ -2716,7 +2909,7 @@ CREATE TABLE IF NOT EXISTS `documenti` (                        --
 -- quindi ogni modifica a questa tabella va valutata dal punto di vista di tutti i moduli che la leggono
 --
 -- le colonne sono raggruppate per funzione, nell'ordine in cui compaiono:
--- - testata: id_genitore, id_tipologia, id_tipologia_documento, ordine, codice, nome
+-- - testata: id_genitore, id_tipologia, id_tipologia_documento, id_caratteristica, ordine, codice, nome
 -- - documenti: id_documento, data, id_missione, id_packing_list
 -- - anagrafiche: id_emittente, id_destinatario
 -- - articolo: id_articolo, id_prodotto, id_lotto, id_matricola, id_udm, quantita_prevista, quantita
@@ -2726,6 +2919,7 @@ CREATE TABLE IF NOT EXISTS `documenti` (                        --
 -- - collegamenti: id_reparto, id_progetto, id_todo, id_attivita, id_pianificazione, id_immobile
 -- - testo: specifiche, note
 -- - consegna: data_consegna, note_consegna
+-- - chiusura: timestamp_chiusura, note_chiusura
 -- - audit
 --
 -- NOTA il movimento lo fa la riga: i mastri di provenienza e di destinazione della testata del documento sono solo il
@@ -2745,6 +2939,14 @@ CREATE TABLE IF NOT EXISTS `documenti` (                        --
 -- e se_evasione della loro tipologia; un prodotto può essere evaso da articoli di taglio diverso, convertendo peso e
 -- unità di misura ( vedi __report_evasione_righe_ordini__ )
 --
+-- NOTA la chiusura non è l'evasione: l'evasione dice cosa è arrivato, la chiusura dice che dalla riga non ci si
+-- aspetta altro, anche se è arrivato meno dell'ordinato o se lo decide un sistema esterno; serve a togliere dalle liste
+-- di lavoro le righe chiuse di un documento ancora aperto, che non si possono cancellare perché hanno righe figlie
+--
+-- NOTA id_caratteristica è un secondo livello di raggruppamento sotto id_genitore: vale per le righe figlie di una
+-- riga di raggruppamento, e dice per quale caratteristica sono alternative fra loro ( "all'interno di questo gruppo
+-- le alternative per questa caratteristica sono..." )
+--
 -- NOTA la chiave esterna id_documento è ON DELETE NO ACTION ON UPDATE CASCADE: un documento si cancella solo dopo
 -- averne tolto le righe, cosa che fanno i controller ricalcolando la giacenza
 --
@@ -2753,6 +2955,7 @@ CREATE TABLE IF NOT EXISTS `documenti_articoli` (               --
   `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la riga genitore ( raggruppamento, dettaglio o evasione )
   `id_tipologia` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia della riga ( tipologie_documenti_articoli )
   `id_tipologia_documento` bigint(20) DEFAULT NULL,               -- chiave esterna per il tipo di documento atteso dalla riga, fino al 2026-09-15 si chiamava id_tipologia
+  `id_caratteristica` bigint(20) DEFAULT NULL,                    -- chiave esterna per la caratteristica per cui la riga è alternativa nel suo raggruppamento
   `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
   `codice` char(32) DEFAULT NULL,                                 -- codice della riga
   `nome` char(255) DEFAULT NULL,                                  -- descrizione della riga
@@ -2797,6 +3000,8 @@ CREATE TABLE IF NOT EXISTS `documenti_articoli` (               --
   `note` text DEFAULT NULL,                                       -- note sulla riga
   `data_consegna` date DEFAULT NULL,                              -- data di consegna
   `note_consegna` text DEFAULT NULL,                              -- note sulla consegna
+  `timestamp_chiusura` int(11) DEFAULT NULL,                      -- timestamp di chiusura della riga
+  `note_chiusura` text DEFAULT NULL,                              -- note di chiusura della riga
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la riga
@@ -2891,6 +3096,11 @@ CREATE TABLE IF NOT EXISTS `edifici` (                          --
   `id_indirizzo` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'indirizzo dell'edificio
   `piani` int(11) DEFAULT NULL,                                 -- numero di piani
   `note` text DEFAULT NULL,                                     -- note sull'edificio
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito l'edificio
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato l'edificio
@@ -2993,6 +3203,7 @@ CREATE TABLE IF NOT EXISTS `file` (                             --
   `id_immobile` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'immobile descritto
   `id_mailing` bigint(20) DEFAULT NULL,                           -- chiave esterna per la mailing descritta
   `id_documento` bigint(20) DEFAULT NULL,                         -- chiave esterna per il documento descritto
+  `id_documenti_articoli` bigint(20) DEFAULT NULL,                -- chiave esterna per la riga di documento descritta
   `id_pagina` bigint(20) DEFAULT NULL,                            -- chiave esterna per la pagina descritta
   `id_categoria_prodotti` bigint(20) DEFAULT NULL,                -- chiave esterna per la categoria prodotti descritta
   `id_marchio` bigint(20) DEFAULT NULL,                           -- chiave esterna per il marchio descritto
@@ -3057,6 +3268,41 @@ CREATE TABLE IF NOT EXISTS `formati_tipologie_corrispondenza` (--
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- account che ha aggiornato la riga per ultimo
   `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp dell'ultimo aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+
+-- | 010000015120
+
+-- funnel
+-- tipologia: tabella gestita
+-- rango: tabella principale
+-- struttura: tabella base
+-- funzione: contiene i funnel, cioe' i percorsi fatti di step
+--
+-- un funnel e' un percorso fatto di step ( step.id_funnel ): una sequenza di vendita, l'iscrizione a una newsletter,
+-- una procedura da far eseguire, un gioco a livelli; i passaggi fra gli step stanno in relazioni_step e possono
+-- portare anche negli step di un altro funnel ( la landing con "prenota ora" e "iscriviti alla newsletter" porta
+-- nei funnel prenotazioni e newsletter ); il punto d'ingresso del funnel e' il suo primo step nell'ordine
+--
+-- un funnel puo' appartenere a una campagna ( id_campagna ), ma non e' obbligatorio: lo stesso funnel puo' essere
+-- raggiunto dagli step di piu' campagne
+--
+-- NOTA il funnel non e' ricorsivo: la struttura del percorso la danno gli step e i loro passaggi ( decisione del
+-- 29/10/2026, riga 186 )
+--
+CREATE TABLE IF NOT EXISTS `funnel` (                           --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `nome` char(255) DEFAULT NULL,                                -- nome del funnel
+  `id_campagna` bigint(20) DEFAULT NULL,                        -- chiave esterna per la campagna a cui appartiene il funnel
+  `note` text DEFAULT NULL,                                     -- note sul funnel
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000015150
 
@@ -3190,7 +3436,9 @@ CREATE TABLE IF NOT EXISTS `immagini` (                         --
   `id_video` bigint(20) DEFAULT NULL,                             -- chiave esterna per il video descritto
   `id_vano` bigint(20) DEFAULT NULL,                            -- chiave esterna per il vano descritto
   `id_ruolo` bigint(20) DEFAULT NULL,                             -- chiave esterna per il ruolo dell'immagine
-  `token` char(128) DEFAULT NULL,                                 -- token per il lock dell'immagine durante lo scalamento
+  `token` char(128) DEFAULT NULL,                                 -- token di lock del task di scalamento, o stato NON_SCALABILE / TROPPI_TENTATIVI
+  `tentativi` int(11) DEFAULT 0,                                  -- giri di scalamento abbandonati a metà
+  `timestamp_elaborazione` int(11) DEFAULT NULL,                  -- timestamp della marcatura con il token
   `path` char(255) DEFAULT NULL,                                  -- percorso dell'immagine
   `path_alternativo` char(255) DEFAULT NULL,                      -- percorso alternativo dell'immagine
   `orientamento` enum('L','P','S') DEFAULT NULL,                  -- orientamento: L=landscape, P=portrait, S=square
@@ -3236,6 +3484,11 @@ CREATE TABLE IF NOT EXISTS `immobili` (                         --
   `catasto_superficie` char(255) DEFAULT NULL,                  -- superficie catastale
   `catasto_rendita` char(255) DEFAULT NULL,                     -- rendita catastale
   `note` text DEFAULT NULL,                                     -- note sull'immobile
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
@@ -3331,6 +3584,11 @@ CREATE TABLE IF NOT EXISTS `indirizzi` (
   `timestamp_geolocalizzazione` int(11) DEFAULT NULL,         -- timestamp dell'ultima geolocalizzazione
   `note_geolocalizzazione` text DEFAULT NULL,                 -- note sulla geolocalizzazione dell'indirizzo
   `id_zona` bigint(20) DEFAULT NULL,                          -- chiave esterna per la zona, assegnata dal CAP ( zone_cap )
+  `id_account_proprietario` bigint(20) DEFAULT NULL,          -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,           -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,          -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                 -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha inserito l'indirizzo
   `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- chiave esterna per l'account che ha aggiornato l'indirizzo
@@ -3492,6 +3750,11 @@ CREATE TABLE IF NOT EXISTS `liste` (                            --
   `codice` char(32) DEFAULT NULL,                               -- codice della lista
   `nome` char(255) DEFAULT NULL,                                -- nome della lista
   `note` text DEFAULT NULL,                                     -- note sulla lista
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
@@ -3629,12 +3892,18 @@ CREATE TABLE IF NOT EXISTS `listini_zone` (                     --
 CREATE TABLE IF NOT EXISTS `lotti` (                            --
   `id` bigint(20) NOT NULL,                                     -- chiave primaria
   `codice` char(32) DEFAULT NULL,                               -- codice del lotto assegnato dal produttore, unico per articolo
+  `dds` char(64) DEFAULT NULL,                                  -- codice DDS ( EUDR ) del fornitore per il lotto, se presente
   `nome` char(255) DEFAULT NULL,                                -- nome del lotto
   `id_articolo` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'articolo del lotto
   `id_produttore` bigint(20) DEFAULT NULL,                      -- chiave esterna per l'anagrafica del produttore, se diverso da quello del prodotto
   `note` text DEFAULT NULL,                                     -- note sul lotto
   `data_produzione` date DEFAULT NULL,                          -- data di produzione o di confezionamento del lotto
   `data_scadenza` date DEFAULT NULL,                            -- data di scadenza del lotto
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito il lotto
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato il lotto
@@ -3672,6 +3941,11 @@ CREATE TABLE IF NOT EXISTS `luoghi` (                           --
   `id_vano` bigint(20) DEFAULT NULL,                            -- chiave esterna per il vano dove si trova il luogo
   `url` char(255) DEFAULT NULL,                                 -- link del luogo virtuale
   `note` text DEFAULT NULL,                                     -- note sul luogo
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito il luogo
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato il luogo
@@ -3917,6 +4191,11 @@ CREATE TABLE IF NOT EXISTS `mailing` (                        --
   `nome` char(255) DEFAULT NULL,                              -- nome del mailing
   `note` text DEFAULT NULL,                                   -- note sul mailing
   `timestamp_invio` int(11) DEFAULT NULL,                     -- timestamp dell'invio previsto
+  `id_account_proprietario` bigint(20) DEFAULT NULL,          -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,           -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,          -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                 -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- chiave esterna per l'account che ha aggiornato la riga
@@ -4014,6 +4293,11 @@ CREATE TABLE IF NOT EXISTS `marchi` (                             --
   `id_pagina` bigint(20) DEFAULT NULL,                            -- chiave esterna per la pagina genitore nell'albero del sito
   `data_archiviazione` date DEFAULT NULL,                         -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                         -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -4095,6 +4379,11 @@ CREATE TABLE IF NOT EXISTS `mastri` (                           --
   `note` text DEFAULT NULL,                                     -- note sul mastro
   `data_archiviazione` date DEFAULT NULL,                       -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                       -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito il mastro
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato il mastro
@@ -4139,6 +4428,35 @@ CREATE TABLE IF NOT EXISTS `mastri_articoli` (                  --
   `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
+-- | 010000020750
+
+-- mastri_tipologie_asset
+-- tipologia: tabella gestita
+-- rango: tabella di relazione
+-- struttura: tabella base
+-- funzione: contiene la relazione molti a molti tra mastri e tipologie di asset
+--
+-- questa tabella dice con quali tipi di mezzo si raggiunge un mastro di magazzino ( p.es. una collocazione servita
+-- dal macchinino o dalla gabbia ): associa a un mastro una TIPOLOGIA di asset, di solito un ramo di veicoli
+-- ( se_veicoli ), non un asset; la leggono la scheda veicoli dei magazzini e i report di giacenza, per dire con che
+-- mezzi si arriva a una collocazione. Una coppia mastro / tipologia compare una volta sola. Sostituisce
+-- mastri_tipologie_veicoli ( canone, riga 236 )
+-- NOTA qui id_tipologia non e' la tipologia della riga ma una chiave della relazione, verso l'unico classificatore
+-- che la tabella collega: per questo ha il nome generico, sta dopo ordine ed e' CASCADE, come id_categoria in
+-- coupon_categorie_prodotti e nelle tabelle *_categorie
+--
+CREATE TABLE IF NOT EXISTS `mastri_tipologie_asset` (           --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine della tipologia fra quelle del mastro
+  `id_mastro` bigint(20) DEFAULT NULL,                          -- chiave esterna per il mastro
+  `id_tipologia` bigint(20) DEFAULT NULL,                       -- chiave esterna per la tipologia di asset ( tipologie_asset )
+  `note` text DEFAULT NULL,                                     -- note sull'associazione
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito l'associazione
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato l'associazione
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+
 -- | 010000020800
 
 -- mastri_tipologie_veicoli
@@ -4154,6 +4472,9 @@ CREATE TABLE IF NOT EXISTS `mastri_articoli` (                  --
 -- NOTA qui id_tipologia non e' la tipologia della riga ma una chiave della relazione, verso l'unico classificatore
 -- che la tabella collega: per questo ha il nome generico, sta dopo ordine ed e' CASCADE, come id_categoria in
 -- coupon_categorie_prodotti e nelle tabelle *_categorie
+--
+-- NOTA esce dal canone ( riga 236, 11/11/2026 ): la sostituisce mastri_tipologie_asset, che punta a tipologie_asset; resta nei file base per i lettori legacy fino al punto 11, al
+-- punto 12 il travaso e il DROP
 --
 CREATE TABLE IF NOT EXISTS `mastri_tipologie_veicoli` (         --
   `id` bigint(20) NOT NULL,                                     -- chiave primaria
@@ -4199,6 +4520,11 @@ CREATE TABLE IF NOT EXISTS `matricole` (                        --
   `id_condizione` bigint(20) DEFAULT NULL,                      -- chiave esterna per la condizione del pezzo
   `note` text DEFAULT NULL,                                     -- note sulla matricola
   `data_scadenza` date DEFAULT NULL,                            -- data di scadenza del pezzo ( garanzia, revisione )
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la matricola
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la matricola
@@ -4513,6 +4839,11 @@ CREATE TABLE IF NOT EXISTS `notizie` (                            --
   `id_pagina` bigint(20) DEFAULT NULL,                            -- chiave esterna per la pagina genitore nell'albero del sito
   `data_archiviazione` date DEFAULT NULL,                         -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                         -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -4671,6 +5002,11 @@ CREATE TABLE IF NOT EXISTS `organizzazioni` (                   --
   `nome` char(255) DEFAULT NULL,                                -- nome del nodo ( reparto, ufficio, sede, ente )
   `id_anagrafica` bigint(20) DEFAULT NULL,                      -- chiave esterna per l'ente che il nodo rappresenta, se c'e'
   `note` text DEFAULT NULL,                                     -- note sul nodo
+  `id_account_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,                -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                      -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,                -- chiave esterna per l'account che ha inserito l'organizzazione
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha aggiornato l'organizzazione
@@ -4687,8 +5023,13 @@ CREATE TABLE IF NOT EXISTS `organizzazioni` (                   --
 --
 -- questa tabella contiene i pagamenti, con le informazioni principali
 --
+-- NOTA id_genitore lega le righe che nascono da un'altra e muoiono con lei ( le rate di un pagamento, le catture di
+-- un'autorizzazione online, le differenze cambio e le rettifiche di chiusura ); due movimenti autonomi collegati
+-- stanno invece in relazioni_pagamenti ( decisione del 23/10/2026, riga 152 )
+--
 CREATE TABLE IF NOT EXISTS `pagamenti` (
   `id` bigint(20) NOT NULL,
+  `id_genitore` bigint(20) DEFAULT NULL,
   `id_tipologia` bigint(20) DEFAULT NULL,
   `codice` char(32) DEFAULT NULL,
   `id_modalita_pagamento` bigint(20) DEFAULT NULL,
@@ -4720,6 +5061,11 @@ CREATE TABLE IF NOT EXISTS `pagamenti` (
   `codice_pagamento` char(128) DEFAULT NULL,
   `status_pagamento` char(128) DEFAULT NULL,
   `importo_pagamento` decimal(16,5) DEFAULT NULL,
+  `id_account_proprietario` bigint(20) DEFAULT NULL,
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,
+  `id_diritto_altri` bigint(20) DEFAULT NULL,
   `id_account_inserimento` bigint(20) DEFAULT NULL,
   `timestamp_inserimento` int(11) DEFAULT NULL,
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,
@@ -4775,6 +5121,11 @@ CREATE TABLE IF NOT EXISTS `pagine` (                             --
   `id_sito` bigint(20) DEFAULT NULL,                              -- sito della configurazione a cui appartiene la pagina
   `data_archiviazione` date DEFAULT NULL,                         -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                         -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -4974,6 +5325,11 @@ CREATE TABLE IF NOT EXISTS `pianificazioni` (                 --
   `iterazioni` int(11) DEFAULT NULL,                          -- oggetti per passata, NULL vuol dire 1
   `delay` int(11) DEFAULT NULL,                               -- secondi minimi fra due iterazioni
   `token` char(254) DEFAULT NULL,                             -- token di lock della passata in corso
+  `id_account_proprietario` bigint(20) DEFAULT NULL,          -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,           -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,          -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                 -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- chiave esterna per l'account che ha aggiornato la riga
@@ -5058,7 +5414,8 @@ CREATE TABLE IF NOT EXISTS `popup_pagine` (
 -- ( qta_min, qta_max ) e per periodo ( data_inizio, data_fine ): il prezzo che vale è quello della riga con l'inizio
 -- più recente e lo scaglione più alto fra quelle che comprendono data e quantità, e lo storico si tiene chiudendo le
 -- righe superate con data_fine; la chiave unica è listino, oggetto, qta_min, data_inizio; se un listino non ha il
--- prezzo vale quello del listino genitore ( specificità lungo l'albero, vedi listini )
+-- prezzo vale quello del listino genitore ( specificità lungo l'albero, vedi listini ); le note stanno sulla voce di
+-- listino e non sull'articolo, perché la stessa opzione può avere vincoli diversi in listini diversi
 --
 -- NOTA le provvigioni sono per riga di listino; provvigioni per cliente o per categoria non sono ancora previste
 --
@@ -5080,6 +5437,7 @@ CREATE TABLE IF NOT EXISTS `prezzi` (                           --
   `provvigione_percentuale` decimal(16,5) DEFAULT NULL,         -- provvigione percentuale sul prezzo
   `provvigione_fissa` decimal(16,5) DEFAULT NULL,               -- provvigione fissa, nella valuta del listino
   `id_reparto` bigint(20) DEFAULT NULL,                         -- chiave esterna per il reparto di cassa del prezzo
+  `note` text DEFAULT NULL,                                     -- note sul prezzo, p.es. vincoli o condizioni della voce di listino
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito il prezzo
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato il prezzo
@@ -5109,7 +5467,7 @@ CREATE TABLE IF NOT EXISTS `prezzi` (                           --
 CREATE TABLE IF NOT EXISTS `prodotti` (                           --
   `id` bigint(20) NOT NULL,                                       -- chiave primaria
   `id_tipologia` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia del prodotto
-  `codice` char(32) DEFAULT NULL,                                 -- codice del prodotto
+  `codice` char(64) DEFAULT NULL,                                 -- codice del prodotto
   `nome` char(255) DEFAULT NULL,                                  -- nome del prodotto
   `id_marchio` bigint(20) DEFAULT NULL,                           -- chiave esterna per il marchio del prodotto
   `id_produttore` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'anagrafica del produttore
@@ -5125,6 +5483,11 @@ CREATE TABLE IF NOT EXISTS `prodotti` (                           --
   `id_pagina` bigint(20) DEFAULT NULL,                            -- chiave esterna per la pagina genitore nell'albero del sito
   `data_archiviazione` date DEFAULT NULL,                         -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                         -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -5222,6 +5585,11 @@ CREATE TABLE IF NOT EXISTS `progetti` (                           --
   `id_pagina` bigint(20) DEFAULT NULL,                            -- chiave esterna per la pagina genitore nell'albero del sito
   `data_archiviazione` date DEFAULT NULL,                         -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                         -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -5464,6 +5832,30 @@ CREATE TABLE IF NOT EXISTS `pubblicazioni` (                     --
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- account che ha aggiornato la riga per ultimo
   `timestamp_aggiornamento` int(11) DEFAULT NULL                 -- timestamp dell'ultimo aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                            --
+
+-- | 010000028500
+
+-- pubblicazioni_gruppi
+-- tipologia: tabella gestita
+-- rango: tabella di relazione
+-- struttura: tabella base
+-- funzione: riserva la visibilità sul sito di una pubblicazione ad alcuni gruppi
+--
+-- i gruppi a cui è riservata una pubblicazione. Una pubblicazione senza righe qui è visibile a tutti; con delle righe è
+-- visibile solo agli account di quei gruppi e dei loro antenati, perché il gruppo padre vede quello che vedono i figli.
+-- aggiungiGruppi() la legge per mettere i gruppi in auth.groups della pagina. Per la visibilità prende il posto delle
+-- tabelle __acl_<entità>__, che restano solo per i moduli legacy ( punto 6 del canone, righe 248-250, 12/11/2026 ).
+--
+CREATE TABLE IF NOT EXISTS `pubblicazioni_gruppi` (           --
+  `id` bigint(20) NOT NULL,                                   -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
+  `id_pubblicazione` bigint(20) DEFAULT NULL,                 -- chiave esterna per la pubblicazione
+  `id_gruppo` bigint(20) DEFAULT NULL,                        -- chiave esterna per il gruppo a cui è riservata
+  `id_account_inserimento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000028600
 
@@ -5917,6 +6309,38 @@ CREATE TABLE IF NOT EXISTS `relazioni_software` (               --
   `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
+-- | 010000030600
+
+-- relazioni_step
+-- tipologia: tabella gestita
+-- rango: tabella di relazione
+-- struttura: tabella base
+-- funzione: contiene i passaggi fra gli step, cioe' da quale step si puo' passare a quale
+--
+-- questa tabella descrive come si percorrono i funnel: ogni riga e' un passaggio possibile da uno step a un altro,
+-- col ruolo che dice che passaggio e' ( prosegue, alternativa, ripete ); i ruoli proponibili sono quelli con
+-- ruoli_step.se_relazioni; uno step con piu' passaggi e' un bivio, e i passaggi possono portare negli step di un
+-- altro funnel; le attivita' registrano gli step raggiunti ( attivita.id_step )
+--
+-- NOTA la relazione ha un verso: id_step_collegato e' il <ruolo> di id_step ( la prosecuzione, l'alternativa ), cioe'
+-- lo step a cui si passa da id_step; si registra una volta sola ( decisione del 26/10/2026, riga 147 )
+--
+-- NOTA a differenza delle altre relazioni_* qui i cicli sono ammessi, anche quello di uno step su se' stesso ( si
+-- ripete lo step ): chi percorre il funnel deve fermarsi sugli step gia' visti ( decisione del 29/10/2026, riga 186 )
+--
+CREATE TABLE IF NOT EXISTS `relazioni_step` (                   --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione dei passaggi dello step
+  `id_step` bigint(20) DEFAULT NULL,                            -- chiave esterna per lo step da cui si passa
+  `id_step_collegato` bigint(20) DEFAULT NULL,                  -- chiave esterna per lo step a cui si passa
+  `id_ruolo` bigint(20) DEFAULT NULL,                           -- chiave esterna per il ruolo ( ruoli_step )
+  `note` text DEFAULT NULL,                                     -- note che precisano il passaggio
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
+
 -- | 010000030800
 
 -- reparti
@@ -6011,6 +6435,11 @@ CREATE TABLE IF NOT EXISTS `risorse` (                            --
   `id_pagina` bigint(20) DEFAULT NULL,                            -- chiave esterna per la pagina genitore nell'albero del sito
   `data_archiviazione` date DEFAULT NULL,                         -- data di archiviazione
   `note_archiviazione` text DEFAULT NULL,                         -- note di archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
@@ -6543,11 +6972,12 @@ CREATE TABLE IF NOT EXISTS `ruoli_mastri` (                   --
 -- tipologia: tabella standard
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i ruoli che un pezzo con matricola svolge in un progetto o in un'attivita'
+-- funzione: contiene i ruoli che un pezzo con matricola svolge in un'attivita', in un progetto o in una todo
 --
 -- questa tabella contiene i ruoli di un pezzo con matricola ( l'attrezzatura usata, il prodotto realizzato o
--- consegnato ); la leggono progetti_matricole.id_ruolo e todo_matricole.id_ruolo, e i ruoli proponibili sono quelli
--- con se_progetti e con se_todo rispettivamente ( decisione del 28/10/2026 )
+-- consegnato ); la leggono attivita_matricole.id_ruolo, progetti_matricole.id_ruolo e todo_matricole.id_ruolo, e i
+-- ruoli proponibili sono quelli con se_attivita, se_progetti e se_todo rispettivamente ( decisioni del 28/10/2026 e
+-- del 10/11/2026 )
 --
 CREATE TABLE IF NOT EXISTS `ruoli_matricole` (                --
   `id` bigint(20) NOT NULL,                                     -- chiave primaria
@@ -6555,6 +6985,7 @@ CREATE TABLE IF NOT EXISTS `ruoli_matricole` (                --
   `nome` char(255) DEFAULT NULL,                                -- nome del ruolo
   `html_entity` char(8) DEFAULT NULL,                           -- entita' HTML che rappresenta il ruolo
   `font_awesome` char(16) DEFAULT NULL,                         -- classe Font Awesome dell'icona del ruolo
+  `se_attivita` tinyint(1) DEFAULT NULL,                        -- flag per i ruoli proponibili in attivita_matricole
   `se_progetti` tinyint(1) DEFAULT NULL,                        -- flag per i ruoli proponibili in progetti_matricole
   `se_todo` tinyint(1) DEFAULT NULL                             -- flag per i ruoli proponibili in todo_matricole
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
@@ -6586,19 +7017,20 @@ CREATE TABLE IF NOT EXISTS `ruoli_pagamenti` (
 -- tipologia: tabella standard
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i ruoli dei prodotti
+-- funzione: contiene i ruoli con cui un prodotto o un articolo e' collegato a un prodotto
 --
--- questa tabella contiene i ruoli dei prodotti, con le informazioni relative al nome, alle entità HTML
--- e Font Awesome associate e ai vari tipi di prodotto
--- 
-CREATE TABLE IF NOT EXISTS `ruoli_prodotti` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_relazioni` tinyint(1) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- questa tabella contiene i ruoli che il collegato svolge rispetto al prodotto ( prodotto, principale, suggerito,
+-- accessorio, consumabile, bundle, gli stessi di ruoli_articoli ); la legge relazioni_prodotti.id_ruolo, e i ruoli
+-- proponibili sono quelli con se_relazioni ( decisione del 26/10/2026 )
+--
+CREATE TABLE IF NOT EXISTS `ruoli_prodotti` (                 --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                        -- chiave esterna per il ruolo genitore
+  `nome` char(255) DEFAULT NULL,                                -- nome del ruolo
+  `html_entity` char(8) DEFAULT NULL,                           -- entita' HTML che rappresenta il ruolo
+  `font_awesome` char(16) DEFAULT NULL,                         -- classe Font Awesome dell'icona del ruolo
+  `se_relazioni` tinyint(1) DEFAULT NULL                        -- flag per i ruoli proponibili in relazioni_prodotti
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000035100
 
@@ -6606,20 +7038,24 @@ CREATE TABLE IF NOT EXISTS `ruoli_prodotti` (
 -- tipologia: tabella standard
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i ruoli progetti
+-- funzione: contiene i ruoli con cui un progetto o un'anagrafica e' collegato a un progetto
 --
-CREATE TABLE IF NOT EXISTS `ruoli_progetti` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `nome` char(128) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_sottoprogetto` tinyint(1) DEFAULT NULL,
-  `se_proseguimento` tinyint(1) DEFAULT NULL,
-  `se_sostituto` tinyint(1) DEFAULT NULL,
-  `se_attesa` tinyint(1) DEFAULT NULL,
-  `se_relazioni` tinyint(1) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- questa tabella contiene i ruoli che il collegato svolge rispetto al progetto ( proseguimento, bundle, attesa ); la
+-- leggono relazioni_progetti.id_ruolo, dove i ruoli proponibili sono quelli con se_relazioni ( decisione del 26/10/2026 ),
+-- e anagrafica_progetti.id_ruolo, per la lista d'attesa; se_sottoprogetto, se_proseguimento e se_attesa sono qualita'
+-- del ruolo, e il codice trova il ruolo col suo flag invece che con l'id
+--
+CREATE TABLE IF NOT EXISTS `ruoli_progetti` (                 --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                        -- chiave esterna per il ruolo genitore
+  `nome` char(255) DEFAULT NULL,                                -- nome del ruolo
+  `html_entity` char(8) DEFAULT NULL,                           -- entita' HTML che rappresenta il ruolo
+  `font_awesome` char(16) DEFAULT NULL,                         -- classe Font Awesome dell'icona del ruolo
+  `se_sottoprogetto` tinyint(1) DEFAULT NULL,                   -- flag per il ruolo che lega un sottoprogetto ( bundle )
+  `se_proseguimento` tinyint(1) DEFAULT NULL,                   -- flag per il ruolo del progetto che ne prosegue un altro
+  `se_attesa` tinyint(1) DEFAULT NULL,                          -- flag per il ruolo della lista d'attesa in anagrafica_progetti
+  `se_relazioni` tinyint(1) DEFAULT NULL                        -- flag per i ruoli proponibili in relazioni_progetti
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000035120
 
@@ -6662,41 +7098,68 @@ CREATE TABLE IF NOT EXISTS `ruoli_software` (
   `se_relazioni` tinyint(1) DEFAULT NULL                        -- flag per i ruoli proponibili in relazioni_software
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
+-- | 010000035170
+
+-- ruoli_step
+-- tipologia: tabella standard
+-- rango: tabella secondaria
+-- struttura: tabella ricorsiva
+-- funzione: contiene i ruoli dei passaggi fra gli step
+--
+-- questa tabella contiene i ruoli con cui uno step e' collegato a un altro ( prosegue, alternativa, ripete ); la legge
+-- relazioni_step.id_ruolo, e i ruoli proponibili sono quelli con se_relazioni ( decisione del 29/10/2026 )
+--
+CREATE TABLE IF NOT EXISTS `ruoli_step` (
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                        -- chiave esterna per il ruolo genitore
+  `nome` char(255) DEFAULT NULL,                                -- nome del ruolo
+  `html_entity` char(8) DEFAULT NULL,                           -- entita' HTML che rappresenta il ruolo
+  `font_awesome` char(16) DEFAULT NULL,                         -- classe Font Awesome dell'icona del ruolo
+  `se_relazioni` tinyint(1) DEFAULT NULL                        -- flag per i ruoli proponibili in relazioni_step
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
 -- | 010000035200
 
 -- ruoli_video
 -- tipologia: tabella standard
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i ruoli dei video
+-- funzione: contiene i ruoli che un video svolge rispetto all'oggetto a cui appartiene
 --
--- questa tabella contiene i ruoli dei video, con le informazioni relative al nome, alle
--- entità HTML e Font Awesome associate e ai vari tipi di video (promozionale, tutorial, informativo);
--- i ruoli dei video qualificano il ruolo di un video rispetto a una data anagrafica
+-- questa tabella contiene i ruoli di un video ( video, gallery, copertina, lezione, episodio... ); la legge video.id_ruolo,
+-- e la tendina del form video di un oggetto propone i ruoli col flag se_<oggetto> di quell'oggetto: c'e' un flag per ogni
+-- chiave oggetto di video, nello stesso ordine ( decisione del 28/10/2026 ), compresi se_audio, se_file e se_immagini
+-- della matrice dei media ( decisione del 16/10/2026 )
 --
 CREATE TABLE IF NOT EXISTS `ruoli_video` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_anagrafica` tinyint(1) DEFAULT NULL,
-  `se_pagine` tinyint(1) DEFAULT NULL,
-  `se_prodotti` tinyint(1) DEFAULT NULL,
-  `se_articoli` tinyint(1) DEFAULT NULL,
-  `se_categorie_prodotti` tinyint(1) DEFAULT NULL,
-  `se_marchi` tinyint(1) DEFAULT NULL,
-  `se_categorie_marchi` tinyint(1) DEFAULT NULL,
-  `se_notizie` tinyint(1) DEFAULT NULL,
-  `se_categorie_notizie` tinyint(1) DEFAULT NULL,
-  `se_annunci` tinyint(1) DEFAULT NULL,
-  `se_categorie_annunci` tinyint(1) DEFAULT NULL,
-  `se_risorse` tinyint(1) DEFAULT NULL,
-  `se_categorie_risorse` tinyint(1) DEFAULT NULL,
-  `se_immobili` tinyint(1) DEFAULT NULL,
-  `se_audio` tinyint(1) DEFAULT NULL,
-  `se_file` tinyint(1) DEFAULT NULL,
-  `se_immagini` tinyint(1) DEFAULT NULL
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                        -- chiave esterna per il ruolo genitore
+  `nome` char(255) DEFAULT NULL,                                -- nome del ruolo
+  `html_entity` char(8) DEFAULT NULL,                           -- entita' HTML che rappresenta il ruolo
+  `font_awesome` char(16) DEFAULT NULL,                         -- classe Font Awesome dell'icona del ruolo
+  `se_anagrafica` tinyint(1) DEFAULT NULL,                      -- flag per i ruoli proponibili nei video dell'anagrafica
+  `se_pagine` tinyint(1) DEFAULT NULL,                          -- flag per i ruoli proponibili nei video delle pagine
+  `se_file` tinyint(1) DEFAULT NULL,                            -- flag per i ruoli proponibili nei video dei file
+  `se_prodotti` tinyint(1) DEFAULT NULL,                        -- flag per i ruoli proponibili nei video dei prodotti
+  `se_articoli` tinyint(1) DEFAULT NULL,                        -- flag per i ruoli proponibili nei video degli articoli
+  `se_categorie_prodotti` tinyint(1) DEFAULT NULL,              -- flag per i ruoli proponibili nei video delle categorie di prodotti
+  `se_marchi` tinyint(1) DEFAULT NULL,                          -- flag per i ruoli proponibili nei video dei marchi
+  `se_categorie_marchi` tinyint(1) DEFAULT NULL,                -- flag per i ruoli proponibili nei video delle categorie di marchi
+  `se_risorse` tinyint(1) DEFAULT NULL,                         -- flag per i ruoli proponibili nei video delle risorse
+  `se_categorie_risorse` tinyint(1) DEFAULT NULL,               -- flag per i ruoli proponibili nei video delle categorie di risorse
+  `se_notizie` tinyint(1) DEFAULT NULL,                         -- flag per i ruoli proponibili nei video delle notizie
+  `se_annunci` tinyint(1) DEFAULT NULL,                         -- flag per i ruoli proponibili nei video degli annunci
+  `se_categorie_notizie` tinyint(1) DEFAULT NULL,               -- flag per i ruoli proponibili nei video delle categorie di notizie
+  `se_categorie_annunci` tinyint(1) DEFAULT NULL,               -- flag per i ruoli proponibili nei video delle categorie di annunci
+  `se_progetti` tinyint(1) DEFAULT NULL,                        -- flag per i ruoli proponibili nei video dei progetti
+  `se_categorie_progetti` tinyint(1) DEFAULT NULL,              -- flag per i ruoli proponibili nei video delle categorie di progetti
+  `se_indirizzi` tinyint(1) DEFAULT NULL,                       -- flag per i ruoli proponibili nei video degli indirizzi
+  `se_edifici` tinyint(1) DEFAULT NULL,                         -- flag per i ruoli proponibili nei video degli edifici
+  `se_immobili` tinyint(1) DEFAULT NULL,                        -- flag per i ruoli proponibili nei video degli immobili
+  `se_valutazioni` tinyint(1) DEFAULT NULL,                     -- flag per i ruoli proponibili nei video delle valutazioni
+  `se_audio` tinyint(1) DEFAULT NULL,                           -- flag per i ruoli proponibili nei video degli audio
+  `se_immagini` tinyint(1) DEFAULT NULL,                        -- flag per i ruoli proponibili nei video delle immagini
+  `se_vani` tinyint(1) DEFAULT NULL                             -- flag per i ruoli proponibili nei video dei vani
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000036000
@@ -6705,25 +7168,32 @@ CREATE TABLE IF NOT EXISTS `ruoli_video` (
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene gli sconti
+-- funzione: contiene gli sconti, cioe' le riduzioni di prezzo che si applicano da sole
 --
--- questa tabella contiene gli sconti, percentuali o fissi, con la quantita' minima e il periodo di validita'
+-- questa tabella contiene uno sconto per riga: uno sconto percentuale o fisso ( nella valuta indicata ), la quantita'
+-- minima da cui vale ( lo sconto quantita' ) e il periodo di validita'. A differenza del coupon, che il cliente usa
+-- attivamente digitandone il codice, lo sconto e' passivo: si applica da solo quando le condizioni sono soddisfatte.
+-- A quali articoli, categorie di prodotti, listini, marchi e prodotti si applica lo dicono le tabelle di relazione
+-- sconti_*, gemelle delle coupon_*. E' gestita dal modulo listini.
+--
+-- NOTA: nel framework latest nessuna parte la legge; in oldstable il modulo listini la compila, mentre la query dello
+-- sconto quantita' del modulo catalogo che la leggerebbe e' ancora commentata ( TODO implementare in futuro ).
 --
 CREATE TABLE IF NOT EXISTS `sconti` (
-  `id` bigint(20) NOT NULL,
-  `id_tipologia` bigint(20) DEFAULT NULL,
-  `nome` varchar(255) DEFAULT NULL,
-  `sconto_percentuale` decimal(5,2) DEFAULT NULL,
-  `sconto_fisso` decimal(5,2) DEFAULT NULL,
-  `qta_min` int(11) DEFAULT NULL,
-  `id_valuta` bigint(20) DEFAULT NULL,
-  `timestamp_inizio` int(11) DEFAULT NULL,
-  `timestamp_fine` int(11) DEFAULT NULL,
-  `note` text DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `id_tipologia` bigint(20) DEFAULT NULL,                       -- chiave esterna per la tipologia di sconto
+  `nome` char(255) DEFAULT NULL,                                -- nome dello sconto
+  `id_valuta` bigint(20) DEFAULT NULL,                          -- chiave esterna per la valuta dello sconto fisso
+  `sconto_percentuale` decimal(5,2) DEFAULT NULL,               -- sconto in percentuale
+  `sconto_fisso` decimal(15,2) DEFAULT NULL,                    -- sconto a importo fisso
+  `qta_min` int(11) DEFAULT NULL,                               -- quantita' minima da cui si applica lo sconto
+  `note` text DEFAULT NULL,                                     -- note sullo sconto
+  `timestamp_inizio` int(11) DEFAULT NULL,                      -- timestamp di inizio validita'
+  `timestamp_fine` int(11) DEFAULT NULL,                        -- timestamp di fine validita'
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000036200
@@ -6732,18 +7202,48 @@ CREATE TABLE IF NOT EXISTS `sconti` (
 -- tipologia: tabella gestita
 -- rango: tabella di relazione
 -- struttura: tabella base
--- funzione: collega gli sconti agli articoli a cui si applicano
+-- funzione: dice a quali articoli si applica uno sconto
 --
--- questa tabella contiene l'associazione molti a molti fra sconti e articoli
+-- questa tabella elenca gli articoli a cui si applica uno sconto; e' una delle tabelle di applicazione dello sconto
+-- ( con sconti_categorie_prodotti, sconti_listini, sconti_marchi e sconti_prodotti ), gemella di coupon_articoli.
+-- Nel framework latest nessuna parte la legge; in oldstable la compila il modulo listini, e la query dello sconto
+-- quantita' del modulo catalogo che la leggerebbe e' ancora commentata.
 --
 CREATE TABLE IF NOT EXISTS `sconti_articoli` (
-  `id` bigint(20) NOT NULL,
-  `id_sconto` bigint(20) DEFAULT NULL,
-  `id_articolo` bigint(20) NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_sconto` bigint(20) DEFAULT NULL,                          -- chiave esterna per lo sconto
+  `id_articolo` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'articolo
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- | 010000036300
+
+-- sconti_categorie_prodotti
+-- tipologia: tabella gestita
+-- rango: tabella di relazione
+-- struttura: tabella base
+-- funzione: dice a quali categorie di prodotti si applica uno sconto
+--
+-- questa tabella elenca le categorie di prodotti a cui si applica uno sconto; e' una delle tabelle di applicazione
+-- dello sconto ( con sconti_articoli, sconti_listini, sconti_marchi e sconti_prodotti ), gemella di
+-- coupon_categorie_prodotti. Nasce il 29/10/2026 con la revisione del canone e nessuna parte del framework la legge.
+--
+-- NOTA: la colonna si chiama id_categoria e non id_categoria_prodotti perche' il tipo di categoria e' gia' nel nome
+-- della tabella, come in coupon_categorie_prodotti.
+--
+CREATE TABLE IF NOT EXISTS `sconti_categorie_prodotti` (
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_sconto` bigint(20) DEFAULT NULL,                          -- chiave esterna per lo sconto
+  `id_categoria` bigint(20) DEFAULT NULL,                       -- chiave esterna per la categoria di prodotti
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000036400
@@ -6752,18 +7252,70 @@ CREATE TABLE IF NOT EXISTS `sconti_articoli` (
 -- tipologia: tabella gestita
 -- rango: tabella di relazione
 -- struttura: tabella base
--- funzione: collega gli sconti ai listini a cui si applicano
+-- funzione: dice per quali listini e' valido uno sconto
 --
--- questa tabella contiene l'associazione molti a molti fra sconti e listini
+-- questa tabella elenca i listini per i quali e' valido uno sconto; uno sconto senza righe qui vale per tutti i
+-- listini. E' una delle tabelle di applicazione dello sconto ( con sconti_articoli, sconti_categorie_prodotti,
+-- sconti_marchi e sconti_prodotti ), gemella di coupon_listini. Nel framework latest nessuna parte la legge; in
+-- oldstable la compila il modulo listini.
 --
 CREATE TABLE IF NOT EXISTS `sconti_listini` (
-  `id` bigint(20) NOT NULL,
-  `id_sconto` bigint(20) DEFAULT NULL,
-  `id_listino` bigint(20) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_sconto` bigint(20) DEFAULT NULL,                          -- chiave esterna per lo sconto
+  `id_listino` bigint(20) DEFAULT NULL,                         -- chiave esterna per il listino
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- | 010000036500
+
+-- sconti_marchi
+-- tipologia: tabella gestita
+-- rango: tabella di relazione
+-- struttura: tabella base
+-- funzione: dice per quali marchi e' valido uno sconto
+--
+-- questa tabella elenca i marchi per i quali e' valido uno sconto, cioe' limita lo sconto ai prodotti di quei marchi;
+-- e' una delle tabelle di applicazione dello sconto ( con sconti_articoli, sconti_categorie_prodotti, sconti_listini
+-- e sconti_prodotti ), gemella di coupon_marchi. Nasce il 29/10/2026 con la revisione del canone e nessuna parte del
+-- framework la legge.
+--
+CREATE TABLE IF NOT EXISTS `sconti_marchi` (
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_sconto` bigint(20) DEFAULT NULL,                          -- chiave esterna per lo sconto
+  `id_marchio` bigint(20) DEFAULT NULL,                         -- chiave esterna per il marchio
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- | 010000036600
+
+-- sconti_prodotti
+-- tipologia: tabella gestita
+-- rango: tabella di relazione
+-- struttura: tabella base
+-- funzione: dice per quali prodotti e' valido uno sconto
+--
+-- questa tabella elenca i prodotti per i quali e' valido uno sconto, cioe' limita lo sconto agli articoli di quei
+-- prodotti; e' una delle tabelle di applicazione dello sconto ( con sconti_articoli, sconti_categorie_prodotti,
+-- sconti_listini e sconti_marchi ), gemella di coupon_prodotti. Nasce il 29/10/2026 con la revisione del canone e
+-- nessuna parte del framework la legge.
+--
+CREATE TABLE IF NOT EXISTS `sconti_prodotti` (
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_sconto` bigint(20) DEFAULT NULL,                          -- chiave esterna per lo sconto
+  `id_prodotto` bigint(20) DEFAULT NULL,                        -- chiave esterna per il prodotto
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000037000
@@ -6772,18 +7324,28 @@ CREATE TABLE IF NOT EXISTS `sconti_listini` (
 -- tipologia: tabella standard
 -- rango: tabella principale
 -- struttura: tabella ricorsiva
--- funzione: contiene i settori aziendali
+-- funzione: contiene i settori di attività della classificazione ATECO
 --
--- questa tabella contiene i settori di attività ATECO, con le informazioni relative al nome, al soprannome
--- e al codice ATECO
+-- i settori di attività economica della classificazione ATECO dell'ISTAT, intera e nella sua gerarchia ( sezione,
+-- divisione, gruppo, classe, categoria, sottocategoria ); li citano anagrafica_settori, per i settori di un'anagrafica,
+-- e reparti.id_settore, e ne fanno la tendina i form dell'anagrafica e dei reparti
 --
-CREATE TABLE IF NOT EXISTS `settori` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `nome` char(255) DEFAULT NULL,
-  `soprannome` char(64) DEFAULT NULL,
-  `ateco` char(32) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- NOTA: i dati sono ATECO 2025 e li carica il 050; l'id e' l'ordine ISTAT del codice ( ORDINE_CODICE_ATECO_2025 ) e
+-- id_genitore quello del codice padre, quindi gli id sono gli stessi su tutti i deploy. E' una tabella standard con fonte
+-- esterna ( famiglia ateco dei dati standard, decisione del 16/10/2026 ): si aggiorna sul database canonico e si
+-- distribuisce dal data server, i deploy non la modificano.
+--
+-- NOTA: molti nomi ufficiali sono lunghissimi e ripetono quello del genitore, e un'etichetta fatta col nome sarebbe
+-- ingestibile; per questo c'e' soprannome, il nome breve che la vista e il path usano al posto del nome quando c'e'. Va
+-- compilato con criterio, perche' l'etichetta risulti parlante ma corta e senza ridondanze, a ogni importazione di una
+-- versione aggiornata della classificazione, prima della distribuzione ( decisione del 29/10/2026 )
+CREATE TABLE IF NOT EXISTS `settori` (                          --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria, ordine ISTAT del codice
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- settore genitore ( codice ATECO padre )
+  `nome` char(255) DEFAULT NULL,                                  -- nome ufficiale ISTAT del settore
+  `soprannome` char(64) DEFAULT NULL,                             -- nome breve per l'etichetta, compilato all'importazione
+  `ateco` char(32) DEFAULT NULL                                   -- codice ATECO del settore
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000041000
 
@@ -6791,34 +7353,39 @@ CREATE TABLE IF NOT EXISTS `settori` (
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene gli SMS in uscita
+-- funzione: contiene la coda degli SMS da inviare
 --
--- questa tabella contiene gli SMS in uscita, con le informazioni relative al mittente, ai destinatari,
--- al corpo, al server di invio e allo stato di invio; ha le stesse colonne, nello stesso ordine, di
--- sms_sent, perche' il task di invio sposta le righe con REPLACE INTO sms_sent SELECT * FROM sms_out
+-- questa tabella è la coda degli SMS in uscita: ci scrive queueSms() ( _src/_lib/_sms.tools.php ), e il form di
+-- back-end del modulo SM000.sms; il task sms.queue.send prende una riga alla volta marcandola col token, la invia col
+-- provider scelto dal server e la sposta in sms_sent; se l'invio fallisce conta il tentativo e la riprogramma più avanti
 --
-CREATE TABLE IF NOT EXISTS `sms_out` (
-  `id` bigint(20) NOT NULL,
-  `id_telefono` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `timestamp_composizione` int(11) DEFAULT NULL,
-  `mittente` char(254) DEFAULT NULL,
-  `destinatari` text DEFAULT NULL,
-  `corpo` text DEFAULT NULL,
-  `server` char(128) DEFAULT NULL,
-  `host` char(254) DEFAULT NULL,
-  `port` char(6) DEFAULT NULL,
-  `user` char(254) DEFAULT NULL,
-  `password` char(254) DEFAULT NULL,
-  `token` char(128) DEFAULT NULL,
-  `timestamp_elaborazione` int(11) DEFAULT NULL,
-  `tentativi` int(11) DEFAULT 0,
-  `timestamp_invio` int(11) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- NOTA sms_out e sms_sent devono avere le stesse colonne nello stesso ordine: lo spostamento è un
+-- REPLACE INTO sms_sent SELECT * FROM sms_out ( e il resend un INSERT INTO sms_out SELECT * FROM sms_sent ), quindi
+-- ogni modifica di schema si fa identica e insieme sulle due tabelle
+--
+-- NOTA il token, oltre al lock del task, porta due stati: COPIA_FALLITA ( l'SMS è partito ma la copia in sms_sent
+-- non è riuscita, va sistemato a mano ) e TROPPI_TENTATIVI ( raggiunto $cf['sms']['tentativi_massimi'] )
+--
+-- NOTA le credenziali del provider non stanno qui: server è la chiave della configurazione; le colonne host, port,
+-- user, password e id_telefono sono uscite dal canone il 2026-10-29 ( mai scritte né lette ), come per la posta
+--
+CREATE TABLE IF NOT EXISTS `sms_out` (                          --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                  -- priorità di invio: NULL prima, poi in ordine crescente
+  `mittente` char(254) DEFAULT NULL,                              -- mittente, serializzato ( array nome => numero )
+  `destinatari` text DEFAULT NULL,                                -- destinatari, serializzati ( array di numeri )
+  `corpo` text DEFAULT NULL,                                      -- corpo dell'SMS
+  `server` char(128) DEFAULT NULL,                                -- chiave del server SMS in $cf['sms']['servers'], NULL per il server del profilo
+  `tentativi` int(11) DEFAULT 0,                                  -- tentativi di invio falliti
+  `token` char(128) DEFAULT NULL,                                 -- token di lock del task di invio, o stato COPIA_FALLITA / TROPPI_TENTATIVI
+  `timestamp_elaborazione` int(11) DEFAULT NULL,                  -- timestamp della marcatura con il token
+  `timestamp_composizione` int(11) DEFAULT NULL,                  -- timestamp di composizione dell'SMS
+  `timestamp_invio` int(11) DEFAULT NULL,                         -- timestamp di invio: invio previsto; NULL vuol dire appena possibile
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000041200
 
@@ -6828,32 +7395,36 @@ CREATE TABLE IF NOT EXISTS `sms_out` (
 -- struttura: tabella base
 -- funzione: contiene gli SMS inviati
 --
--- questa tabella contiene gli SMS inviati, con le informazioni relative al mittente, ai destinatari,
--- al corpo, al server di invio e alla data di invio; ha le stesse colonne, nello stesso ordine, di
--- sms_out
+-- questa tabella è l'archivio degli SMS inviati: ci arrivano dal task sms.queue.send, che li sposta da sms_out
+-- dopo l'invio; sms.queue.resend fa il percorso inverso per rispedirli
 --
-CREATE TABLE IF NOT EXISTS `sms_sent` (
-  `id` bigint(20) NOT NULL,
-  `id_telefono` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `timestamp_composizione` int(11) DEFAULT NULL,
-  `mittente` char(254) DEFAULT NULL,
-  `destinatari` text DEFAULT NULL,
-  `corpo` text DEFAULT NULL,
-  `server` char(128) DEFAULT NULL,
-  `host` char(254) DEFAULT NULL,
-  `port` char(6) DEFAULT NULL,
-  `user` char(254) DEFAULT NULL,
-  `password` char(254) DEFAULT NULL,
-  `token` char(128) DEFAULT NULL,
-  `timestamp_elaborazione` int(11) DEFAULT NULL,
-  `tentativi` int(11) DEFAULT 0,
-  `timestamp_invio` int(11) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- NOTA sms_sent e sms_out devono avere le stesse colonne nello stesso ordine: lo spostamento è un
+-- REPLACE INTO sms_sent SELECT * FROM sms_out ( e il resend un INSERT INTO sms_out SELECT * FROM sms_sent ), quindi
+-- ogni modifica di schema si fa identica e insieme sulle due tabelle
+--
+-- NOTA il token, oltre al lock del task, porta due stati: COPIA_FALLITA ( l'SMS è partito ma la copia in sms_sent
+-- non è riuscita, va sistemato a mano ) e TROPPI_TENTATIVI ( raggiunto $cf['sms']['tentativi_massimi'] )
+--
+-- NOTA le credenziali del provider non stanno qui: server è la chiave della configurazione; le colonne host, port,
+-- user, password e id_telefono sono uscite dal canone il 2026-10-29 ( mai scritte né lette ), come per la posta
+--
+CREATE TABLE IF NOT EXISTS `sms_sent` (                         --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                  -- priorità di invio: NULL prima, poi in ordine crescente
+  `mittente` char(254) DEFAULT NULL,                              -- mittente, serializzato ( array nome => numero )
+  `destinatari` text DEFAULT NULL,                                -- destinatari, serializzati ( array di numeri )
+  `corpo` text DEFAULT NULL,                                      -- corpo dell'SMS
+  `server` char(128) DEFAULT NULL,                                -- chiave del server SMS in $cf['sms']['servers'], NULL per il server del profilo
+  `tentativi` int(11) DEFAULT 0,                                  -- tentativi di invio falliti
+  `token` char(128) DEFAULT NULL,                                 -- token di lock del task di invio, o stato COPIA_FALLITA / TROPPI_TENTATIVI
+  `timestamp_elaborazione` int(11) DEFAULT NULL,                  -- timestamp della marcatura con il token
+  `timestamp_composizione` int(11) DEFAULT NULL,                  -- timestamp di composizione dell'SMS
+  `timestamp_invio` int(11) DEFAULT NULL,                         -- timestamp di invio: invio effettivo
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000041400
 
@@ -6861,46 +7432,72 @@ CREATE TABLE IF NOT EXISTS `sms_sent` (
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella ricorsiva
--- funzione: contiene i software
+-- funzione: contiene i software, con la loro struttura di moduli
 --
-CREATE TABLE IF NOT EXISTS `software` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `id_articolo` bigint(20) DEFAULT NULL,
-  `codice` char(32) DEFAULT NULL,
-  `json` text DEFAULT NULL, 
-  `nome` char(128) DEFAULT NULL,
-  `note` text DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- un software è un prodotto che si distribuisce e si licenzia, ed è la testa della catena software -> licenze_software
+-- -> licenze -> chiavi: la licenza dice a quali software si applica, le chiavi ne validano l'uso. È un oggetto, non un
+-- classificatore: lo identifica il codice, unico, con cui lo riconoscono i sistemi esterni, e il nome è libero.
+-- L'albero è la struttura del software: sotto il software base stanno i suoi moduli come figli ( e sotto un modulo, se
+-- serve, le sue parti ), così una licenza può coprire il software intero o solo alcuni moduli. I legami fra software
+-- distinti ( il plugin di un altro software, l'aggiornamento che ne sostituisce un altro ) non stanno nell'albero ma in
+-- relazioni_software. Un software si può vendere: id_prodotto e id_articolo dicono con cosa si compra, come per
+-- progetti, tipologie_contratti e risorse. Nel framework latest nessuna parte la legge; in oldstable la usa il modulo
+-- V900.software.
+--
+-- NOTA json descrive le regole di attivazione del software, cioè cosa il software sa attivare e che una licenza può
+-- concedere; è un dato del software, non della licenza, e lo leggerà il modulo software di latest
+-- NOTA id_prodotto vuol dire che il software lo dà qualunque articolo del prodotto, id_articolo che lo dà solo
+-- quell'articolo
+--
+CREATE TABLE IF NOT EXISTS `software` (                           --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per il software di cui questo è un modulo
+  `codice` char(32) DEFAULT NULL,                                 -- codice del software, unico
+  `nome` char(255) DEFAULT NULL,                                  -- nome del software
+  `id_prodotto` bigint(20) DEFAULT NULL,                          -- chiave esterna per il prodotto i cui articoli danno il software
+  `id_articolo` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'articolo con cui si compra il software
+  `json` text DEFAULT NULL,                                       -- regole di attivazione del software, in JSON
+  `note` text DEFAULT NULL,                                       -- note sul software
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000042000
 
 -- stati
 -- tipologia: tabella standard
--- rango: tabella principale
+-- rango: tabella secondaria
 -- struttura: tabella base
 -- funzione: contiene gli stati del mondo
--- 
--- questa tabella contiene gli stati del mondo, con le informazioni relative al continente di appartenenza, al nome,
--- ai codici ISO e ISTAT, all'URL di riferimento e alle note
 --
--- uno stato che cessa di esistere non si cancella: si archivia con data_archiviazione e note_archiviazione e punta
--- col id_successore allo stato che ne ha preso il posto; questi campi si valorizzano a mano
+-- gli stati, livello della geografia ( continenti, stati, regioni, provincie, comuni, indirizzi ) fra il continente
+-- che li contiene e le regioni che contengono. Ogni livello è secondario rispetto a quello che lo contiene: uno stato
+-- non ha senso senza il suo continente, quindi un continente che ha degli stati non si può cancellare, e uno stato
+-- che ha delle regioni nemmeno. I file di base non popolano la geografia, la carica un'importazione.
+-- uno stato che cessa di esistere non si cancella: si archivia con data_archiviazione e note_archiviazione e punta col
+-- id_successore allo stato che ne ha preso il posto. I valori li scrive l'importazione della geografia; i riferimenti
+-- vivi si spostano sul successore, quelli di storia no.
+-- NOTA iso31661alpha2, iso31661alpha3 e codice_istat sono codici esterni e mantengono il loro formato; gli stati vivi
+-- hanno i codici ISO, quelli cessati di solito solo il codice ISTAT, che a sua volta manca su molti stati vivi: per
+-- questo nessuno dei tre fa da chiave, e lo stesso nome può ripetersi fra uno stato vivo e uno cessato
 CREATE TABLE IF NOT EXISTS `stati` (                          --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_continente` bigint(20) DEFAULT NULL,                       -- chiave esterna per il continente di appartenenza
-  `id_successore` bigint(20) DEFAULT NULL,                       -- stato che ha preso il posto di questo dopo l'archiviazione
-  `nome` char(128) DEFAULT NULL,                              -- nome dello stato
-  `nome_esteso` char(128) DEFAULT NULL,                       -- nome esteso dello stato
-  `url_riferimento` char(255) DEFAULT NULL,                   -- URL di riferimento dello stato
-  `note` text DEFAULT NULL,                                   -- note sullo stato
+  `id` bigint(20) NOT NULL,                                   -- chiave primaria
+  `nome` char(255) DEFAULT NULL,                              -- nome convenzionale dello stato
+  `nome_esteso` char(128) DEFAULT NULL,                       -- nome ufficiale dello stato
+  `id_continente` bigint(20) DEFAULT NULL,                    -- continente che contiene lo stato
+  `id_successore` bigint(20) DEFAULT NULL,                    -- stato che ha preso il posto di questo dopo l'archiviazione
   `iso31661alpha2` char(2) DEFAULT NULL,                      -- codice ISO 3166-1 alpha-2 dello stato
   `iso31661alpha3` char(3) DEFAULT NULL,                      -- codice ISO 3166-1 alpha-3 dello stato
   `codice_istat` char(4) DEFAULT NULL,                        -- codice ISTAT dello stato
+  `url_riferimento` char(255) DEFAULT NULL,                   -- URL di riferimento dello stato
+  `note` text DEFAULT NULL,                                    -- note sullo stato
   `data_archiviazione` date DEFAULT NULL,                      -- data di archiviazione dello stato
   `note_archiviazione` text DEFAULT NULL                       -- note sull'archiviazione dello stato
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
@@ -6911,14 +7508,23 @@ CREATE TABLE IF NOT EXISTS `stati` (                          --
 -- tipologia: tabella standard
 -- rango: tabella di relazione
 -- struttura: tabella base
--- funzione: mette in relazione stati e lingue
+-- funzione: associa a ogni stato le lingue in cui ci si rivolge a chi ci sta
 --
-CREATE TABLE IF NOT EXISTS `stati_lingue` (
-  `id` bigint(20) NOT NULL,
-  `id_stato` bigint(20) DEFAULT NULL,
-  `id_lingua` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- questa tabella associa molti a molti gli stati alle lingue: dice in quale lingua si scrive a chi sta in uno stato
+-- ( p.es. la lingua delle comunicazioni a un cliente estero, ricavata dallo stato del suo indirizzo ); uno stato puo'
+-- avere piu' lingue, e una lingua puo' servire piu' stati
+--
+-- e' una tabella standard ad aggiornamento centralizzato: i file di base non la popolano, perche' gli id degli stati
+-- sono del dataserver; le righe le carica l'importazione della geografia dopo gli stati, e i deploy non le modificano
+--
+-- NOTA la lingua predefinita di uno stato e' la prima nell'ordine ( ORDER BY ordine IS NULL, ordine, id )
+--
+CREATE TABLE IF NOT EXISTS `stati_lingue` (                   --
+  `id` bigint(20) NOT NULL,                                   -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                              -- ordine delle lingue dello stato, la prima e' la predefinita
+  `id_stato` bigint(20) DEFAULT NULL,                         -- chiave esterna per lo stato
+  `id_lingua` bigint(20) DEFAULT NULL                         -- chiave esterna per la lingua
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000042500
 
@@ -6928,20 +7534,26 @@ CREATE TABLE IF NOT EXISTS `stati_lingue` (
 -- struttura: tabella base
 -- funzione: contiene gli step dei funnel
 --
--- questa tabella contiene gli step dei funnel, con le informazioni relative al funnel di appartenenza, all'ordine,
--- al nome e alle note
+-- uno step e' una fase di un funnel ( la landing, il primo contatto, la trattativa, l'esito; un passo di una
+-- procedura; un livello di un gioco ) e appartiene al funnel che lo contiene; il primo step nell'ordine e' il punto
+-- d'ingresso del funnel ( decisione del 19/10/2026: il primo nell'ordine e' il default ); da quale step si passa a
+-- quale lo dice relazioni_step, e le attivita' registrano lo step a cui portano il contatto ( attivita.id_step ),
+-- quindi lo storico dei passaggi e' nelle attivita'
 --
-CREATE TABLE IF NOT EXISTS `step` (                                         --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_funnel` bigint(20) DEFAULT NULL,                           -- chiave esterna per il funnel di appartenenza
-  `ordine` char(32) DEFAULT NULL,                             -- ordine dello step nel funnel
-  `nome` char(128) DEFAULT NULL,                              -- nome dello step
-  `note` text DEFAULT NULL,                                    -- note sullo step
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- NOTA gli step non sono ricorsivi: un albero non regge i passaggi verso un altro funnel, le confluenze e i cicli,
+-- che stanno in relazioni_step ( decisione del 29/10/2026, riga 186 )
+--
+CREATE TABLE IF NOT EXISTS `step` (                             --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `id_funnel` bigint(20) DEFAULT NULL,                          -- chiave esterna per il funnel di appartenenza
+  `ordine` int(11) DEFAULT NULL,                                -- ordine dello step nel funnel, il primo e' l'ingresso
+  `nome` char(255) DEFAULT NULL,                                -- nome dello step
+  `note` text DEFAULT NULL,                                     -- note sullo step
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000043000
 
@@ -6949,27 +7561,36 @@ CREATE TABLE IF NOT EXISTS `step` (                                         --
 -- tipologia: tabella assistita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene i task pianificati del sistema
+-- funzione: contiene i task pianificati, cioè i lavori puntuali che il cron esegue a orari stabiliti
 --
--- questa tabella contiene i task pianificati del sistema, per maggiori informazioni si veda la documentazione relativa ai file
--- /_src/_api/_cron.php e /_src/_api/_job.php
--- 
+-- questa tabella dice quale file di task ( task ) eseguire e quando, con i campi del crontab di Linux ma non la sua
+-- sintassi: ogni campo vale un solo numero confrontato per uguaglianza con l'ora del giro, oppure NULL che vale "ogni";
+-- non ci sono liste né intervalli, quindi lo stesso task si pianifica su più righe, e la domenica è 7 come date( 'N' ).
+-- Un task è un lavoro puntuale in cui ogni esecuzione non ha contezza delle altre, e può quindi lavorare su perimetri
+-- indefiniti; i lavori lunghi dal perimetro predefinito sono i job. Il blocco iterazioni, delay, token e
+-- timestamp_esecuzione è quello comune alle automazioni ( job, task, pianificazioni ); un task di un modulo non attivo
+-- non gira; id_account_inserimento NULL vuol dire task di sistema. Si veda /_src/_api/_cron.php
+-- NOTA un task si spegne archiviandolo ( data_archiviazione ), non cancellandolo: le righe standard cancellate
+-- tornerebbero col file di dati, e la nota di archiviazione dice perché è spento
+--
 CREATE TABLE IF NOT EXISTS `task` (                           --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `minuto` int(11) DEFAULT NULL,                              -- minuto di esecuzione (0-59, NULL sta per ogni minuto)
-  `ora` int(11) DEFAULT NULL,                                 -- ora di esecuzione (0-23, NULL sta per ogni ora)
-  `giorno_del_mese` int(11) DEFAULT NULL,                     -- giorno del mese di esecuzione (1-31, NULL sta per ogni giorno del mese)
-  `mese` int(11) DEFAULT NULL,                                -- mese di esecuzione (1-12, NULL sta per ogni mese)
-  `giorno_della_settimana` int(11) DEFAULT NULL,              -- giorno della settimana di esecuzione (1-7, 1 lunedì e 7 domenica come date( 'N' ), NULL sta per ogni giorno della settimana)
-  `settimana` int(11) DEFAULT NULL,                           -- settimana di esecuzione (1-53, NULL sta per ogni settimana)
+  `id` bigint(20) NOT NULL,                                   -- chiave primaria
+  `minuto` int(11) DEFAULT NULL,                              -- minuto di esecuzione ( 0-59, NULL sta per ogni minuto )
+  `ora` int(11) DEFAULT NULL,                                 -- ora di esecuzione ( 0-23, NULL sta per ogni ora )
+  `giorno_del_mese` int(11) DEFAULT NULL,                     -- giorno del mese di esecuzione ( 1-31, NULL sta per ogni giorno del mese )
+  `mese` int(11) DEFAULT NULL,                                -- mese di esecuzione ( 1-12, NULL sta per ogni mese )
+  `giorno_della_settimana` int(11) DEFAULT NULL,              -- giorno della settimana di esecuzione ( 1-7, 1 lunedì e 7 domenica come date( 'N' ), NULL sta per ogni giorno della settimana )
+  `settimana` int(11) DEFAULT NULL,                           -- settimana di esecuzione ( 1-53, NULL sta per ogni settimana )
   `task` char(255) DEFAULT NULL,                              -- percorso del file del task
-  `iterazioni` int(11) DEFAULT NULL,                          -- numero di iterazioni del task per ogni esecuzione
-  `delay` int(11) DEFAULT NULL,                               -- delay in secondi tra un'esecuzione e l'altra del task
-  `token` char(254) DEFAULT NULL,                             -- token di lock del task
-  `timestamp_esecuzione` int(11) DEFAULT NULL,                -- timestamp dell'ultima esecuzione del task
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito il task
+  `data_archiviazione` date DEFAULT NULL,                     -- data di archiviazione, un task archiviato non gira
+  `note_archiviazione` text DEFAULT NULL,                     -- note di archiviazione, perché il task è spento
+  `iterazioni` int(11) DEFAULT NULL,                          -- iterazioni per passata, NULL vuol dire 1
+  `delay` int(11) DEFAULT NULL,                               -- secondi minimi fra due iterazioni
+  `token` char(254) DEFAULT NULL,                             -- token di lock della passata in corso
+  `timestamp_esecuzione` int(11) DEFAULT NULL,                -- ultima presa in carico, scritto al lock
+  `id_account_inserimento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato il task
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- chiave esterna per l'account che ha aggiornato la riga
   `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
@@ -6979,23 +7600,39 @@ CREATE TABLE IF NOT EXISTS `task` (                           --
 -- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella base
--- funzione: contiene i numeri di telefono delle anagrafiche
+-- funzione: contiene i numeri di telefono delle anagrafiche e dei nodi organizzativi
 --
--- questa tabella contiene i numeri di telefono delle anagrafiche, con le informazioni relative alla tipologia,
--- al numero, alle notifiche e alle anagrafiche a cui sono associati
+-- questa tabella contiene i numeri di telefono, una riga per numero, con la tipologia ( tipologie_telefoni: telefono,
+-- mobile, fax ), le note e il flag per le notifiche; il numero appartiene a un'anagrafica oppure a un nodo di
+-- organizzazioni ( p.es. il centralino di un ufficio ); è il recapito a cui fanno riferimento i consensi
+-- ( anagrafica_consensi.id_telefono ) e l'account ( il telefono e il cellulare in sessione )
 --
-CREATE TABLE IF NOT EXISTS `telefoni` (                                     --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_anagrafica` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'anagrafica a cui è associato il numero di telefono
-  `id_tipologia` bigint(20) DEFAULT NULL,                        -- chiave esterna per la tipologia del numero di telefono
-  `numero` char(32) DEFAULT NULL,                             -- numero di telefono
-  `note` text DEFAULT NULL,                                   -- note sul numero di telefono
-  `se_notifiche` tinyint(1) DEFAULT NULL,                     -- flag che indica se il numero di telefono è abilitato alle notifiche
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito il numero di telefono
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato il numero di telefono
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- NOTA un numero ha un solo proprietario: id_anagrafica oppure id_organizzazione, mai tutti e due; il proprietario
+-- di un nodo è la prima anagrafica che si incontra risalendo i nodi, e la ricerca dei numeri di un'anagrafica non
+-- risale l'albero ( decisione del 2026-10-21, comune ai recapiti: mail, telefoni, url ); per questo le chiavi uniche
+-- sono due, una per proprietario, perché il NULL dell'altro svuoterebbe una chiave unica sola
+--
+-- NOTA il numero di default è il primo nell'ordine ( ORDER BY ordine IS NULL, ordine, id ); lo stesso vale dentro un
+-- filtro: il cellulare di default è il primo fra quelli di tipologia mobile, e così per le notifiche ( decisione del
+-- 2026-10-19, comune ai recapiti dell'anagrafica: mail, telefoni, iban )
+--
+-- NOTA le chiavi esterne verso l'anagrafica e verso il nodo sono CASCADE: un numero non ha senso senza il suo
+-- proprietario, e chi scioglie un nodo ne sposta prima i numeri
+--
+CREATE TABLE IF NOT EXISTS `telefoni` (                         --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_tipologia` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia del numero ( telefono, mobile, fax… )
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine del numero fra quelli del proprietario, il primo è quello di default
+  `id_anagrafica` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'anagrafica a cui appartiene il numero
+  `id_organizzazione` bigint(20) DEFAULT NULL,                    -- chiave esterna per il nodo organizzativo a cui appartiene il numero, in alternativa all'anagrafica
+  `numero` char(32) DEFAULT NULL,                                 -- numero di telefono
+  `note` text DEFAULT NULL,                                       -- note sul numero
+  `se_notifiche` tinyint(1) DEFAULT NULL,                         -- se il numero riceve le notifiche
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito il numero
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato il numero
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000044000
 
@@ -7003,24 +7640,34 @@ CREATE TABLE IF NOT EXISTS `telefoni` (                                     --
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene i template per le comunicazioni automatiche
+-- funzione: contiene i template delle mail e degli SMS che l'applicazione manda da sola
 --
--- questa tabella contiene i template per mail e sms
--- 
-CREATE TABLE IF NOT EXISTS `template` (                       --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `nome` char(128) DEFAULT NULL,                              -- nome del template
-  `ruolo` char(32) DEFAULT NULL,                              -- ruolo del template
-  `tipo` char(32) DEFAULT NULL,                               -- tipo di template
-  `note` text DEFAULT NULL,                                   -- note sul template
-  `latenza_invio` int(11) DEFAULT NULL,                       -- latenza in secondi per l'invio del template
-  `se_mail` tinyint(1) DEFAULT NULL,                          -- flag che indica se il template è per le mail
-  `se_sms` tinyint(1) DEFAULT NULL,                           -- flag che indica se il template è per gli SMS
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito il template
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato il template
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- questa tabella contiene i template delle comunicazioni automatiche, una riga per template, con il codice con cui
+-- il codice lo chiama, il nome per chi legge l'elenco, il motore che lo compone e i flag che dicono se è una mail o un
+-- SMS; il testo, una versione per lingua, sta in contenuti ( contenuti.id_template ), gli allegati in file
+-- ( file.id_template ); all'avvio _350.mail.php e _340.sms.php li caricano in $cf['mail']['tpl'] e $cf['sms']['tpl']
+-- con il codice come chiave
+--
+-- NOTA il codice è lo stesso nome con cui i template si dichiarano nella configurazione ( $cf['mail']['tpl'],
+-- $cf['sms']['tpl'] ), e un template del database con lo stesso codice di uno della configurazione prende il suo posto:
+-- è il modo in cui si personalizza un messaggio standard; fino al 2026-11-05 la colonna si chiamava ruolo
+-- ( decisione del 2026-11-05, punto 6 dello schema canonico, riga 189 )
+--
+-- NOTA il tipo dice quale motore compone il template ( _mail.tools.php ); oggi l'unico è twig
+--
+CREATE TABLE IF NOT EXISTS `template` (                         --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `codice` char(32) DEFAULT NULL,                                 -- codice con cui l'applicazione chiama il template
+  `nome` char(255) DEFAULT NULL,                                  -- nome descrittivo del template
+  `tipo` char(32) DEFAULT NULL,                                   -- motore che compone il template ( twig )
+  `note` text DEFAULT NULL,                                       -- note sul template
+  `se_mail` tinyint(1) DEFAULT NULL,                              -- se il template è una mail
+  `se_sms` tinyint(1) DEFAULT NULL,                               -- se il template è un SMS
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito il template
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato il template
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000045000
 
@@ -7028,45 +7675,57 @@ CREATE TABLE IF NOT EXISTS `template` (                       --
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene i testate
+-- funzione: contiene le testate su cui sono uscite le risorse d'archivio
 --
-CREATE TABLE IF NOT EXISTS `testate` (
-  `id` bigint(20) NOT NULL,
-  `nome` char(128) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- questa tabella contiene le testate ( giornali, riviste, emittenti, siti di informazione ) su cui sono uscite le
+-- risorse dell'archivio documentale, una riga per testata; la risorsa vi punta con risorse.id_testata, accanto alla
+-- data di pubblicazione originale; è un classificatore delle risorse, come categorie_risorse, quindi il nome è unico
+--
+-- NOTA la testata non è l'editore: un editore ne pubblica molte, e la testata non ha recapiti né rapporti commerciali,
+-- per questo non sta in anagrafica ( decisione del 2026-11-05, punto 6 dello schema canonico, riga 190 )
+--
+CREATE TABLE IF NOT EXISTS `testate` (                          --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `nome` char(255) DEFAULT NULL,                                  -- nome della testata
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000050000
 
 -- tipologie_anagrafica
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di anagrafica
 --
--- questa tabella contiene le tipologie di anagrafica, con le informazioni relative al nome, alla sigla e alle
--- funzionalità associate
+-- dice di che natura è un'anagrafica ( anagrafica.id_tipologia ) e con che forma di cortesia ci si rivolge a lei;
+-- le radici sono le tre nature del framework ( persone fisiche, persone giuridiche, pubblica amministrazione, coi
+-- loro flag ), sotto ciascuna l'utente fa crescere un albero aperto di forme di cortesia, profondo quanto serve
+-- ( "spett. dott. comm.", "preg.mo avv." ), che il 050 avvia con gentilissimo, signor, spettabile e sorelle
 --
-CREATE TABLE IF NOT EXISTS `tipologie_anagrafica` (           --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `nome` char(64) DEFAULT NULL,                               -- nome della tipologia
-  `note` text DEFAULT NULL,                                   -- note della tipologia
-  `sigla` char(32) DEFAULT NULL,                              -- sigla della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `se_persona_fisica` tinyint(1) DEFAULT NULL,                -- flag che indica se la tipologia rappresenta persone fisiche
-  `se_persona_giuridica` tinyint(1) DEFAULT NULL,             -- flag che indica se la tipologia rappresenta persone giuridiche
-  `se_pubblica_amministrazione` tinyint(1) DEFAULT NULL,      -- flag che indica se la tipologia rappresenta pubbliche amministrazioni
-  `se_ecommerce` tinyint(1) DEFAULT NULL,                     -- flag che indica se la tipologia è associabile all'e-commerce
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
+-- NOTA: i flag della natura valgono sulle radici; la vista dà a ogni riga quelli della sua radice, così una forma
+-- di cortesia aggiunta dall'utente sa di che natura è anche senza ripeterli; il 050 li ripete sulle sue righe per i
+-- lettori che leggono la tabella; la forma di cortesia completa è il percorso delle sigle ( tipologie_anagrafica_path_sigla )
+--
+CREATE TABLE IF NOT EXISTS `tipologie_anagrafica` (               --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `sigla` char(32) DEFAULT NULL,                                  -- sigla della forma di cortesia ( p.es. spett., sig.ra )
+  `se_persona_fisica` tinyint(1) DEFAULT NULL,                    -- se la tipologia è di persone fisiche ( vale sulla radice )
+  `se_persona_giuridica` tinyint(1) DEFAULT NULL,                 -- se la tipologia è di persone giuridiche ( vale sulla radice )
+  `se_pubblica_amministrazione` tinyint(1) DEFAULT NULL,          -- se la tipologia è di pubbliche amministrazioni ( vale sulla radice )
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000050100
@@ -7075,74 +7734,83 @@ CREATE TABLE IF NOT EXISTS `tipologie_anagrafica` (           --
 -- tipologia: tabella standard
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie annunci
+-- funzione: contiene le tipologie di annunci
 --
-CREATE TABLE IF NOT EXISTS `tipologie_annunci` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `sigla` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è un annuncio ( annunci.id_tipologia ); fa parte dell'applicazione e si aggiorna col
+-- dataserver, quindi non ha la coda di audit; il 050 non carica righe
+--
+CREATE TABLE IF NOT EXISTS `tipologie_annunci` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL                            -- icona Font Awesome per la tipologia
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000050200
 
 -- tipologie_asset
--- tipologia: tabella assistita
--- rango: tabella principale
+-- tipologia: tabella gestita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di asset
 --
--- questa tabella contiene le tipologie di asset, cioè dice di che genere è l'oggetto descritto da una riga di asset
--- ( un cespite, un macchinario, un'attrezzatura, un modulo di un macchinario... ); è ricorsiva perché le tipologie
--- si possono organizzare ad albero
+-- dice di che genere è l'oggetto descritto da una riga di asset ( un cespite, un macchinario, un'attrezzatura, un
+-- modulo di un macchinario, un veicolo... ), che la cita con asset.id_tipologia; è ricorsiva perché le tipologie si
+-- possono organizzare ad albero. Parte vuota: le tipologie le crea l'utente
 --
-CREATE TABLE IF NOT EXISTS `tipologie_asset` (             --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `nome` char(64) DEFAULT NULL,                               -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- NOTA i flag se_* sono di classe: dicono a quale classe di beni appartiene un ramo, valgono sulla radice e la vista li
+-- dà a tutto il ramo ( tipologie_asset_path_find_ancestor ); se_veicoli segna i veicoli, che il modulo VE000.veicoli
+-- legge da veicoli_view e le cui tipologie crea col flag acceso ( canone, riga 236 )
+--
+CREATE TABLE IF NOT EXISTS `tipologie_asset` (                    --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_veicoli` tinyint(1) DEFAULT NULL,                           -- il ramo è di veicoli ( flag di classe, sulla radice )
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000050400
 
 -- tipologie_attivita
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di attività
--- 
--- questa tabella contiene le tipologie di attività, con le informazioni relative al nome, al codice e alle
--- funzionalità associate
 --
-CREATE TABLE IF NOT EXISTS `tipologie_attivita` (             --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `codice` char(32) DEFAULT NULL,                             -- codice della tipologia
-  `nome` char(64) DEFAULT NULL,                               -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `se_anagrafica` tinyint(1) DEFAULT NULL,                    -- flag che indica se la tipologia è associabile alle anagrafiche
-  `se_agenda` tinyint(1) DEFAULT NULL,                        -- flag che indica se la tipologia è associabile all'agenda
-  `se_sistema` tinyint(1) DEFAULT NULL,                       -- flag che indica se la tipologia è una tipologia di sistema
-  `se_stampa` tinyint(1) DEFAULT NULL,                        -- flag che indica se la tipologia è associabile alle stampe
-  `se_cartellini` tinyint(1) DEFAULT NULL,                    -- flag che indica se la tipologia è associabile ai cartellini
-  `se_corsi` tinyint(1) DEFAULT NULL,                         -- flag che indica se la tipologia è associabile ai corsi
-  `se_accesso` tinyint(1) DEFAULT NULL,                       -- flag che indica se la tipologia è associabile agli accessi
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- dice di che genere è un'attività ( attivita.id_tipologia ): il 050 carica a id fissi un albero ( lavoro, ferie,
+-- permessi, malattie, le notifiche SDI coi loro codici, didattica, stampe, invii, mailing, accessi, chat, banner... )
+-- che l'utente può modificare o eliminare; il codice sceglie una classe di tipologie con un flag e una tipologia
+-- precisa col codice ( _attivita.before.php traduce codice_tipologia in id_tipologia ), mai con l'id
+--
+CREATE TABLE IF NOT EXISTS `tipologie_attivita` (                 --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_anagrafica` tinyint(1) DEFAULT NULL,                        -- se la tipologia si può proporre dalla scheda anagrafica
+  `se_agenda` tinyint(1) DEFAULT NULL,                            -- se la tipologia è associabile all'agenda
+  `se_sistema` tinyint(1) DEFAULT NULL,                           -- se la tipologia è una tipologia di sistema
+  `se_stampa` tinyint(1) DEFAULT NULL,                            -- se la tipologia è associabile alle stampe
+  `se_corsi` tinyint(1) DEFAULT NULL,                             -- se la tipologia è del ramo dei corsi ( didattica e figlie )
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000050430
 
@@ -7150,22 +7818,34 @@ CREATE TABLE IF NOT EXISTS `tipologie_attivita` (             --
 -- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene le tipologie di attivita' ai fini INPS, a cui si legano i costi dei contratti
+-- funzione: contiene le tipologie di attività ai fini delle paghe, a cui si legano i costi dei contratti
 --
--- ripristinata il 2026-09-30 dallo schema del 2021 ( _usr/_database/mysql.schema.sql, 0e99bca51 ), portata a
--- bigint: la usano i moduli _0600.contratti, _1000.produzione e _0920.corsi
+-- dice di che genere sono le ore lavorate ai fini delle paghe ( ordinario, straordinario, ferie, permessi... ): a una
+-- tipologia si lega il costo orario di un contratto ( costi_contratti.id_tipologia ) e da lì le ore previste
+-- ( orari_contratti ); il 050 carica a id fissi le due radici ORDINARIO e STRAORDINARIO, l'utente aggiunge le altre;
+-- il codice trova una riga col codice, mai con l'id; servirà al modulo risorse umane, oggi la leggono solo i legacy
+-- _0600.contratti, _8100.cartellini e _0200.attivita
 --
-CREATE TABLE IF NOT EXISTS `tipologie_attivita_inps` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `nome` char(255) NOT NULL,
-  `codice` char(32) DEFAULT NULL,
-  `se_quadratura` tinyint(1) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- NOTA codice_inps è il codice della voce nel gestionale paghe ( l'esportazione Zucchetti di _8100.cartellini lo
+-- scrive nel tracciato ): è un codice esterno, per questo non sta in codice, che è quello delle righe del framework
+-- NOTA se_quadratura dice quali tipologie contano nelle ore ordinarie previste dal contratto, con cui il cartellino
+-- e i report delle ore fanno la quadratura
+--
+CREATE TABLE IF NOT EXISTS `tipologie_attivita_inps` (            --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `codice_inps` char(32) DEFAULT NULL,                            -- codice della voce nel gestionale paghe
+  `se_quadratura` tinyint(1) DEFAULT NULL,                        -- se le ore della tipologia contano nella quadratura del contratto
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000050450
 
@@ -7173,62 +7853,75 @@ CREATE TABLE IF NOT EXISTS `tipologie_attivita_inps` (
 -- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie badge
+-- funzione: contiene le tipologie di badge
 --
-CREATE TABLE IF NOT EXISTS `tipologie_badge` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è un badge ( badge.id_tipologia ): il 050 carica un albero di nove tipologie ( tesserini,
+-- token di accesso, RFID con chiavette, braccialetti ed etichette, NFC con gli adesivi, telecomandi ) che l'utente
+-- può modificare o eliminare; serve al modulo badge, nessun codice del framework la legge ancora
+--
+CREATE TABLE IF NOT EXISTS `tipologie_badge` (                    --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000050500
 
 -- tipologie_banner
--- tipologia: tabella assistita
+-- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie banner
+-- funzione: contiene le tipologie di banner
 --
-CREATE TABLE IF NOT EXISTS `tipologie_banner` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è un banner ( banner.id_tipologia ); la legge la tendina della tipologia nella gestione dei
+-- banner del modulo 3300.banner. Parte vuota: le tipologie le crea l'utente
+--
+CREATE TABLE IF NOT EXISTS `tipologie_banner` (                   --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000050550
 
 -- tipologie_campagne
--- tipologia: tabella assistita
+-- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene le tipologie delle campagne
+-- funzione: contiene le tipologie di campagne
 --
-CREATE TABLE IF NOT EXISTS `tipologie_campagne` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è una campagna ( campagne.id_tipologia ); è nel canone dall'08/10/2026 e la gestione delle
+-- campagne non la legge ancora. Parte vuota: le tipologie le crea l'utente
+--
+CREATE TABLE IF NOT EXISTS `tipologie_campagne` (                 --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000050600
 
@@ -7236,178 +7929,213 @@ CREATE TABLE IF NOT EXISTS `tipologie_campagne` (
 -- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie chiavi
+-- funzione: contiene le tipologie di chiavi
 --
-CREATE TABLE IF NOT EXISTS `tipologie_chiavi` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è una chiave di validazione ( chiavi.id_tipologia ), cioè l'ultimo anello della catena
+-- contratti -> licenze -> chiavi. Parte vuota: le tipologie le crea l'utente
+--
+CREATE TABLE IF NOT EXISTS `tipologie_chiavi` (                   --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000050700
 
 -- tipologie_colli
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene l albero delle tipologie di collo, con dimensioni e peso
-CREATE TABLE IF NOT EXISTS `tipologie_colli` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `larghezza` decimal(7,2) DEFAULT NULL,
-  `lunghezza` decimal(7,2) DEFAULT NULL,
-  `altezza` decimal(7,2) DEFAULT NULL,
-  `id_udm_dimensioni` bigint(20) DEFAULT NULL,
-  `peso` decimal(7,2) DEFAULT NULL,
-  `id_udm_peso` bigint(20) DEFAULT NULL,
-  `sigla` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- funzione: contiene le tipologie di collo, con il loro ingombro e il loro peso
+--
+-- dice che contenitore è un collo ( colli.id_tipologia ): il 050 carica container, pallet e scatola, che l'utente può
+-- modificare o eliminare, e sotto ciascuno l'utente fa crescere i suoi formati ( p.es. i pallet 120x80 con le loro
+-- sponde ); la tabella appartiene al modulo logistica
+--
+-- NOTA: le misure sono a blocchi, ogni grandezza col suo id_udm_*, come in colli e articoli; dicono che ingombro e che
+-- peso ha quel tipo di collo, e valgono da default per le misure del collo quando lo si prepara o lo si chiude
+--
+CREATE TABLE IF NOT EXISTS `tipologie_colli` (                    --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `larghezza` decimal(7,2) DEFAULT NULL,                          -- larghezza di questo tipo di collo
+  `lunghezza` decimal(7,2) DEFAULT NULL,                          -- lunghezza di questo tipo di collo
+  `altezza` decimal(7,2) DEFAULT NULL,                            -- altezza di questo tipo di collo
+  `id_udm_dimensioni` bigint(20) DEFAULT NULL,                    -- unità di misura di larghezza, lunghezza e altezza
+  `peso` decimal(7,2) DEFAULT NULL,                               -- peso di questo tipo di collo
+  `id_udm_peso` bigint(20) DEFAULT NULL,                          -- unità di misura del peso
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000050800
 
 -- tipologie_contatti
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di contatti
 --
--- questa tabella contiene le tipologie di contatti, con le informazioni relative al nome e alle icone associate
+-- dice per quale canale è arrivato un contatto ( contatti.id_tipologia ): il 050 carica di persona, telefono,
+-- mail, form web e chat, che l'utente può modificare o eliminare; la usa il modulo CT000.contatti
 --
-CREATE TABLE IF NOT EXISTS `tipologie_contatti` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+CREATE TABLE IF NOT EXISTS `tipologie_contatti` (                 --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000050900
 
 -- tipologie_contratti
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di contratti
 --
--- questa tabella contiene le tipologie di contratti, con le informazioni relative al nome, al prodotto collegato
--- e alle funzionalità associate (tesseramento, abbonamento, iscrizione, immobili, acquisto, locazione, libero, prenotazione, scalare,
--- affiliazione, online)
+-- dice di che genere è un contratto ( contratti.id_tipologia, rinnovi.id_tipologia_contratto ); le radici sono i
+-- generi del framework che il 050 carica ( vendita, locazione, tesseramento, abbonamento, iscrizione, affiliazione,
+-- servizi ), coi loro flag di classe, e sotto ciascuna l'utente fa crescere le sue tipologie ( p.es. le tessere e i
+-- pacchetti di lezioni di una palestra ); la usano i moduli contratti, tesseramenti, iscrizioni, abbonamenti e corsi
 --
-CREATE TABLE IF NOT EXISTS `tipologie_contratti` (                          --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `nome` char(64) DEFAULT NULL,                               -- nome della tipologia
-  `id_prodotto` bigint(20) DEFAULT NULL,                        -- chiave esterna per il prodotto collegato
-  `id_progetto` bigint(20) DEFAULT NULL,                        -- chiave esterna per il progetto collegato
-  `id_categoria_progetti` bigint(20) DEFAULT NULL,               -- chiave esterna per la categoria di progetti collegata
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `se_tesseramento` tinyint(1) DEFAULT NULL,                  -- se tesseramento
-  `se_abbonamento` tinyint(1) DEFAULT NULL,                   -- se abbonamento
-  `se_iscrizione` tinyint(1) DEFAULT NULL,                    -- se iscrizione
-  `se_immobili` tinyint(1) DEFAULT NULL,                      -- se immobili
-  `se_acquisto` tinyint(1) DEFAULT NULL,                      -- se acquisto
-  `se_locazione` tinyint(1) DEFAULT NULL,                     -- se locazione
-  `se_libero` tinyint(1) DEFAULT NULL,                        -- se libero
-	`se_prenotazione` tinyint(1) DEFAULT NULL,                -- se prenotazione
-	`se_scalare` tinyint(1) DEFAULT NULL,                     -- se scalare
-  `se_affiliazione` tinyint(1) DEFAULT NULL,                  -- se affiliazione
-  `se_online` tinyint(1) DEFAULT NULL,                        -- se online
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- NOTA: i flag di classe ( se_tesseramento, se_abbonamento, se_iscrizione, se_affiliazione, se_acquisto, se_locazione )
+-- valgono sulla radice e la vista li dà ereditati a ogni riga; il 050 li ripete sulle sue righe per i lettori che leggono
+-- la tabella; i flag di modalità ( se_libero, se_prenotazione, se_scalare, come le modalità di tipologie_progetti ) e
+-- le qualità ( se_immobili, se_online ) sono invece della singola tipologia
+--
+-- NOTA: id_prodotto e id_articolo sono il meccanismo canonico d'acquisto: id_prodotto vuol dire che qualunque articolo
+-- del prodotto dà un contratto di questa tipologia, id_articolo solo quell'articolo
+--
+CREATE TABLE IF NOT EXISTS `tipologie_contratti` (                -- 
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `id_prodotto` bigint(20) DEFAULT NULL,                          -- chiave esterna per il prodotto che, acquistato, dà il contratto
+  `id_articolo` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'articolo che, acquistato, dà il contratto
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_tesseramento` tinyint(1) DEFAULT NULL,                      -- se la tipologia è di tesseramenti ( vale sulla radice )
+  `se_abbonamento` tinyint(1) DEFAULT NULL,                       -- se la tipologia è di abbonamenti ( vale sulla radice )
+  `se_iscrizione` tinyint(1) DEFAULT NULL,                        -- se la tipologia è di iscrizioni ( vale sulla radice )
+  `se_affiliazione` tinyint(1) DEFAULT NULL,                      -- se la tipologia è di affiliazioni ( vale sulla radice )
+  `se_acquisto` tinyint(1) DEFAULT NULL,                          -- se la tipologia è di compravendite ( vale sulla radice )
+  `se_locazione` tinyint(1) DEFAULT NULL,                         -- se la tipologia è di locazioni ( vale sulla radice )
+  `se_libero` tinyint(1) DEFAULT NULL,                            -- se si accede liberamente per la durata del contratto
+  `se_prenotazione` tinyint(1) DEFAULT NULL,                      -- se si accede prenotando la singola lezione o il singolo servizio
+  `se_scalare` tinyint(1) DEFAULT NULL,                           -- se il contratto è un pacchetto di accessi che si consuma
+  `se_immobili` tinyint(1) DEFAULT NULL,                          -- se il contratto riguarda un immobile
+  `se_online` tinyint(1) DEFAULT NULL,                            -- se la tipologia si vende on-line
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000051000
 
 -- tipologie_corrispondenza
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di corrispondenza
 --
--- questa tabella contiene le tipologie della corrispondenza cartacea ( posta ordinaria, raccomandata, atto giudiziario
--- e così via ), organizzate ad albero; i flag dicono come si comporta la corrispondenza della tipologia. La tabella
--- appartiene al modulo corrispondenza.
--- NOTA se_corrispondenza marca le tipologie che compaiono in corrispondenza_view
--- NOTA se_massivo vuol dire che la tipologia si spedisce in forma aggregata, se_pesata che va pesata, se_atto che è un
--- atto giudiziario, se_ricevuta_ritorno che prevede la ricevuta di ritorno
+-- dice che prodotto postale o che atto è una corrispondenza ( corrispondenza.id_tipologia ): il 050 carica i
+-- prodotti di Poste ( 1-18, se_corrispondenza, e sono quelli che compaiono in corrispondenza_view ) e gli atti da
+-- notificare ( 52-71, se_atto ), che l'utente può modificare o eliminare; gli scaglioni di peso stanno in
+-- pesi_tipologie_corrispondenza. La usa il modulo corrispondenza
 --
-CREATE TABLE IF NOT EXISTS `tipologie_corrispondenza` (       --
-  `id` bigint(20) NOT NULL,                                   -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                      -- tipologia genitore
-  `nome` char(255) DEFAULT NULL,                              -- nome della tipologia
-  `se_massivo` tinyint(1) DEFAULT NULL,                       -- se la tipologia si spedisce in forma aggregata
-  `se_corrispondenza` tinyint(1) DEFAULT NULL,                -- se la tipologia compare fra la corrispondenza
-  `se_pesata` tinyint(1) DEFAULT NULL,                        -- se la corrispondenza va pesata
-  `se_atto` tinyint(1) DEFAULT NULL,                          -- se è un atto giudiziario
-  `se_ricevuta_ritorno` tinyint(1) DEFAULT NULL,              -- se prevede la ricevuta di ritorno
-  `id_account_inserimento` bigint(20) DEFAULT NULL,           -- account che ha inserito la riga
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- account che ha aggiornato la riga per ultimo
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp dell'ultimo aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+CREATE TABLE IF NOT EXISTS `tipologie_corrispondenza` (           --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_massivo` tinyint(1) DEFAULT NULL,                           -- se il prodotto postale si spedisce in forma massiva, aggregata
+  `se_corrispondenza` tinyint(1) DEFAULT NULL,                    -- se la tipologia è un prodotto postale, e compare in corrispondenza_view
+  `se_atto` tinyint(1) DEFAULT NULL,                              -- se la tipologia è un atto da notificare ( Atti giudiziari è invece un prodotto postale )
+  `se_ricevuta_ritorno` tinyint(1) DEFAULT NULL,                  -- se il prodotto prevede la ricevuta di ritorno
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000052600
 
 -- tipologie_documenti
--- tipologia: tabella di supporto
--- rango: tabella principale
+-- tipologia: tabella standard
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di documenti
 --
--- questa tabella contiene le tipologie di documenti, con le informazioni relative al nome,
--- al codice, alle funzionalità associate e ai modelli di stampa
+-- dice di che genere è un documento ( documenti.id_tipologia, documenti_articoli.id_tipologia_documento,
+-- carrelli.fatturazione_id_tipologia_documento ); le 38 righe del 050 fanno parte dell'applicazione, hanno gli stessi id
+-- su tutti i deploy e si aggiornano col dataserver, perché da loro dipendono la fatturazione elettronica, la numerazione
+-- e le stampe: l'utente non le modifica, e per questo la tabella non ha la coda di audit; la usano i moduli documenti,
+-- fatture, offerte, pianificazioni, logistica, casse ed e-commerce
 --
-CREATE TABLE IF NOT EXISTS `tipologie_documenti` (            --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `codice` char(32) DEFAULT NULL,                             -- codice della tipologia
-  `numerazione` char(1) DEFAULT NULL,                         -- tipo di numerazione (A=automatica, M=manuale, N=nessuna)
-  `nome` char(255) DEFAULT NULL,                              -- nome della tipologia
-  `sigla` char(16) DEFAULT NULL,                              -- sigla della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `se_fattura` tinyint(1) DEFAULT NULL,                       -- se fattura
-  `se_nota_credito` tinyint(1) DEFAULT NULL,                  -- se nota di credito
-  `se_nota_debito` tinyint(1) DEFAULT NULL,                   -- se nota di debito
-  `se_trasporto` tinyint(1) DEFAULT NULL,                     -- se trasporto
-  `se_pro_forma` tinyint(1) DEFAULT NULL,                     -- se pro forma
-  `se_offerta` tinyint(1) DEFAULT NULL,                       -- se offerta
-  `se_ordine` tinyint(1) DEFAULT NULL,                        -- se ordine
-  `se_missione` tinyint(1) DEFAULT NULL,                      -- se missione
-  `se_ricevuta` tinyint(1) DEFAULT NULL,                      -- se ricevuta
-  `se_ecommerce` tinyint(1) DEFAULT NULL,                     -- se e-commerce
-  `stampa_xml` char(255) DEFAULT NULL,                        -- modello di stampa XML
-  `stampa_pdf` char(255) DEFAULT NULL,                        -- modello di stampa PDF
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- NOTA: codice è il codice del framework ( unico, la chiave con cui il codice trova la riga ), codice_sdi è il
+-- TipoDocumento della fattura elettronica, che si ripete quando le righe sono varianti operative dello stesso documento
+-- ( TD01 su fattura e fattura accompagnatoria )
+--
+-- NOTA: i flag di classe ( se_fattura, se_nota_credito, se_nota_debito, se_pro_forma, se_offerta, se_ordine,
+-- se_missione, se_ricevuta ) valgono sulla radice e la vista li dà ereditati a ogni riga; il 050 li ripete dove i
+-- lettori legacy li leggono dalla tabella; se_trasporto ( DDT e fattura accompagnatoria ) e se_ecommerce ( la
+-- tipologia che emette il carrello ) sono invece qualità della singola riga
+--
+-- NOTA: numerazione è la lettera della serie: i documenti con la stessa lettera condividono la sequenza dei numeri per
+-- emittente e sezionale; stampa_pdf è il modello di stampa, e se manca la stampa ripiega su quello del genitore
+--
+CREATE TABLE IF NOT EXISTS `tipologie_documenti` (                --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia ( unico )
+  `codice_sdi` char(32) DEFAULT NULL,                             -- TipoDocumento della fattura elettronica ( TD01... )
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `sigla` char(16) DEFAULT NULL,                                  -- sigla della tipologia, nelle etichette dei documenti
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_fattura` tinyint(1) DEFAULT NULL,                           -- se è una fattura ( vale sulla radice )
+  `se_nota_credito` tinyint(1) DEFAULT NULL,                      -- se è una nota di credito ( vale sulla radice )
+  `se_nota_debito` tinyint(1) DEFAULT NULL,                       -- se è una nota di debito ( vale sulla radice )
+  `se_pro_forma` tinyint(1) DEFAULT NULL,                         -- se è una pro forma ( vale sulla radice )
+  `se_offerta` tinyint(1) DEFAULT NULL,                           -- se è un'offerta ( vale sulla radice )
+  `se_ordine` tinyint(1) DEFAULT NULL,                            -- se è un ordine ( vale sulla radice )
+  `se_missione` tinyint(1) DEFAULT NULL,                          -- se è una missione di magazzino ( vale sulla radice )
+  `se_ricevuta` tinyint(1) DEFAULT NULL,                          -- se è una ricevuta ( vale sulla radice )
+  `se_trasporto` tinyint(1) DEFAULT NULL,                         -- se accompagna la merce ( DDT, fattura accompagnatoria )
+  `se_ecommerce` tinyint(1) DEFAULT NULL,                         -- se è la tipologia che emette il carrello
+  `numerazione` char(1) DEFAULT NULL,                             -- lettera della serie di numerazione
+  `stampa_pdf` char(255) DEFAULT NULL                             -- modello di stampa PDF
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000052700
 
@@ -7428,108 +8156,130 @@ CREATE TABLE IF NOT EXISTS `tipologie_documenti` (            --
 -- ubicazione ) ed evasione ( se_evasione, tipologia 6: la figlia evade la madre in tutto o in parte ). Decisione di
 -- Fabio del 13/10/2026
 --
-CREATE TABLE IF NOT EXISTS `tipologie_documenti_articoli` (   --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
-  `nome` char(255) DEFAULT NULL,                                -- nome della tipologia
-  `sigla` char(16) DEFAULT NULL,                                -- sigla della tipologia
-  `html_entity` char(8) DEFAULT NULL,                           -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                         -- icona Font Awesome per la tipologia
-  `se_raggruppamento` tinyint(1) DEFAULT NULL,                  -- se la riga raggruppa le righe figlie invece di essere una riga a sé
-  `se_somma` tinyint(1) DEFAULT NULL,                           -- se le righe raggruppate concorrono al totale del documento
-  `se_alternativa` tinyint(1) DEFAULT NULL,                     -- se le righe raggruppate sono alternative fra loro e non si sommano
-  `se_dettaglio` tinyint(1) DEFAULT NULL,                       -- se la riga dettaglia la riga genitore ( p.es. la ripartisce per ubicazione )
-  `se_evasione` tinyint(1) DEFAULT NULL,                        -- se la riga evade in tutto o in parte la riga genitore
-  `id_account_inserimento` bigint(20) DEFAULT NULL,                -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+CREATE TABLE IF NOT EXISTS `tipologie_documenti_articoli` (       --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `sigla` char(16) DEFAULT NULL,                                  -- sigla della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_raggruppamento` tinyint(1) DEFAULT NULL,                    -- se la riga raggruppa le righe figlie invece di essere una riga a sé
+  `se_somma` tinyint(1) DEFAULT NULL,                             -- se le righe raggruppate concorrono al totale del documento
+  `se_alternativa` tinyint(1) DEFAULT NULL,                       -- se le righe raggruppate sono alternative fra loro e non si sommano
+  `se_dettaglio` tinyint(1) DEFAULT NULL,                         -- se la riga dettaglia la riga genitore ( p.es. la ripartisce per ubicazione )
+  `se_evasione` tinyint(1) DEFAULT NULL,                          -- se la riga evade in tutto o in parte la riga genitore
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000052800
 
 -- tipologie_edifici
--- tipologia: tabella di supporto
+-- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie edifici
+-- funzione: contiene le tipologie di edifici
 --
-CREATE TABLE IF NOT EXISTS `tipologie_edifici` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è un edificio ( edifici.id_tipologia ): il 050 carica palazzo, palazzo storico, palazzina,
+-- complesso, residence ed edificio indipendente, che l'utente può modificare o eliminare; la legge la tendina della
+-- tipologia nella gestione degli edifici del modulo V300.immobiliari
+--
+CREATE TABLE IF NOT EXISTS `tipologie_edifici` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000052900
 
 -- tipologie_immobili
--- tipologia: tabella di supporto
+-- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie immobili
+-- funzione: contiene le tipologie di immobili
 --
-CREATE TABLE IF NOT EXISTS `tipologie_immobili` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_residenziale` tinyint(1) DEFAULT NULL,
-  `se_industriale` tinyint(1) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è un immobile ( immobili.id_tipologia ): il 050 carica appartamento, abitazione, garage,
+-- magazzino, ufficio e negozio, divisi fra mercato residenziale e commerciale, che l'utente può modificare o
+-- eliminare; la usa il modulo V300.immobiliari
+--
+CREATE TABLE IF NOT EXISTS `tipologie_immobili` (                 --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_residenziale` tinyint(1) DEFAULT NULL,                      -- se la tipologia è destinata al mercato residenziale
+  `se_commerciale` tinyint(1) DEFAULT NULL,                       -- se la tipologia è destinata al mercato commerciale e produttivo ( magazzino, ufficio, negozio )
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000053000
 
 -- tipologie_indirizzi
 -- tipologia: tabella standard
--- rango: tabella principale
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di indirizzi
 --
--- questa tabella contiene le tipologie di indirizzi, con le informazioni relative al nome e alle icone associate
+-- dice che toponimo ha un indirizzo ( via, piazza, corso, calle, località... ), con indirizzi.id_tipologia e
+-- anagrafica_indirizzi.id_tipologia; le 41 righe del 050 fanno parte dell'applicazione e si aggiornano col
+-- dataserver, l'utente non le modifica, e per questo la tabella non ha la coda di audit
 --
-CREATE TABLE IF NOT EXISTS `tipologie_indirizzi` (            --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `nome` char(32) DEFAULT NULL,                               -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL                        -- icona Font Awesome per la tipologia
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+CREATE TABLE IF NOT EXISTS `tipologie_indirizzi` (                --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL                            -- icona Font Awesome per la tipologia
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000053200
 
 -- tipologie_licenze
--- tipologia: tabella assistita
+-- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie licenze
+-- funzione: contiene le tipologie di licenze
 --
-CREATE TABLE IF NOT EXISTS `tipologie_licenze` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è una licenza distribuita ( licenze.id_tipologia ), l'anello fra contratti e chiavi.
+-- Parte vuota: le tipologie le crea l'utente
+--
+-- NOTA: giorni_validita e giorni_rinnovo sono la regola di durata delle licenze di questo tipo, con cui si creano il primo
+-- rinnovo e i successivi ( rinnovi.id_licenza ); NULL vuol dire senza scadenza. Sono della riga, la vista non le eredita.
+CREATE TABLE IF NOT EXISTS `tipologie_licenze` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `giorni_validita` int(11) DEFAULT NULL,                         -- giorni di validità del primo rinnovo di una licenza di questo tipo
+  `giorni_rinnovo` int(11) DEFAULT NULL,                          -- giorni di cui si allunga la licenza a ogni rinnovo successivo
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000053300
 
@@ -7537,20 +8287,24 @@ CREATE TABLE IF NOT EXISTS `tipologie_licenze` (
 -- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie luoghi
+-- funzione: contiene le tipologie di luoghi
 --
-CREATE TABLE IF NOT EXISTS `tipologie_luoghi` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è un luogo ( luoghi.id_tipologia ): il 050 carica teatro, palestra, piscina, sala, aula e
+-- online, che l'utente può modificare o eliminare
+--
+CREATE TABLE IF NOT EXISTS `tipologie_luoghi` (                   --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000053400
 
@@ -7558,310 +8312,365 @@ CREATE TABLE IF NOT EXISTS `tipologie_luoghi` (
 -- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie mastri
+-- funzione: contiene le tipologie di mastri
 --
-CREATE TABLE IF NOT EXISTS `tipologie_mastri` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_magazzino` tinyint(1) DEFAULT NULL,
-  `se_conto` tinyint(1) DEFAULT NULL,
-  `se_registro` tinyint(1) DEFAULT NULL,
-  `se_credito` tinyint(1) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è un mastro ( mastri.id_tipologia ): il 050 carica magazzino, conto, registro ore e crediti,
+-- che l'utente può modificare o eliminare; i flag li leggono mastri_view, le giacenze, i conti e i registri
+--
+CREATE TABLE IF NOT EXISTS `tipologie_mastri` (                   --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_magazzino` tinyint(1) DEFAULT NULL,                         -- se il mastro è un magazzino, che tiene le giacenze degli articoli
+  `se_conto` tinyint(1) DEFAULT NULL,                             -- se il mastro è un conto, che tiene movimenti in denaro
+  `se_registro` tinyint(1) DEFAULT NULL,                          -- se il mastro è un registro, che tiene le ore
+  `se_credito` tinyint(1) DEFAULT NULL,                           -- se il mastro tiene dei crediti
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000053600
 
 -- tipologie_listini
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di listini
 --
--- questa tabella contiene le tipologie di listini, con le informazioni relative al nome e alle icone associate
+-- dice di che genere è un listino ( listini.id_tipologia ): il 050 carica la sola tipologia STANDARD, che l'utente
+-- può modificare o eliminare; la usa il modulo LI000.listini
 --
-CREATE TABLE IF NOT EXISTS `tipologie_listini` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+CREATE TABLE IF NOT EXISTS `tipologie_listini` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000053700
 
 -- tipologie_mail_status
 -- tipologia: tabella standard
--- rango: tabella principale
+-- rango: tabella secondaria
 -- struttura: tabella base
--- funzione: contiene gli stati di verifica degli indirizzi mail
+-- funzione: contiene la scala dei verdetti di verifica degli indirizzi mail
 --
--- questa tabella contiene la scala degli stati di verifica di un indirizzo mail ( Rating A+/A/B/D/F
--- piu' gli stati dei servizi di mailing ); se_recapitabile codifica la regola del framework per cui
--- si boccia solo sulla prova esplicita di non recapitabilita'
+-- dice in che stato di verifica è un indirizzo mail ( mail_status.id_tipologia ): il 050 carica la scala Rating
+-- A+/A/B/D/F di Emailable e gli stati del gestionale di mailing di gimbe ( MC_mail_status_tipo ), con gli stessi id
+-- del gestionale, che sono gli stessi su tutti i deploy; non è ricorsiva perché è una scala chiusa, non un albero;
+-- se_recapitabile codifica la regola del framework per cui si boccia solo sulla prova esplicita di non recapitabilità;
+-- il codice trova la riga col codice, mai con l'id
 --
 CREATE TABLE IF NOT EXISTS `tipologie_mail_status` (          --
   `id` bigint(20) NOT NULL,                                   -- chiave primaria
   `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `codice` char(32) DEFAULT NULL,                             -- codice della tipologia
-  `nome` char(64) DEFAULT NULL,                               -- nome della tipologia
-  `note` text DEFAULT NULL,                                   -- descrizione estesa della tipologia
-  `se_recapitabile` tinyint(1) DEFAULT NULL,                  -- flag che indica se a un indirizzo in questo stato si puo' spedire
-  `se_sistema` tinyint(1) DEFAULT NULL                        -- flag che indica se la tipologia e' una tipologia di sistema
+  `codice` char(32) DEFAULT NULL,                             -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                              -- nome della tipologia
+  `note` text DEFAULT NULL,                                   -- cosa vuol dire lo stato e cosa ne fa chi spedisce
+  `se_recapitabile` tinyint(1) DEFAULT NULL                   -- flag che indica se a un indirizzo in questo stato si puo' spedire
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000053800
 
 -- tipologie_notizie
 -- tipologia: tabella assistita
--- rango: tabella principale
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di notizie
 --
--- questa tabella contiene le tipologie di notizie, con le informazioni relative al nome e alle icone associate
+-- dice di che genere è una notizia ( notizie.id_tipologia ): il 050 carica notizia, blog post e articolo, che
+-- l'utente può modificare o eliminare; la usa il modulo NO000.notizie
 --
-CREATE TABLE IF NOT EXISTS `tipologie_notizie` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(255) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+CREATE TABLE IF NOT EXISTS `tipologie_notizie` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000054000
 
 -- tipologie_pagamenti
 -- tipologia: tabella assistita
--- rango: tabella principale
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene l albero delle tipologie di pagamento
--- verifica: 2021-11-15 11:00 Chiara GDL
-CREATE TABLE IF NOT EXISTS `tipologie_pagamenti` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- funzione: contiene le tipologie di pagamenti
+--
+-- dice che parte del dovuto copre un pagamento ( pagamenti.id_tipologia ): il 050 carica 1 acconto, 2 saldo e
+-- 3 soluzione unica, ripristinati il 30/09/2026 con gli id di prima del 02/03/2026, che l'utente può modificare o
+-- eliminare
+--
+CREATE TABLE IF NOT EXISTS `tipologie_pagamenti` (                --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000054100
 
 -- tipologie_periodi
--- tipologia: tabella gestita
+-- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie periodi
+-- funzione: contiene le tipologie di periodi
 --
-CREATE TABLE IF NOT EXISTS `tipologie_periodi` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `codice` char(32) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_corsi` tinyint(1) DEFAULT NULL,
-  `se_tesseramenti` tinyint(1) DEFAULT NULL,
-  `se_abbonamenti` tinyint(1) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è un periodo ( periodi.id_tipologia ): il 050 carica feste, ferie, lavoro, anno sportivo e
+-- sospensione, che l'utente può modificare o eliminare; i flag dicono a quale ambito vale il periodo
+--
+CREATE TABLE IF NOT EXISTS `tipologie_periodi` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_corsi` tinyint(1) DEFAULT NULL,                             -- se il periodo vale per i corsi
+  `se_tesseramenti` tinyint(1) DEFAULT NULL,                      -- se il periodo vale per i tesseramenti
+  `se_abbonamenti` tinyint(1) DEFAULT NULL,                       -- se il periodo vale per gli abbonamenti
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000054200
 
 -- tipologie_popup
--- tipologia: tabella di supporto
+-- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie popup
+-- funzione: contiene le tipologie di popup
 --
-CREATE TABLE IF NOT EXISTS `tipologie_popup` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice quando si apre un popup ( popup.id_tipologia ): il 050 carica a id fissi 1 all'apertura della pagina,
+-- 2 alla chiusura, 3 dopo alcuni secondi e 4 dopo lo scroll, perché _3400.popup/_420.pages.php traduce proprio
+-- quegli id nelle classi popup-open, popup-close, popup-delay e popup-scroll
+--
+CREATE TABLE IF NOT EXISTS `tipologie_popup` (                    --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000054600
 
 -- tipologie_prodotti
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene l albero delle tipologie di prodotto e le caratteristiche che abilitano
-CREATE TABLE IF NOT EXISTS `tipologie_prodotti` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_colori` tinyint(1) DEFAULT NULL,
-  `se_taglie` tinyint(1) DEFAULT NULL,
-  `se_periodicita` tinyint(1) DEFAULT NULL,
-  `se_tipologia_rinnovo` tinyint(1) DEFAULT NULL,
-  `se_dimensioni` tinyint(1) DEFAULT NULL,
-  `se_volume` tinyint(1) DEFAULT NULL,
-  `se_capacita` tinyint(1) DEFAULT NULL,
-  `se_peso` tinyint(1) DEFAULT NULL,
-  `se_imballo` tinyint(1) DEFAULT NULL,
-  `se_spedizione` tinyint(1) DEFAULT NULL,
-  `se_trasporto` tinyint(1) DEFAULT NULL,
-  `se_prodotto` tinyint(1) DEFAULT NULL,
-  `se_servizio` tinyint(1) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- funzione: contiene le tipologie di prodotti
+--
+-- dice di che genere è un prodotto ( prodotti.id_tipologia ): il 050 carica un albero fra prodotti e servizi, che
+-- l'utente può modificare o eliminare; se_prodotto e se_servizio dicono la natura, gli altri flag quali campi il
+-- form di gestione espone per i prodotti della tipologia
+--
+CREATE TABLE IF NOT EXISTS `tipologie_prodotti` (                 --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_colori` tinyint(1) DEFAULT NULL,                            -- se il prodotto della tipologia espone i campi per i colori nel form di gestione
+  `se_taglie` tinyint(1) DEFAULT NULL,                            -- se il prodotto della tipologia espone i campi per le taglie nel form di gestione
+  `se_periodicita` tinyint(1) DEFAULT NULL,                       -- se il prodotto della tipologia espone i campi per la periodicità nel form di gestione
+  `se_tipologia_rinnovo` tinyint(1) DEFAULT NULL,                 -- se il prodotto della tipologia espone la tipologia di rinnovo nel form di gestione
+  `se_dimensioni` tinyint(1) DEFAULT NULL,                        -- se il prodotto della tipologia espone i campi per le dimensioni nel form di gestione
+  `se_volume` tinyint(1) DEFAULT NULL,                            -- se il prodotto della tipologia espone i campi per il volume nel form di gestione
+  `se_capacita` tinyint(1) DEFAULT NULL,                          -- se il prodotto della tipologia espone i campi per la capacità nel form di gestione
+  `se_peso` tinyint(1) DEFAULT NULL,                              -- se il prodotto della tipologia espone i campi per il peso nel form di gestione
+  `se_imballo` tinyint(1) DEFAULT NULL,                           -- se il prodotto della tipologia espone i campi per l'imballo nel form di gestione
+  `se_prodotto` tinyint(1) DEFAULT NULL,                          -- se la tipologia è un prodotto
+  `se_servizio` tinyint(1) DEFAULT NULL,                          -- se la tipologia è un servizio
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000055000
 
 -- tipologie_progetti
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene l albero delle tipologie di progetto e le modalita che abilitano
-CREATE TABLE IF NOT EXISTS `tipologie_progetti` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_produzione` tinyint(1) DEFAULT NULL,
-  `se_contratto` tinyint(1) DEFAULT NULL,
-  `se_pacchetto` tinyint(1) DEFAULT NULL,
-  `se_progetto` tinyint(1) DEFAULT NULL,
-  `se_consuntivo` tinyint(1) DEFAULT NULL,
-  `se_forfait` tinyint(1) DEFAULT NULL,
-  `se_didattica` tinyint(1) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- funzione: contiene le tipologie di progetti
+--
+-- dice di che genere è un progetto ( progetti.id_tipologia ): il 050 carica contratto, pacchetto, progetto,
+-- consuntivo, forfait e corso, che l'utente può modificare o eliminare; i flag dicono la modalità di lavoro, e
+-- valgono anche per le figlie e per le tipologie che l'utente aggiunge
+--
+CREATE TABLE IF NOT EXISTS `tipologie_progetti` (                 --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_produzione` tinyint(1) DEFAULT NULL,                        -- se i progetti della tipologia sono di produzione
+  `se_contratto` tinyint(1) DEFAULT NULL,                         -- se si lavora a contratto
+  `se_pacchetto` tinyint(1) DEFAULT NULL,                         -- se si lavora a pacchetto
+  `se_progetto` tinyint(1) DEFAULT NULL,                          -- se si lavora a progetto
+  `se_consuntivo` tinyint(1) DEFAULT NULL,                        -- se si lavora a consuntivo
+  `se_forfait` tinyint(1) DEFAULT NULL,                           -- se si lavora a forfait
+  `se_didattica` tinyint(1) DEFAULT NULL,                         -- se i progetti della tipologia sono corsi
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000055400
 
 -- tipologie_pubblicazioni
--- tipologia: tabella di supporto
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di pubblicazioni
 --
--- questa tabella contiene le tipologie di pubblicazioni, con le informazioni relative al nome, alle icone associate
--- e ai vari stati di pubblicazione (bozza, pubblicato, evidenza)
+-- dice in che stato è una pubblicazione ( pubblicazioni.id_tipologia ): il 050 carica bozza, pubblicato, in
+-- evidenza e anteprima, che l'utente può modificare o eliminare; i flag dicono cosa fa lo stato, e valgono anche
+-- per gli stati che i deploy aggiungono
 --
-CREATE TABLE IF NOT EXISTS `tipologie_pubblicazioni` (          --
-  `id` bigint(20) NOT NULL,                                        -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                           -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
-  `nome` char(32) DEFAULT NULL,                                 -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                           -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                         -- icona Font Awesome per la tipologia
-  `se_bozza` tinyint(1) DEFAULT NULL,                           -- se bozza
-  `se_pubblicato` tinyint(1) DEFAULT NULL,                      -- se pubblicato
-  `se_evidenza` tinyint(1) DEFAULT NULL,                        -- se evidenza
-  `se_anteprima` tinyint(1) DEFAULT NULL,                       -- se anteprima, visibile solo al gruppo anteprima
-  `id_account_inserimento` bigint(20) DEFAULT NULL,                -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
+CREATE TABLE IF NOT EXISTS `tipologie_pubblicazioni` (            --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_bozza` tinyint(1) DEFAULT NULL,                             -- se lo stato è una bozza, non ancora visibile
+  `se_pubblicato` tinyint(1) DEFAULT NULL,                        -- se lo stato rende visibile la pubblicazione
+  `se_evidenza` tinyint(1) DEFAULT NULL,                          -- se lo stato mette la pubblicazione in evidenza
+  `se_anteprima` tinyint(1) DEFAULT NULL,                         -- se anteprima, visibile solo al gruppo anteprima
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000055700
 
 -- tipologie_rinnovi
--- tipologia: tabella di supporto
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene l albero delle tipologie di rinnovo e gli ambiti che abilitano
-CREATE TABLE IF NOT EXISTS `tipologie_rinnovi` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_tesseramenti` tinyint(1) DEFAULT NULL,
-  `se_iscrizioni` tinyint(1) DEFAULT NULL,
-  `se_abbonamenti` tinyint(1) DEFAULT NULL,
-  `se_licenze` tinyint(1) DEFAULT NULL,
-  `se_contratti` tinyint(1) DEFAULT NULL,
-  `se_progetti` tinyint(1) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- funzione: contiene le tipologie di rinnovi
+--
+-- dice di che genere è un rinnovo ( rinnovi.id_tipologia ): il 050 carica ordinario, straordinario e ridotto, che
+-- l'utente può modificare o eliminare; i flag dicono a cosa è pertinente il rinnovo
+--
+CREATE TABLE IF NOT EXISTS `tipologie_rinnovi` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_tesseramenti` tinyint(1) DEFAULT NULL,                      -- descrive i rinnovi che sono pertinenti ai tesseramenti
+  `se_iscrizioni` tinyint(1) DEFAULT NULL,                        -- descrive i rinnovi delle iscrizioni
+  `se_abbonamenti` tinyint(1) DEFAULT NULL,                       -- descrive i rinnovi che sono pertinenti agli abbonamenti
+  `se_licenze` tinyint(1) DEFAULT NULL,                           -- descrive i rinnovi che sono pertinenti alle licenze ( rinnovi.id_licenza )
+  `se_contratti` tinyint(1) DEFAULT NULL,                         -- descrive i rinnovi che sono pertinenti ai contratti ( rinnovi.id_contratto )
+  `se_progetti` tinyint(1) DEFAULT NULL,                          -- descrive i rinnovi che sono pertinenti ai progetti ( rinnovi.id_progetto )
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000055800
 
 -- tipologie_risorse
--- tipologia: tabella di supporto
+-- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie risorse
+-- funzione: contiene le tipologie di risorse
 --
-CREATE TABLE IF NOT EXISTS `tipologie_risorse` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- dice di che genere è una risorsa ( risorse.id_tipologia ): il 050 carica la tipologia corso, che l'utente può
+-- modificare o eliminare
+--
+CREATE TABLE IF NOT EXISTS `tipologie_risorse` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000055900
 
 -- tipologie_sconti
--- tipologia: tabella standard
+-- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di sconti
 --
--- questa tabella contiene le tipologie di sconti
+-- dice di che genere è uno sconto ( sconti.id_tipologia ): parte vuota e la riempie l'utente, il 050 non carica righe
+-- e nessun codice del framework la usa per decidere; la legge la tendina della gestione sconti del modulo listini
 --
-CREATE TABLE IF NOT EXISTS `tipologie_sconti` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- NOTA se il modulo listini vorrà comportamenti diversi per tipo di sconto ( quantità, promozione… ) nasceranno come
+-- flag se_* di classe sulle radici, col loro 050 ( punto 6 del canone, riga 221 )
+--
+CREATE TABLE IF NOT EXISTS `tipologie_sconti` (                   --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000056000
 
@@ -7869,162 +8678,190 @@ CREATE TABLE IF NOT EXISTS `tipologie_sconti` (
 -- tipologia: tabella standard
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
--- funzione: contiene i tipologie spedizioni
+-- funzione: contiene le tipologie di spedizioni
 --
-CREATE TABLE IF NOT EXISTS `tipologie_spedizioni` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- raggruppa le modalità di spedizione ( modalita_spedizione.id_tipologia ); fa parte dell'applicazione e si
+-- aggiorna col dataserver, quindi non ha la coda di audit; il 050 non carica righe e nessun codice del framework la
+-- legge
+--
+CREATE TABLE IF NOT EXISTS `tipologie_spedizioni` (               --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL                            -- icona Font Awesome per la tipologia
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000056200
 
 -- tipologie_telefoni
 -- tipologia: tabella assistita
--- rango: tabella principale
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di telefoni
--- 
--- questa tabella contiene le tipologie di telefoni, con le informazioni relative al nome e alle icone associate
 --
-CREATE TABLE IF NOT EXISTS `tipologie_telefoni` (                           --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `nome` char(32) DEFAULT NULL,                               -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- dice di che genere è un numero di telefono ( telefoni.id_tipologia ): il 050 carica telefono, mobile, fax e
+-- telefono/fax con le loro icone, che l'utente può modificare o eliminare; la usa il modulo AN000.anagrafica
+--
+CREATE TABLE IF NOT EXISTS `tipologie_telefoni` (                 --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000056600
 
 -- tipologie_todo
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di todo
 --
--- questa tabella contiene le tipologie di todo, con le informazioni relative al nome, alle icone associate
--- e ai vari ambiti di utilizzo (agenda, ticket, ordinaria, straordinaria, commerciale, produzione, amministrazione, corsi)
+-- dice di che genere è una todo ( todo.id_tipologia ): il 050 carica le cinque aree ( produzione, commerciale,
+-- amministrazione, risorse umane, logistica, ognuna col suo flag ) con le figlie, fra cui il ramo dei corsi
+-- ( formazione e figlie, se_corsi ), che l'utente può modificare o eliminare
 --
-CREATE TABLE IF NOT EXISTS `tipologie_todo` (                   --
-  `id` bigint(20) NOT NULL,                                        -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                           -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
-  `nome` char(64) DEFAULT NULL,                                 -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                           -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                         -- icona Font Awesome per la tipologia
-  `se_agenda` tinyint(1) DEFAULT NULL,                          -- se agenda
-  `se_ticket` tinyint(1) DEFAULT NULL,                          -- se ticket
-  `se_ordinaria` tinyint(1) DEFAULT NULL,                       -- se ordinaria
-  `se_straordinaria` tinyint(1) DEFAULT NULL,                   -- se straordinaria
-  `se_commerciale` tinyint(1) DEFAULT NULL,                     -- se commerciale
-  `se_produzione` tinyint(1) DEFAULT NULL,                      -- se produzione
-  `se_amministrazione` tinyint(1) DEFAULT NULL,                 -- se amministrazione
-  `se_corsi` tinyint(1) DEFAULT NULL,                           -- se corsi
-  `id_account_inserimento` bigint(20) DEFAULT NULL,                -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
+CREATE TABLE IF NOT EXISTS `tipologie_todo` (                     --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_agenda` tinyint(1) DEFAULT NULL,                            -- se la todo della tipologia compare in agenda
+  `se_ticket` tinyint(1) DEFAULT NULL,                            -- se la todo della tipologia è un ticket
+  `se_ordinaria` tinyint(1) DEFAULT NULL,                         -- se la tipologia è ordinaria ( p.es. la lezione del calendario )
+  `se_straordinaria` tinyint(1) DEFAULT NULL,                     -- se la tipologia è straordinaria ( p.es. il recupero o la prova )
+  `se_commerciale` tinyint(1) DEFAULT NULL,                       -- se la tipologia è dell'area commerciale
+  `se_produzione` tinyint(1) DEFAULT NULL,                        -- se la tipologia è dell'area produzione
+  `se_amministrazione` tinyint(1) DEFAULT NULL,                   -- se la tipologia è dell'area amministrazione
+  `se_risorse_umane` tinyint(1) DEFAULT NULL,                     -- se la tipologia è dell'area risorse umane
+  `se_logistica` tinyint(1) DEFAULT NULL,                         -- se la tipologia è dell'area logistica
+  `se_corsi` tinyint(1) DEFAULT NULL,                             -- se la tipologia è del ramo dei corsi ( formazione e figlie )
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000056800
 
 -- tipologie_url
--- tipologia: tabella gestita
--- rango: tabella principale
+-- tipologia: tabella assistita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di URL
--- 
--- questa tabella contiene le tipologie di URL, con le informazioni relative al nome e alle icone associate
 --
-CREATE TABLE IF NOT EXISTS `tipologie_url` (                  --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `nome` char(64) DEFAULT NULL,                               -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- dice di che genere è un URL ( url.id_tipologia ): il 050 carica un albero di quindici voci ( web con sito,
+-- portale, e-commerce, blog e landing page, social con i principali, servizi con FTP ), che l'utente può modificare
+-- o eliminare; la usa il modulo AN000.anagrafica
+--
+CREATE TABLE IF NOT EXISTS `tipologie_url` (                      --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000056850
 
 -- tipologie_vani
--- tipologia: tabella assistita
--- rango: tabella principale
+-- tipologia: tabella gestita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di vani
 --
--- questa tabella contiene le tipologie di vani
+-- dice di che genere è un vano ( vani.id_tipologia ), nel canone dal 16/10/2026. Parte vuota: le tipologie le
+-- crea l'utente
 --
-CREATE TABLE IF NOT EXISTS `tipologie_vani` (             --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `nome` char(64) DEFAULT NULL,                               -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+CREATE TABLE IF NOT EXISTS `tipologie_vani` (                     --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000056900
 
 -- tipologie_veicoli
--- tipologia: tabella assistita
--- rango: tabella principale
+-- tipologia: tabella gestita
+-- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di veicoli
 --
--- questa tabella contiene le tipologie di veicoli
+-- dice di che genere è un veicolo ( veicoli.id_tipologia ), ed è anche il dato a cui mastri_tipologie_veicoli
+-- collega le collocazioni di magazzino; la usa il modulo VE000.veicoli. Parte vuota: le tipologie le crea l'utente
 --
-CREATE TABLE IF NOT EXISTS `tipologie_veicoli` (             --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_genitore` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia genitore
-  `ordine` int(11) DEFAULT NULL,                              -- ordine di visualizzazione
-  `nome` char(64) DEFAULT NULL,                               -- nome della tipologia
-  `html_entity` char(8) DEFAULT NULL,                         -- entità HTML per l'icona della tipologia
-  `font_awesome` char(16) DEFAULT NULL,                       -- icona Font Awesome per la tipologia
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la tipologia
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la tipologia
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- NOTA esce dal canone ( riga 236, 11/11/2026 ): le tipologie di veicolo sono i rami di tipologie_asset con se_veicoli; resta nei file base per i lettori legacy fino al punto 11, al
+-- punto 12 il travaso e il DROP
+--
+CREATE TABLE IF NOT EXISTS `tipologie_veicoli` (                  --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000056950
 
 -- tipologie_zone
--- tipologia: tabella standard
+-- tipologia: tabella assistita
 -- rango: tabella secondaria
 -- struttura: tabella ricorsiva
 -- funzione: contiene le tipologie di zone
 --
--- questa tabella contiene le tipologie di zone, con i flag che dicono in quali ambiti si usano
+-- dice di che genere è una zona ( zone.id_tipologia ): il 050 carica e-commerce, commerciale e immobiliare, che
+-- l'utente può modificare o eliminare o affiancare con tipologie sue; i flag dicono in quali ambiti vale la zona,
+-- perché le zone commerciali assegnate agli agenti possono non coincidere con le aree servite dall'e-commerce
 --
-CREATE TABLE IF NOT EXISTS `tipologie_zone` (
-  `id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `font_awesome` char(16) DEFAULT NULL,
-  `se_ecommerce` tinyint(1) DEFAULT NULL,
-  `se_commerciale` tinyint(1) DEFAULT NULL,
-  `se_immobiliare` tinyint(1) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+CREATE TABLE IF NOT EXISTS `tipologie_zone` (                     --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la tipologia genitore
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione
+  `codice` char(32) DEFAULT NULL,                                 -- codice della tipologia, con cui il codice trova la riga
+  `nome` char(255) DEFAULT NULL,                                  -- nome della tipologia
+  `html_entity` char(8) DEFAULT NULL,                             -- entità HTML per l'icona della tipologia
+  `font_awesome` char(16) DEFAULT NULL,                           -- icona Font Awesome per la tipologia
+  `se_ecommerce` tinyint(1) DEFAULT NULL,                         -- se le zone della tipologia valgono per l'e-commerce
+  `se_commerciale` tinyint(1) DEFAULT NULL,                       -- se le zone della tipologia valgono per la rete commerciale ( le zone degli agenti )
+  `se_immobiliare` tinyint(1) DEFAULT NULL,                       -- se le zone della tipologia valgono per gli immobili
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la tipologia
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la tipologia
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000060000
 
@@ -8032,50 +8869,63 @@ CREATE TABLE IF NOT EXISTS `tipologie_zone` (
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene i todo del sistema
+-- funzione: contiene le todo, cioè le cose che qualcuno deve fare
+-- entità: questa tabella corrisponde all'entità todo
 --
--- questa tabella contiene i todo del sistema, con le informazioni relative alla tipologia, al codice, all'anagrafica,
--- al cliente, all'indirizzo, al luogo, alla data di apertura, alla scadenza, alla programmazione, alla chiusura,
--- al nome, al testo, al contatto, al progetto, al documento, all'istruzione, alla pianificazione, all'immobile,
--- all'archiviazione, alle note e agli account di inserimento e aggiornamento
+-- una todo è una cosa da fare: ha un responsabile ( id_anagrafica ), può avere un cliente, e può far parte di un
+-- progetto o riferirsi a un contatto, a un documento o a una sua riga, a un'istruzione, a un luogo o a un immobile;
+-- come le attività può essere scadenzata e programmata, e ognuna di queste fasi ha il suo blocco di colonne, poi si
+-- chiude ( data_chiusura ) e si archivia; le attività con cui la si svolge puntano a lei con attivita.id_todo, e una
+-- pianificazione può generarne in serie ( id_pianificazione, per esempio le lezioni di un corso )
+--
+-- NOTA la programmazione può essere puntuale ( data e ore ) oppure per settimana ( anno_programmazione e
+-- settimana_programmazione ), che è il modo in cui il backlog di produzione mette le todo negli sprint
+--
+-- NOTA note_pianificazione esce dal canone ( 10/11/2026 ): non la usa nessuna delle due linee e non ha dati su nessun
+-- deploy; le note sul calendario della todo stanno in note_programmazione
 --
 CREATE TABLE IF NOT EXISTS `todo` (                           --
   `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_tipologia` bigint(20) DEFAULT NULL,                        -- chiave esterna per la tipologia del todo
-  `codice` char(32) DEFAULT NULL,                             -- codice univoco del todo
-  `id_anagrafica` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'anagrafica associata al todo
-  `id_cliente` bigint(20) DEFAULT NULL,                          -- chiave esterna per il cliente associato al todo
-  `id_indirizzo` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'indirizzo associato al todo
-  `id_luogo` bigint(20) DEFAULT NULL,                            -- chiave esterna per il luogo associato al todo
-  `timestamp_apertura` int(11) DEFAULT NULL,                  -- timestamp di apertura del todo
-  `data_scadenza` date DEFAULT NULL,                          -- data di scadenza del todo
-  `ora_scadenza` time DEFAULT NULL,                           -- ora di scadenza del todo
-  `note_scadenza` text DEFAULT NULL,                          -- note sulla scadenza del todo
-  `data_programmazione` date DEFAULT NULL,                    -- data di programmazione del todo
-  `ora_inizio_programmazione` time DEFAULT NULL,              -- ora di inizio della programmazione del todo
-  `ora_fine_programmazione` time DEFAULT NULL,                -- ora di fine della programmazione del todo
-  `anno_programmazione` year(4) DEFAULT NULL,                 -- anno di programmazione del todo
-  `settimana_programmazione` int(11) DEFAULT NULL,            -- settimana di programmazione del todo
-  `ore_programmazione` decimal(5,2) DEFAULT NULL,             -- ore di programmazione del todo
-  `note_programmazione` text DEFAULT NULL,                    -- note sulla programmazione del todo
-  `data_chiusura` date DEFAULT NULL,                          -- data di chiusura del todo
-  `note_chiusura` text DEFAULT NULL,                          -- note sulla chiusura del todo
-  `nome` char(255) DEFAULT NULL,                              -- nome del todo 
-  `testo` text DEFAULT NULL,                                  -- testo del todo
-  `id_contatto` bigint(20) DEFAULT NULL,                         -- chiave esterna per il contatto associato al todo
-  `id_progetto` bigint(20) DEFAULT NULL,                        -- chiave esterna per il progetto associato al todo
-  `id_documento` bigint(20) DEFAULT NULL,                        -- chiave esterna per il documento associato al todo
-  `id_documenti_articoli` bigint(20) DEFAULT NULL,               -- chiave esterna per l'articolo del documento associato al todo
-  `id_istruzione` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'istruzione associata al todo
-  `id_pianificazione` bigint(20) DEFAULT NULL,                   -- chiave esterna per la pianificazione associata al todo
-  `id_immobile` bigint(20) DEFAULT NULL,                         -- chiave esterna per l'immobile associato al todo
-  `note_pianificazione` text DEFAULT NULL,                    -- note sulla pianificazione del todo
-  `data_archiviazione` date DEFAULT NULL,                     -- data di archiviazione del todo
-  `note_archiviazione` text DEFAULT NULL,                     -- note sull'archiviazione del todo
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito il todo
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato il todo
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
+  `id_tipologia` bigint(20) DEFAULT NULL,                        -- chiave esterna per la tipologia della todo
+  `codice` char(32) DEFAULT NULL,                                -- codice univoco della todo
+  `nome` char(255) DEFAULT NULL,                                 -- titolo sintetico della todo
+  `id_anagrafica` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'anagrafica responsabile della todo
+  `id_cliente` bigint(20) DEFAULT NULL,                          -- chiave esterna per il cliente per cui si svolge la todo
+  `id_contatto` bigint(20) DEFAULT NULL,                         -- chiave esterna per il contatto che ha generato la todo
+  `id_indirizzo` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'indirizzo dove si svolge la todo
+  `id_luogo` bigint(20) DEFAULT NULL,                            -- chiave esterna per il luogo dove si svolge la todo
+  `id_progetto` bigint(20) DEFAULT NULL,                         -- chiave esterna per il progetto di cui la todo fa parte
+  `id_pianificazione` bigint(20) DEFAULT NULL,                   -- chiave esterna per la pianificazione che ha generato la todo
+  `id_immobile` bigint(20) DEFAULT NULL,                         -- chiave esterna per l'immobile su cui si svolge la todo
+  `id_documento` bigint(20) DEFAULT NULL,                        -- chiave esterna per il documento a cui si riferisce la todo
+  `id_documenti_articoli` bigint(20) DEFAULT NULL,               -- chiave esterna per la riga di documento a cui si riferisce la todo
+  `id_istruzione` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'istruzione da seguire per svolgere la todo
+  `testo` text DEFAULT NULL,                                     -- testo descrittivo della todo
+  `timestamp_apertura` int(11) DEFAULT NULL,                     -- timestamp di apertura della todo
+  `data_scadenza` date DEFAULT NULL,                             -- data entro cui va svolta la todo
+  `ora_scadenza` time DEFAULT NULL,                              -- ora entro cui va svolta la todo
+  `note_scadenza` text DEFAULT NULL,                             -- note sulla scadenza
+  `data_programmazione` date DEFAULT NULL,                       -- data in cui è programmata la todo
+  `ora_inizio_programmazione` time DEFAULT NULL,                 -- ora di inizio programmata
+  `ora_fine_programmazione` time DEFAULT NULL,                   -- ora di fine programmata
+  `anno_programmazione` year(4) DEFAULT NULL,                    -- anno della settimana in cui è programmata la todo
+  `settimana_programmazione` int(11) DEFAULT NULL,               -- settimana dell'anno in cui è programmata la todo
+  `ore_programmazione` decimal(5,2) DEFAULT NULL,                -- ore previste per svolgere la todo
+  `note_programmazione` text DEFAULT NULL,                       -- note sulla programmazione
+  `data_chiusura` date DEFAULT NULL,                             -- data in cui la todo è stata conclusa
+  `note_chiusura` text DEFAULT NULL,                             -- note sulla chiusura
+  `note_pianificazione` text DEFAULT NULL,                       -- esce dal canone ( riga 228 ), DROP al punto 12
+  `data_archiviazione` date DEFAULT NULL,                        -- data di archiviazione della todo
+  `note_archiviazione` text DEFAULT NULL,                        -- note sull'archiviazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto degli altri account col permesso
+  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito la todo
+  `timestamp_inserimento` int(11) DEFAULT NULL,                  -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato la todo
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                 -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000060100
@@ -8084,42 +8934,65 @@ CREATE TABLE IF NOT EXISTS `todo` (                           --
 -- tipologia: tabella gestita
 -- rango: tabella di relazione
 -- struttura: tabella base
--- funzione: mette in relazione todo e matricole
+-- funzione: collega una todo ai singoli pezzi con matricola che vi hanno un ruolo
 --
-CREATE TABLE IF NOT EXISTS `todo_matricole` (
-  `id` bigint(20) NOT NULL,
-  `id_todo` bigint(20) DEFAULT NULL,
-  `id_matricola` bigint(20) DEFAULT NULL,
-  `id_ruolo` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- questa tabella collega una todo ai singoli pezzi con matricola che vi hanno un ruolo ( ruoli_matricole ), che
+-- possono essere piu' d'uno: l'attrezzatura da usare, il prodotto da realizzare o consegnare; il pezzo e' una riga
+-- di matricole, il lotto da cui viene sta in matricole.id_lotto
+--
+-- NOTA la chiave unica e' ( id_todo, id_matricola, id_ruolo ): lo stesso pezzo puo' avere piu' ruoli; le note
+-- precisano il ruolo nel caso specifico
+--
+CREATE TABLE IF NOT EXISTS `todo_matricole` (                   --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_todo` bigint(20) DEFAULT NULL,                            -- chiave esterna per la todo
+  `id_matricola` bigint(20) DEFAULT NULL,                       -- chiave esterna per la matricola
+  `id_ruolo` bigint(20) DEFAULT NULL,                           -- chiave esterna per il ruolo ( ruoli_matricole )
+  `note` text DEFAULT NULL,                                     -- note che precisano il ruolo
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000062000
 
 -- udm
--- tipologia: tabella standard
+-- tipologia: tabella assistita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene le unita di misura, con la conversione verso la propria base
-CREATE TABLE IF NOT EXISTS `udm` (
-  `id` bigint(20) NOT NULL,
-  `id_base` bigint(20) DEFAULT NULL,
-  `conversione` float DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `sigla` char(8) DEFAULT NULL,
-  `url_riferimento` char(255) DEFAULT NULL,
-  `note` text DEFAULT NULL,
-  `se_lunghezza` tinyint(1) DEFAULT NULL,
-  `se_volume` tinyint(1) DEFAULT NULL,
-  `se_peso` tinyint(1) DEFAULT NULL,
-  `se_tempo` tinyint(1) DEFAULT NULL,
-  `se_quantita` tinyint(1) DEFAULT NULL,
-  `se_area` tinyint(1) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- funzione: contiene le unità di misura, con la conversione verso l'unità base della loro grandezza
+--
+-- le unità di misura dicono in che unità sono espresse quantità e misure ( le righe dei documenti, le scorte dei mastri,
+-- i blocchi misura di articoli, colli, tipologie di collo e corrispondenza ): il 050 carica a id fissi le unità del
+-- sistema metrico, quelle del tempo e i pezzi, che l'utente può modificare o eliminare, e accanto a quelle l'utente
+-- aggiunge le sue ( p.es. le unità di confezionamento, come scatole e risme ); i flag se_* dicono a quale grandezza
+-- appartiene l'unità e filtrano le tendine dei blocchi misura
+--
+-- NOTA id_base punta all'unità base della grandezza ( mm, mg, ml, s, mm² ), che ha id_base vuoto e conversione 1; è un
+-- livello solo, non un albero, e la vista dà a ogni base sé stessa come base; conversione dice quante unità base vale
+-- una unità della riga ( il kilometro vale 1000000 millimetri ), ed è double perché un float tiene solo sette cifre
+-- NOTA un'unità di area è un'area e non una lunghezza: ha se_area e non se_lunghezza
+CREATE TABLE IF NOT EXISTS `udm` (                            --
+  `id` bigint(20) NOT NULL,                                   -- chiave primaria
+  `id_base` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'unità base della grandezza
+  `nome` char(255) DEFAULT NULL,                              -- nome per esteso dell'unità di misura
+  `sigla` char(8) DEFAULT NULL,                               -- sigla dell'unità di misura, con cui la si mostra
+  `conversione` double DEFAULT NULL,                          -- quante unità base vale una unità di questa riga
+  `se_lunghezza` tinyint(1) DEFAULT NULL,                     -- flag per le unità di lunghezza
+  `se_volume` tinyint(1) DEFAULT NULL,                        -- flag per le unità di volume
+  `se_peso` tinyint(1) DEFAULT NULL,                          -- flag per le unità di peso
+  `se_tempo` tinyint(1) DEFAULT NULL,                         -- flag per le unità di tempo
+  `se_quantita` tinyint(1) DEFAULT NULL,                      -- flag per le unità di quantità ( pezzi, confezioni )
+  `se_area` tinyint(1) DEFAULT NULL,                          -- flag per le unità di area
+  `url_riferimento` char(255) DEFAULT NULL,                   -- pagina che definisce l'unità di misura
+  `note` text DEFAULT NULL,                                   -- note sull'unità di misura
+  `id_account_inserimento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
 
 -- | 010000062600
 
@@ -8127,74 +9000,166 @@ CREATE TABLE IF NOT EXISTS `udm` (
 -- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella base
--- funzione: contiene gli URL delle anagrafiche
+-- funzione: contiene gli URL delle anagrafiche e dei nodi organizzativi
 --
--- questa tabella contiene gli URL delle anagrafiche, con le informazioni relative alla tipologia, al nome,
--- al nome utente e alla password, oltre che all'URL vero e proprio
+-- questa tabella contiene gli indirizzi web, una riga per indirizzo, con la tipologia ( tipologie_url: web, social,
+-- servizi e i loro rami, p.es. sito, blog, LinkedIn ), un nome descrittivo e le note; l'indirizzo appartiene a
+-- un'anagrafica oppure a un nodo di organizzazioni ( p.es. il sito di una filiale )
 --
-CREATE TABLE IF NOT EXISTS `url` (                            --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `id_tipologia` bigint(20) DEFAULT NULL,                        -- chiave esterna per la tipologia dell'URL
-  `id_anagrafica` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'anagrafica a cui è associato l'URL
-  `url` char(255) DEFAULT NULL,                               -- URL
-  `nome` char(128) DEFAULT NULL,                              -- nome dell'URL
-  `username` char(128) DEFAULT NULL,                          -- nome utente per l'accesso all'URL
-  `password` char(128) DEFAULT NULL,                          -- password per l'accesso all'URL
-  `note` text DEFAULT NULL,                                   -- note sull'URL
-  `id_account_inserimento` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account che ha inserito l'URL
-  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account che ha aggiornato l'URL
-  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- NOTA un URL ha un solo proprietario: id_anagrafica oppure id_organizzazione, mai tutti e due; il proprietario di un
+-- nodo è la prima anagrafica che si incontra risalendo i nodi, e la ricerca degli URL di un'anagrafica non risale
+-- l'albero ( decisione del 2026-10-21, comune ai recapiti: mail, telefoni, url ); per questo le chiavi uniche sono due,
+-- una per proprietario, perché il NULL dell'altro svuoterebbe una chiave unica sola; la tipologia non entra nelle
+-- chiavi uniche: lo stesso indirizzo è una cosa sola, anche se lo si potrebbe classificare in due modi
+--
+-- NOTA l'URL di default è il primo nell'ordine ( ORDER BY ordine IS NULL, ordine, id ); lo stesso vale dentro un
+-- filtro: il sito di default è il primo fra quelli di tipologia sito ( decisione del 2026-10-19 sui recapiti,
+-- estesa a url il 2026-11-10 )
+--
+-- NOTA le chiavi esterne verso l'anagrafica e verso il nodo sono CASCADE: un URL non ha senso senza il suo
+-- proprietario, e chi scioglie un nodo ne sposta prima gli URL
+--
+-- NOTA fino al 2026-11-10 la tabella aveva anche username e password, la parte credenziali di un sistema rudimentale
+-- per associare utente e password agli URL ( account.id_url ); sono uscite col sistema, che andrà rifatto con una
+-- tabella apposita
+--
+CREATE TABLE IF NOT EXISTS `url` (                              --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_tipologia` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia dell'URL ( sito, blog, LinkedIn… )
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine dell'URL fra quelli del proprietario, il primo è quello di default
+  `nome` char(255) DEFAULT NULL,                                  -- nome descrittivo dell'URL
+  `id_anagrafica` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'anagrafica a cui appartiene l'URL
+  `id_organizzazione` bigint(20) DEFAULT NULL,                    -- chiave esterna per il nodo organizzativo a cui appartiene l'URL, in alternativa all'anagrafica
+  `url` char(255) DEFAULT NULL,                                   -- URL comprensivo di protocollo
+  `note` text DEFAULT NULL,                                       -- note sull'URL
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito l'URL
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato l'URL
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000062900
 
 -- valutazioni
 -- tipologia: tabella gestita
+-- rango: tabella principale
+-- struttura: tabella base
+-- funzione: fissa a una data i valori di un oggetto o di una persona
+--
+-- questa tabella fissa nel tempo l'associazione fra un soggetto e determinati valori: per un immobile lo stato
+-- ( condizione, disponibilita' ), la classe energetica, le superfici e la valutazione economica, che variano nel
+-- tempo e per questo non stanno su immobili; per un singolo oggetto ( una matricola, p.es. un pezzo d'antiquariato
+-- in un gestionale per antiquari ) la condizione e il valore; per una persona ( p.es. un candidato in un gestionale
+-- di selezione del personale ) i valori che la descrivono a quella data; ogni riga e' una valutazione, fatta da un
+-- valutatore al momento timestamp_valutazione, e la storia di un soggetto e' l'elenco delle sue valutazioni
+--
+-- NOTA il soggetto e' uno solo: id_immobile oppure id_matricola oppure id_anagrafica, mai piu' di uno; per questo le
+-- chiavi uniche sono tre, una per soggetto con la data, perche' il NULL degli altri svuoterebbe una chiave unica
+-- sola; un soggetto nuovo ( p.es. asset ) si aggiunge con la sua colonna e la sua chiave unica
+--
+-- NOTA id_anagrafica e' la persona valutata, non chi valuta: come in tutto il canone una colonna id_<oggetto>
+-- dice a chi appartiene la riga, e chi fa qualcosa ha il nome del suo ruolo ( id_valutatore, come id_emittente
+-- o id_agente ); fino al 2026-11-10 i form legacy ( 0800.valutazioni, V300.immobiliari ) usavano id_anagrafica
+-- per l'esecutore
+--
+-- NOTA le chiavi esterne verso il soggetto sono CASCADE: una valutazione non ha senso senza il soggetto valutato;
+-- quelle verso il valutatore, i vocabolari e la valuta sono SET NULL
+--
+-- NOTA i valori comuni hanno una colonna ( condizione, disponibilita', classe energetica, importo, superfici ), gli
+-- altri stanno in valutazioni_caratteristiche, con le caratteristiche che hanno se_valutazioni; documenti e
+-- attestati della valutazione ( p.es. l'APE ) stanno in valutazioni_certificazioni, foto e allegati nei media
+--
+CREATE TABLE IF NOT EXISTS `valutazioni` (                      --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_immobile` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'immobile valutato
+  `id_matricola` bigint(20) DEFAULT NULL,                         -- chiave esterna per la matricola ( il singolo oggetto ) valutata
+  `id_anagrafica` bigint(20) DEFAULT NULL,                        -- chiave esterna per la persona valutata
+  `id_valutatore` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'anagrafica che ha fatto la valutazione
+  `id_condizione` bigint(20) DEFAULT NULL,                        -- chiave esterna per la condizione del soggetto ( nuovo, usato, da ristrutturare… )
+  `id_disponibilita` bigint(20) DEFAULT NULL,                     -- chiave esterna per la disponibilita' del soggetto
+  `id_classe_energetica` bigint(20) DEFAULT NULL,                 -- chiave esterna per la classe energetica dell'immobile
+  `id_valuta` bigint(20) DEFAULT NULL,                            -- chiave esterna per la valuta dell'importo
+  `importo` decimal(16,2) DEFAULT NULL,                           -- valutazione economica del soggetto
+  `mq_commerciali` decimal(15,2) DEFAULT NULL,                    -- superficie commerciale dell'immobile in metri quadri
+  `mq_calpestabili` decimal(15,2) DEFAULT NULL,                   -- superficie calpestabile dell'immobile in metri quadri
+  `note` text DEFAULT NULL,                                       -- note sulla valutazione
+  `timestamp_valutazione` int(11) DEFAULT NULL,                   -- momento a cui si riferisce la valutazione
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la valutazione
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la valutazione
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
+
+-- | 010000062925
+
+-- valutazioni_caratteristiche
+-- tipologia: tabella gestita
 -- rango: tabella di relazione
 -- struttura: tabella base
--- funzione: mette in relazione valutazioni e 
+-- funzione: collega una valutazione alle caratteristiche valutate
 --
-CREATE TABLE IF NOT EXISTS `valutazioni` (
-  `id` bigint(20) NOT NULL,
-  `id_anagrafica` bigint(20) DEFAULT NULL,
-  `id_matricola` bigint(20) DEFAULT NULL,
-  `id_immobile` bigint(20) DEFAULT NULL,
-  `mq_commerciali` decimal(15,2) DEFAULT NULL,
-  `mq_calpestabili` decimal(15,2) DEFAULT NULL,
-  `id_condizione` bigint(20) DEFAULT NULL,
-  `id_disponibilita` bigint(20) DEFAULT NULL,
-  `id_classe_energetica` bigint(20) DEFAULT NULL,
-  `note` text DEFAULT NULL,
-  `timestamp_valutazione` int(11) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+-- questa tabella collega una valutazione all'albero delle caratteristiche ( caratteristiche ) e ne porta il
+-- valore a quella data: sono i valori della valutazione che non hanno una colonna in valutazioni ( p.es. l'epoca
+-- e l'autenticita' di un oggetto, le competenze di un candidato ); e' gemella di immobili_caratteristiche, quindi
+-- il valore e' per lingua, id_lingua fa parte della chiave unica, e se_assente dichiara che la caratteristica non
+-- c'e'; le caratteristiche proponibili sono quelle con caratteristiche.se_valutazioni ( nata il 2026-11-10 )
+--
+CREATE TABLE IF NOT EXISTS `valutazioni_caratteristiche` (
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_valutazione` bigint(20) DEFAULT NULL,                     -- chiave esterna per la valutazione
+  `id_caratteristica` bigint(20) DEFAULT NULL,                  -- chiave esterna per la caratteristica
+  `id_lingua` bigint(20) DEFAULT NULL,                          -- chiave esterna per la lingua del valore
+  `valore` text DEFAULT NULL,                                   -- valore della caratteristica
+  `note` text DEFAULT NULL,                                     -- note
+  `se_assente` tinyint(1) DEFAULT NULL,                         -- la caratteristica e' dichiarata assente
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000062950
 
 -- valutazioni_certificazioni
 -- tipologia: tabella gestita
--- rango: tabella principale
+-- rango: tabella di relazione
 -- struttura: tabella base
--- funzione: contiene i valutazioni certificazioni
+-- funzione: associa a una valutazione i documenti e le certificazioni che la accompagnano
+--
+-- questa tabella registra i documenti e le certificazioni che accompagnano una valutazione ( l'attestato di
+-- prestazione energetica di un immobile, il certificato di autenticita' o di conformita' di una matricola, il
+-- diploma o l'abilitazione di un candidato ): il tipo sta in certificazioni, qui ci sono il numero del documento
+-- ( codice ), chi l'ha rilasciato ( id_emittente ) e le date di emissione e di scadenza; e' gemella di
+-- anagrafica_certificazioni, che registra le certificazioni possedute da un'anagrafica in quanto tale, mentre
+-- queste valgono per la valutazione a cui appartengono; le scansioni si collegano tramite
+-- file.id_valutazione_certificazioni
+--
+-- NOTA la terna ( id_valutazione, id_certificazione, codice ) e' unica, ma codice puo' essere NULL e in quel
+-- caso l'unicita' non vale, come nella gemella
+-- NOTA id_emittente e' l'anagrafica dell'ente o del professionista che ha rilasciato la certificazione; se
+-- l'emittente viene cancellato la certificazione resta, senza emittente
 --
 CREATE TABLE IF NOT EXISTS `valutazioni_certificazioni` (
-  `id` bigint(20) NOT NULL,
-  `id_valutazione` bigint(20) DEFAULT NULL,
-  `id_certificazione` bigint(20) DEFAULT NULL,
-  `id_emittente` bigint(20) DEFAULT NULL,
-  `nome` char(255) DEFAULT NULL,
-  `codice` char(32) DEFAULT NULL,
-  `data_emissione` date DEFAULT NULL,
-  `data_scadenza` date DEFAULT NULL,
-  `note` text DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_valutazione` bigint(20) DEFAULT NULL,                     -- chiave esterna per la valutazione
+  `id_certificazione` bigint(20) DEFAULT NULL,                  -- chiave esterna per il tipo di certificazione
+  `id_emittente` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'anagrafica che ha rilasciato la certificazione
+  `nome` char(255) DEFAULT NULL,                                -- nome o descrizione del documento
+  `codice` char(32) DEFAULT NULL,                               -- numero del documento
+  `data_emissione` date DEFAULT NULL,                           -- data di emissione
+  `data_scadenza` date DEFAULT NULL,                            -- data di scadenza
+  `note` text DEFAULT NULL,                                     -- note
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000063000
@@ -8203,16 +9168,25 @@ CREATE TABLE IF NOT EXISTS `valutazioni_certificazioni` (
 -- tipologia: tabella standard
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene le valute utilizzate nel sistema
+-- funzione: contiene le valute correnti dello standard ISO 4217
 --
--- questa tabella contiene le valute utilizzate nel sistema, con le informazioni relative al codice ISO 4217,
--- all'entità HTML, e ai caratteri UTF-8 associati
+-- questa tabella contiene le valute correnti dello standard ISO 4217, una per riga, col codice alfabetico, il
+-- numero di decimali ( la minor unit dello standard: 2 per l'euro, 0 per lo yen, 3 per il dinaro kuwaitiano ) e il
+-- simbolo; la leggono i listini, gli sconti, le campagne, le modalita' di spedizione, le valutazioni e i movimenti
+-- dei mastri di denaro per dire in che valuta e' espresso un importo; la moneta di conto del deploy non sta qui ma
+-- nella configurazione ( $cf['localization']['currency']['iso4217'] )
+--
+-- NOTA la tabella fa parte dell'applicazione: ha gli stessi id su tutti i deploy ( l'euro e' 1, le altre seguono in
+-- ordine di codice ) e si aggiorna col dataserver, l'utente non la modifica
+-- NOTA utf8 e' NULL per le valute che non hanno un simbolo proprio: chi la mostra ripiega sul codice
 --
 CREATE TABLE IF NOT EXISTS `valute` (
-  `id` bigint(20) NOT NULL,
-  `iso4217` char(3) DEFAULT NULL,
-  `html_entity` char(8) DEFAULT NULL,
-  `utf8` char(1) DEFAULT NULL
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `nome` char(255) NOT NULL,                                    -- nome della valuta
+  `iso4217` char(3) NOT NULL,                                   -- codice alfabetico ISO 4217
+  `decimali` int(1) DEFAULT NULL,                               -- numero di decimali ( minor unit ISO 4217 )
+  `html_entity` char(16) DEFAULT NULL,                          -- simbolo della valuta come entita' HTML
+  `utf8` char(8) DEFAULT NULL                                   -- simbolo della valuta in UTF-8
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000063200
@@ -8237,6 +9211,11 @@ CREATE TABLE IF NOT EXISTS `vani` (                             --
   `id_immobile` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'immobile che contiene il vano
   `superficie` decimal(16,2) DEFAULT NULL,                      -- superficie del vano in metri quadrati
   `note` text DEFAULT NULL,                                     -- note sul vano
+  `id_account_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,             -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,            -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                  -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                   -- chiave esterna per il diritto degli altri account col permesso
   `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
   `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
   `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
@@ -8302,29 +9281,41 @@ CREATE TABLE IF NOT EXISTS `vani_caratteristiche` (             --
 -- | 010000063500
 
 -- taglie
--- tipologia: tabella gestita
+-- tipologia: tabella assistita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: le taglie degli articoli
+-- funzione: contiene le taglie degli articoli, con le sigle dei vari paesi e la misura del corpo a cui corrispondono
 --
--- articoli.id_taglia punta qui, e _mod/_4100.prodotti/_src/_inc/_macro/_articoli.form.php popola
--- la sua tendina da taglie_view. La tabella pero' non era mai stata scritta in queste patch: sui
--- database dove non c'era, la scheda articolo faceva fallire quella query a ogni apertura.
--- Aggiunta l'08/09/2026 nella forma che ha sui deploy dove esiste.
+-- la taglia di un articolo ( articoli.id_taglia ) si sceglie fra le righe della tipologia del suo prodotto, quando la
+-- tipologia ha se_taglie; il 050 carica a id fissi le taglie più comuni di maglieria da uomo e da donna, caschi, calzature
+-- e intimo, che l'utente può modificare o eliminare, e accanto a quelle l'utente aggiunge le sue
 --
-CREATE TABLE IF NOT EXISTS `taglie` (
-  `id` bigint(20) NOT NULL,                                     -- chiave primaria
-  `id_tipologia_prodotti` bigint(20) DEFAULT NULL,              -- chiave esterna per la tipologia di prodotto
-  `nome` char(64) DEFAULT NULL,                                 -- nome della taglia
-  `sesso` enum('M','F','-') DEFAULT NULL,                       -- sesso a cui la taglia si riferisce
-  `taglia_internazionale` char(8) DEFAULT NULL,                 -- corrispondenza internazionale
-  `circonferenza_testa_min` int(11) DEFAULT NULL,               -- per i capi che si misurano sulla testa
-  `circonferenza_testa_max` int(11) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- NOTA non esiste una tabella di conversione normativa fra i paesi: EN 13402 designa la taglia con le misure del corpo,
+-- ISO 19407 converte le calzature dalla lunghezza del piede; le sigle del 050 sono le convenzioni più diffuse, indicative,
+-- mentre la misura è il dato stabile; per le calzature taglia_eu è il punto di Parigi e la taglia US da donna è circa
+-- quella da uomo più 1,5
+-- NOTA misura_min e misura_max sono in millimetri, e misurano la dimensione primaria EN 13402 della tipologia: il petto
+-- per la maglieria da uomo, il seno per quella da donna, la circonferenza della testa per i caschi, la lunghezza del
+-- piede per le calzature
+CREATE TABLE IF NOT EXISTS `taglie` (                         --
+  `id` bigint(20) NOT NULL,                                   -- chiave primaria
+  `nome` char(255) DEFAULT NULL,                              -- nome della taglia, con la tipologia e il sesso a cui si riferisce
+  `id_tipologia_prodotti` bigint(20) DEFAULT NULL,            -- chiave esterna per la tipologia di prodotto della taglia
+  `sesso` enum('M','F','-') DEFAULT NULL,                     -- sesso a cui la taglia si riferisce
+  `taglia_internazionale` char(8) DEFAULT NULL,               -- sigla internazionale a lettere ( XS, S, M, L… )
+  `taglia_it` char(8) DEFAULT NULL,                           -- taglia italiana
+  `taglia_eu` char(8) DEFAULT NULL,                           -- taglia europea ( tedesca per i capi, punto di Parigi per le calzature )
+  `taglia_fr` char(8) DEFAULT NULL,                           -- taglia francese
+  `taglia_uk` char(8) DEFAULT NULL,                           -- taglia britannica
+  `taglia_us` char(8) DEFAULT NULL,                           -- taglia statunitense
+  `misura_min` int(11) DEFAULT NULL,                          -- misura minima del corpo in millimetri
+  `misura_max` int(11) DEFAULT NULL,                          -- misura massima del corpo in millimetri
+  `id_account_inserimento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,               -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,         -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL              -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+
 -- | 010000064000
 
 -- veicoli
@@ -8335,6 +9326,9 @@ CREATE TABLE IF NOT EXISTS `taglie` (
 --
 -- questa tabella contiene i veicoli del sistema, con le informazioni relative alla targa, alla marca, al modello, 
 -- al nome e alla descrizione del veicolo
+--
+-- NOTA esce dal canone ( riga 236, 11/11/2026 ): i veicoli sono asset di una tipologia con se_veicoli, e veicoli_view è la loro vista virtuale; resta nei file base per i lettori legacy fino al punto 11, al
+-- punto 12 il travaso e il DROP
 --
 CREATE TABLE IF NOT EXISTS `veicoli` (
   `id` bigint(20) NOT NULL,
@@ -8358,98 +9352,129 @@ CREATE TABLE IF NOT EXISTS `veicoli` (
 -- tipologia: tabella gestita
 -- rango: tabella secondaria
 -- struttura: tabella base
--- funzione: contiene i video collegati a varie entità del sistema
+-- funzione: contiene i video collegati agli oggetti delle tabelle principali
 --
--- questa tabella contiene i video collegati a varie entità del sistema, con le informazioni relative
--- all'anagrafica, alla pagina, al file, al prodotto, all'articolo,
--- alla categoria prodotti, alla risorsa, alla categoria risorse, alla notizia, all'annuncio,
--- alla categoria notizie, alla categoria annunci, alla lingua, al ruolo, al progetto,
--- alla categoria progetti, all'indirizzo, all'edificio, all'immobile, alla valutazione, oltre che ai dati specifici del video come
--- l'ordine, il nome, il path, l'ID embed, il codice embed, l'embed custom, il target, l'orientamento, il ratio,
--- e agli account di inserimento e aggiornamento
+-- questa tabella fa parte del gruppo delle tabelle dei media ( audio, video, immagini, file ), che collegano un
+-- media a un oggetto di una tabella principale; ogni riga descrive un oggetto solo, indicato da una delle chiavi
+-- esterne id_*, ed è qualificata dalla lingua e dal ruolo che il media ha per quell'oggetto; lo stesso file può
+-- descrivere più oggetti, e per questo le chiavi uniche sono una per oggetto e non una globale sul path
 --
-CREATE TABLE IF NOT EXISTS `video` (
-  `id` bigint(20) NOT NULL,
-  `id_anagrafica` bigint(20) DEFAULT NULL,
-  `id_pagina` bigint(20) DEFAULT NULL,
-  `id_file` bigint(20) DEFAULT NULL,
-  `id_prodotto` bigint(20) DEFAULT NULL,
-  `id_articolo` bigint(20) DEFAULT NULL,
-  `id_categoria_prodotti` bigint(20) DEFAULT NULL,
-  `id_marchio` bigint(20) DEFAULT NULL,
-  `id_categoria_marchi` bigint(20) DEFAULT NULL,
-  `id_risorsa` bigint(20) DEFAULT NULL,
-  `id_categoria_risorse` bigint(20) DEFAULT NULL,
-  `id_notizia` bigint(20) DEFAULT NULL,
-  `id_annuncio` bigint(20) DEFAULT NULL,
-  `id_categoria_notizie` bigint(20) DEFAULT NULL,
-  `id_categoria_annunci` bigint(20) DEFAULT NULL,
-  `id_lingua` bigint(20) DEFAULT NULL,
-  `id_ruolo` bigint(20) DEFAULT NULL,
-  `id_progetto` bigint(20) DEFAULT NULL,
-  `id_categoria_progetti` bigint(20) DEFAULT NULL,
-  `id_indirizzo` bigint(20) DEFAULT NULL,
-  `id_edificio` bigint(20) DEFAULT NULL,
-  `id_immobile` bigint(20) DEFAULT NULL,
-  `id_valutazione` bigint(20) DEFAULT NULL,
-  `id_audio` bigint(20) DEFAULT NULL,
-  `id_immagine` bigint(20) DEFAULT NULL,
-  `id_vano` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `nome` char(255) DEFAULT NULL,
-  `path` char(255) DEFAULT NULL,
-  `embed` enum('html5','vimeo','youtube') DEFAULT NULL,
-  `codice_embed` char(128) DEFAULT NULL,
-  `embed_custom` char(128) DEFAULT NULL,
-  `target` char(255) DEFAULT NULL,
-  `orientamento` enum('L','P','S') DEFAULT NULL,
-  `ratio` char(8) DEFAULT NULL,
-  `note` text DEFAULT NULL,                                  
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+-- NOTA questa tabella è la gemella di audio e ne ha le stesse colonne di collegamento, più orientamento e ratio,
+-- che il template di embed ( _src/_twig/_lib/_default.twig ) usa per il contenitore del video
+--
+-- NOTA quasi tutti i video sono incorporati da una piattaforma ( embed e codice_embed ) e hanno il path NULL: le
+-- chiavi uniche per oggetto comprendono il path e quindi non li proteggono dai doppioni; è la stessa scelta fatta
+-- per audio, decisa il 2026-11-11, e lo stesso codice_embed può descrivere più oggetti
+--
+-- NOTA un media può appartenere a ciascuno degli altri tre ( matrice dei media, decisa il 2026-10-16 ): per questo
+-- il video ha id_file, id_audio e id_immagine; la colonna sta sempre sul media che appartiene e punta a quello a cui
+-- appartiene
+--
+-- NOTA le chiavi esterne verso gli oggetti descritti sono CASCADE: un video non ha senso senza il suo oggetto, e
+-- se l'oggetto viene cancellato le sue righe se ne vanno con lui
+--
+CREATE TABLE IF NOT EXISTS `video` (                            --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine di visualizzazione del video
+  `nome` char(255) DEFAULT NULL,                                  -- nome del video
+  `id_anagrafica` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'anagrafica descritta
+  `id_annuncio` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'annuncio descritto
+  `id_prodotto` bigint(20) DEFAULT NULL,                          -- chiave esterna per il prodotto descritto
+  `id_articolo` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'articolo descritto
+  `id_lingua` bigint(20) DEFAULT NULL,                            -- chiave esterna per la lingua del video
+  `id_indirizzo` bigint(20) DEFAULT NULL,                         -- chiave esterna per l'indirizzo descritto
+  `id_progetto` bigint(20) DEFAULT NULL,                          -- chiave esterna per il progetto descritto
+  `id_immobile` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'immobile descritto
+  `id_pagina` bigint(20) DEFAULT NULL,                            -- chiave esterna per la pagina descritta
+  `id_file` bigint(20) DEFAULT NULL,                              -- chiave esterna per il file descritto
+  `id_categoria_prodotti` bigint(20) DEFAULT NULL,                -- chiave esterna per la categoria prodotti descritta
+  `id_marchio` bigint(20) DEFAULT NULL,                           -- chiave esterna per il marchio descritto
+  `id_categoria_marchi` bigint(20) DEFAULT NULL,                  -- chiave esterna per la categoria di marchi descritta
+  `id_risorsa` bigint(20) DEFAULT NULL,                           -- chiave esterna per la risorsa descritta
+  `id_categoria_risorse` bigint(20) DEFAULT NULL,                 -- chiave esterna per la categoria risorse descritta
+  `id_notizia` bigint(20) DEFAULT NULL,                           -- chiave esterna per la notizia descritta
+  `id_categoria_notizie` bigint(20) DEFAULT NULL,                 -- chiave esterna per la categoria notizie descritta
+  `id_categoria_annunci` bigint(20) DEFAULT NULL,                 -- chiave esterna per la categoria annunci descritta
+  `id_categoria_progetti` bigint(20) DEFAULT NULL,                -- chiave esterna per la categoria progetti descritta
+  `id_edificio` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'edificio descritto
+  `id_valutazione` bigint(20) DEFAULT NULL,                       -- chiave esterna per la valutazione descritta
+  `id_audio` bigint(20) DEFAULT NULL,                             -- chiave esterna per l'audio descritto
+  `id_immagine` bigint(20) DEFAULT NULL,                          -- chiave esterna per l'immagine descritta
+  `id_vano` bigint(20) DEFAULT NULL,                              -- chiave esterna per il vano descritto
+  `id_ruolo` bigint(20) DEFAULT NULL,                             -- chiave esterna per il ruolo del video
+  `path` char(255) DEFAULT NULL,                                  -- percorso del file video
+  `embed` enum('html5','vimeo','youtube') DEFAULT NULL,           -- piattaforma del video incorporato
+  `codice_embed` char(128) DEFAULT NULL,                          -- codice del video sulla piattaforma
+  `embed_custom` char(128) DEFAULT NULL,                          -- codice di incorporamento personalizzato
+  `target` char(255) DEFAULT NULL,                                -- destinazione del collegamento
+  `orientamento` enum('L','P','S') DEFAULT NULL,                  -- orientamento del video ( L orizzontale, P verticale, S quadrato )
+  `ratio` char(8) DEFAULT NULL,                                   -- rapporto d'aspetto del video ( p.es. 16x9 ), letto dal template di embed
+  `note` text DEFAULT NULL,                                       -- note
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp dell'ultimo aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000100000
 
 -- zone
--- tipologia: tabella gestita
+-- tipologia: tabella assistita
 -- rango: tabella principale
 -- struttura: tabella ricorsiva
 -- funzione: contiene le zone geografiche e commerciali
 --
--- questa tabella contiene le zone a cui si legano listini, modalita' di spedizione e indirizzi
+-- una zona è un'area che per i clienti non coincide con l'albero della geografia, di rilevanza commerciale ( listini,
+-- banner, popup ), logistica ( spedizioni, e-commerce, corrispondenza ) o organizzativa ( immobili, progetti ); la
+-- tipologia dice in quali ambiti vale ( i flag di tipologie_zone ) e l'albero raccoglie le zone più piccole sotto quelle
+-- più ampie; alle zone si legano listini ( listini_zone ), modalità di spedizione, banner ( banner_zone ), indirizzi,
+-- CAP ( zone_cap ) e stati ( zone_stati )
 --
-CREATE TABLE IF NOT EXISTS `zone` (
-`id` bigint(20) NOT NULL,
-  `id_genitore` bigint(20) DEFAULT NULL,
-  `id_tipologia` bigint(20) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `note` text DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+-- NOTA: il 050 carica la zona di default ( codice DEFAULT ), su cui stanno le regole che valgono dove non c'è una zona più
+-- specifica ( p.es. la spedizione verso tutte le altre destinazioni ), e il codice la cerca per codice, non per id ( il
+-- legacy _4170.ecommerce cabla ancora l'id 1, fino alla migrazione dei moduli ); le zone dell'utente hanno un codice
+-- libero, o nessuno
+--
+CREATE TABLE IF NOT EXISTS `zone` (                               --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_genitore` bigint(20) DEFAULT NULL,                          -- chiave esterna per la zona genitore
+  `id_tipologia` bigint(20) DEFAULT NULL,                         -- chiave esterna per la tipologia della zona
+  `codice` char(32) DEFAULT NULL,                                 -- codice della zona ( DEFAULT per la zona di default )
+  `nome` char(255) DEFAULT NULL,                                  -- nome della zona
+  `note` text DEFAULT NULL,                                       -- note
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la zona
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la zona
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000100100
 
 -- zone_cap
 -- tipologia: tabella gestita
--- rango: tabella principale
+-- rango: tabella secondaria
 -- struttura: tabella base
--- funzione: contiene i zone cap
+-- funzione: contiene i CAP che fanno parte di una zona
 --
-CREATE TABLE IF NOT EXISTS `zone_cap` (
-  `id` bigint(20) NOT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `id_zona` bigint(20) DEFAULT NULL,
-  `cap` char(8) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+-- questa tabella dice quali CAP fanno parte di una zona, p.es. per attribuire i clienti agli agenti o per gestire le
+-- spedizioni; il CAP è un valore della zona, non un oggetto, quindi la tabella è una secondaria di zone e non una
+-- relazione; la legge l'assegnazione della zona a un indirizzo dal suo CAP nei task di geolocalizzazione del modulo
+-- _GE000.geolocalizzazione ( oggi commentata )
+--
+-- NOTA lo stesso CAP fa parte per natura di più zone, una per ambito ( l'agente e la spedizione ), quindi chi cerca la
+-- zona di un CAP deve filtrare sull'ambito ( i flag di tipologie_zone ); dentro un ambito il CAP si mette nella zona più
+-- piccola e le zone genitrici lo ereditano dall'albero; sviluppo previsto: il CAP come prefisso ( 20 per tutta la
+-- provincia di Milano ), col prefisso più lungo che vince
+--
+CREATE TABLE IF NOT EXISTS `zone_cap` (                           --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine del CAP nella zona
+  `id_zona` bigint(20) DEFAULT NULL,                              -- chiave esterna per la zona
+  `cap` char(11) DEFAULT NULL,                                    -- CAP, della stessa larghezza di indirizzi.cap
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000100200
@@ -8460,15 +9485,50 @@ CREATE TABLE IF NOT EXISTS `zone_cap` (
 -- struttura: tabella base
 -- funzione: mette in relazione zone e indirizzi
 --
-CREATE TABLE IF NOT EXISTS `zone_indirizzi` (
-  `id` bigint(20) NOT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `id_zona` bigint(20) DEFAULT NULL,
-  `id_indirizzo` bigint(20) DEFAULT NULL,  
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+-- questa tabella dice a quali zone appartiene un indirizzo, p.es. per attribuire i clienti agli agenti o per gestire le
+-- spedizioni; è la relazione molti a molti fra zone e indirizzi, quindi lo stesso indirizzo può stare in più zone; la
+-- scrive il form degli indirizzi del modulo legacy _0020.archivio, e la leggono contratti_view e immobili_view
+--
+-- NOTA un indirizzo fa parte per natura di più zone, una per ambito ( l'agente e la spedizione ), quindi chi cerca la
+-- zona di un indirizzo deve filtrare sull'ambito ( i flag di tipologie_zone ); dentro un ambito l'indirizzo si mette
+-- nella zona più piccola e le zone genitrici lo ereditano dall'albero; la colonna indirizzi.id_zona, che ne tiene una
+-- sola, si valuta con la migrazione del modulo _GE000.geolocalizzazione
+--
+CREATE TABLE IF NOT EXISTS `zone_indirizzi` (                     --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine della zona per l'indirizzo
+  `id_zona` bigint(20) DEFAULT NULL,                              -- chiave esterna per la zona
+  `id_indirizzo` bigint(20) DEFAULT NULL,                         -- chiave esterna per l'indirizzo
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- | 010000100300
+
+-- zone_provincie
+-- tipologia: tabella gestita
+-- rango: tabella di relazione
+-- struttura: tabella base
+-- funzione: mette in relazione zone e provincie
+--
+-- questa tabella dice quali provincie fanno parte di una zona, p.es. per le zone di un agente o di una spedizione
+-- che seguono i confini provinciali; è la relazione molti a molti fra zone e provincie, gemella di zone_stati, quindi
+-- la stessa provincia può stare in più zone; oggi nessun codice standard la scrive o la legge
+--
+-- NOTA come per zone_stati, una provincia fa parte di più zone, una per ambito ( i flag di tipologie_zone ), e dentro
+-- un ambito si mette nella zona più piccola; rientrata nel canone il 13/10/2026 ( P9 ) e nei file base il 12/11/2026
+--
+CREATE TABLE IF NOT EXISTS `zone_provincie` (                     --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine della provincia nella zona
+  `id_zona` bigint(20) DEFAULT NULL,                              -- chiave esterna per la zona
+  `id_provincia` bigint(20) DEFAULT NULL,                         -- chiave esterna per la provincia
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000100400
@@ -8479,15 +9539,25 @@ CREATE TABLE IF NOT EXISTS `zone_indirizzi` (
 -- struttura: tabella base
 -- funzione: mette in relazione zone e stati
 --
-CREATE TABLE IF NOT EXISTS `zone_stati` (
-  `id` bigint(20) NOT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `id_zona` bigint(20) DEFAULT NULL,
-  `id_stato` bigint(20) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+-- questa tabella dice quali stati fanno parte di una zona, p.es. per gestire le spedizioni all'estero o i listini per
+-- paese; è la relazione molti a molti fra zone e stati, quindi lo stesso stato può stare in più zone; la scrive la
+-- gestione zone del modulo legacy _0020.archivio, e la legge il controller del carrello di _4170.ecommerce per ricavare
+-- la zona dallo stato dell'intestatario
+--
+-- NOTA uno stato fa parte per natura di più zone, una per ambito ( l'agente e la spedizione ), quindi chi cerca la
+-- zona di uno stato deve filtrare sull'ambito ( i flag di tipologie_zone ); dentro un ambito lo stato si mette nella
+-- zona più piccola e le zone genitrici lo ereditano dall'albero; il controller di _4170.ecommerce oggi prende una zona
+-- sola senza filtrare, e va riscritto con la migrazione del modulo
+--
+CREATE TABLE IF NOT EXISTS `zone_stati` (                         --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                  -- ordine dello stato nella zona
+  `id_zona` bigint(20) DEFAULT NULL,                              -- chiave esterna per la zona
+  `id_stato` bigint(20) DEFAULT NULL,                             -- chiave esterna per lo stato
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000999000
@@ -8496,20 +9566,25 @@ CREATE TABLE IF NOT EXISTS `zone_stati` (
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: test del database
--- entità: questa tabella corrisponde all'entità test
+-- funzione: entità bersaglio dei test automatici del framework
 --
--- questa tabella viene utilizzata per testare la creazione di tabelle e la loro struttura; non è una tabella di produzione
+-- questa tabella è l'entità su cui scrivono i test del framework quando devono provare un meccanismo generico senza
+-- toccare dati veri: la usano importCest ( importazione dei CSV dallo spool, righe TEST-E2E-import-% ), lo script
+-- _src/_sh/_test.import.sh e gli esempi _usr/_examples/_core/_controller.0N.php della funzione controller(); non
+-- contiene dati di produzione, e su un deploy in regola è vuota
 --
-CREATE TABLE IF NOT EXISTS `test` (                           --
-  `id` bigint(20) NOT NULL,                                      -- chiave primaria
-  `codice` char(32) DEFAULT NULL,                             -- codice univoco
-  `nome` char(255) DEFAULT NULL,                               -- dato di test
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;                         --
+-- NOTA le righe sono temporanee: chi le scrive le marca ( nel nome o nel codice ) e le toglie alla fine del test; il
+-- codice è unico, così un test del controller può provare anche la violazione di unicità
+--
+CREATE TABLE IF NOT EXISTS `test` (                             --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `codice` char(32) DEFAULT NULL,                                 -- codice univoco della riga di test
+  `nome` char(255) DEFAULT NULL,                                  -- dato di test, col marcatore del test che l'ha scritto
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp di aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                           --
 
 -- | 010000999001
 
@@ -8517,136 +9592,181 @@ CREATE TABLE IF NOT EXISTS `test` (                           --
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene i carrelli, con i dati del destinatario e della spedizione
+-- funzione: contiene i carrelli dell'ecommerce, con intestatario, destinatario, importi, checkout e pagamento
+--
+-- questa tabella contiene i carrelli: un carrello nasce con la sessione del visitatore, raccoglie le righe
+-- ( carrelli_articoli ), porta l'intestatario del documento e il destinatario della merce, gli importi calcolati
+-- ( totali, spedizione, sconti, coupon ) e registra il checkout, il pagamento e l'evasione. Lo scrivono il carrello e
+-- il checkout del modulo ecommerce, a partire da $_SESSION['carrello']; il documento generato punta al carrello
+-- ( documenti.id_carrello, documenti_articoli.id_carrello ), non il contrario.
+--
+-- NOTA: i blocchi destinatario_* e intestazione_* sono il destinatario e l'intestatario "master" dell'ordine; ogni riga
+-- di carrelli_articoli puo' avere il suo destinatario ( ordini per piu' persone ). Quando l'intestatario manca, la vista
+-- ripiega sul destinatario ( cliente_* ).
+--
+-- NOTA: id_reseller, id_affiliato e id_affiliazione attribuiscono il carrello a chi lo ha portato: chi arriva su un sito
+-- da un link affiliato lascia il suo carrello associato all'affiliato ( e al reseller ), e da li' si calcola il compenso
+-- che gli spetta. E' il meccanismo del futuro modulo affiliazioni: oggi nessun codice le scrive.
+--
+-- NOTA: le colonne utm_* sono i tag UTM con cui il visitatore e' arrivato, gli stessi di contatti: sono la firma con cui
+-- una campagna aggancia i carrelli che ha portato ( id_campagna ). Oggi le UTM restano in sessione e non si scrivono qui.
+--
 CREATE TABLE IF NOT EXISTS `carrelli` (
-  `id` bigint(20) NOT NULL,
-  `codice` char(32) DEFAULT NULL,
-  `session` char(32) DEFAULT NULL,
-  `destinatario_nome` char(255) DEFAULT NULL,
-  `destinatario_cognome` char(255) DEFAULT NULL,
-  `destinatario_denominazione` char(255) DEFAULT NULL,
-  `destinatario_id_tipologia_anagrafica` bigint(20) DEFAULT NULL,
-  `destinatario_id_anagrafica` bigint(20) DEFAULT NULL,
-  `destinatario_id_account` bigint(20) DEFAULT NULL,
-  `destinatario_indirizzo` char(255) DEFAULT NULL,
-  `destinatario_cap` char(16) DEFAULT NULL,
-  `destinatario_citta` char(255) DEFAULT NULL,
-  `destinatario_id_comune` bigint(20) DEFAULT NULL,
-  `destinatario_id_provincia` bigint(20) DEFAULT NULL,
-  `destinatario_id_stato` bigint(20) DEFAULT NULL,
-  `destinatario_telefono` char(255) DEFAULT NULL,
-  `destinatario_mobile` char(255) DEFAULT NULL,
-  `destinatario_fax` char(255) DEFAULT NULL,
-  `destinatario_mail` char(255) DEFAULT NULL,
-  `destinatario_codice_fiscale` char(255) DEFAULT NULL,
-  `destinatario_partita_iva` char(255) DEFAULT NULL,
-  `destinatario_id_comune_nascita` bigint(20) DEFAULT NULL,
-  `destinatario_id_provincia_nascita` bigint(20) DEFAULT NULL,
-  `destinatario_id_stato_nascita` bigint(20) DEFAULT NULL,
-  `destinatario_giorno_nascita` int(11) DEFAULT NULL,
-  `destinatario_mese_nascita` int(11) DEFAULT NULL,
-  `destinatario_anno_nascita` int(11) DEFAULT NULL,
-  `intestazione_nome` char(255) DEFAULT NULL,
-  `intestazione_cognome` char(255) DEFAULT NULL,
-  `intestazione_denominazione` char(255) DEFAULT NULL,
-  `intestazione_id_tipologia_anagrafica` bigint(20) DEFAULT NULL,
-  `intestazione_id_anagrafica` bigint(20) DEFAULT NULL,
-  `intestazione_id_account` bigint(20) DEFAULT NULL,
-  `intestazione_indirizzo` char(255) DEFAULT NULL,
-  `intestazione_cap` char(16) DEFAULT NULL,
-  `intestazione_citta` char(255) DEFAULT NULL,
-  `intestazione_id_comune` bigint(20) DEFAULT NULL,
-  `intestazione_id_provincia` bigint(20) DEFAULT NULL,
-  `intestazione_id_stato` bigint(20) DEFAULT NULL,
-  `intestazione_telefono` char(255) DEFAULT NULL,
-  `intestazione_mobile` char(255) DEFAULT NULL,
-  `intestazione_fax` char(255) DEFAULT NULL,
-  `intestazione_mail` char(255) DEFAULT NULL,
-  `intestazione_codice_fiscale` char(255) DEFAULT NULL,
-  `intestazione_partita_iva` char(255) DEFAULT NULL,
-  `intestazione_sdi` char(32) DEFAULT NULL,
-  `intestazione_pec` char(255) DEFAULT NULL,
-  `intestazione_id_comune_nascita` bigint(20) DEFAULT NULL,
-  `intestazione_id_provincia_nascita` bigint(20) DEFAULT NULL,
-  `intestazione_id_stato_nascita` bigint(20) DEFAULT NULL,
-  `intestazione_giorno_nascita` int(11) DEFAULT NULL,
-  `intestazione_mese_nascita` int(11) DEFAULT NULL,
-  `intestazione_anno_nascita` int(11) DEFAULT NULL,
-  `nome` char(64) DEFAULT NULL,
-  `id_listino` bigint(20) DEFAULT NULL,
-  `id_zona` bigint(20) DEFAULT NULL,
-  `id_documento` bigint(20) DEFAULT NULL,
-  `id_campagna` bigint(20) DEFAULT NULL,
-  `fatturazione_id_tipologia_documento` bigint(20) DEFAULT NULL,
-  `fatturazione_sezionale` char(16) DEFAULT NULL,
-  `fatturazione_strategia` enum('SINGOLA','MULTIPLA') DEFAULT NULL,
-  `prezzo_netto_totale` decimal(16,5) DEFAULT NULL,
-  `prezzo_lordo_totale` decimal(16,5) DEFAULT NULL,
-  `id_coupon` bigint(20) DEFAULT NULL,
-  `codice_coupon` char(32) DEFAULT NULL,
-  `sconto_percentuale_coupon` decimal(16,5) DEFAULT NULL,
-  `sconto_valore_coupon` decimal(16,5) DEFAULT NULL,
-  `sconto_percentuale` decimal(16,5) DEFAULT NULL,
-  `sconto_valore` decimal(16,5) DEFAULT NULL,
-  `costo_spedizione_netto` decimal(16,5) DEFAULT NULL,
-  `costo_spedizione_lordo` decimal(16,5) DEFAULT NULL,
-  `prezzo_netto_finale` decimal(16,5) DEFAULT NULL,
-  `prezzo_lordo_finale` decimal(16,5) DEFAULT NULL,
-  `provider_checkout` char(128) DEFAULT NULL,
-  `timestamp_checkout` int(11) DEFAULT NULL,
-  `provider_pagamento` char(64) DEFAULT NULL,
-  `timestamp_pagamento` int(11) DEFAULT NULL,
-  `codice_pagamento` char(128) DEFAULT NULL,
-  `ordine_pagamento` char(128) DEFAULT NULL,
-  `status_pagamento` char(128) DEFAULT NULL,
-  `importo_pagamento` decimal(16,5) DEFAULT NULL,
-  `utm_id` char(128) DEFAULT NULL,
-  `utm_source` char(128) DEFAULT NULL,
-  `utm_medium` char(128) DEFAULT NULL,
-  `utm_campaign` char(128) DEFAULT NULL,
-  `utm_term` char(128) DEFAULT NULL,
-  `utm_content` char(128) DEFAULT NULL,
-  `spam_score` decimal(8,2) DEFAULT NULL,
-  `spam_check` int(1) DEFAULT NULL,
-  `id_reseller` bigint(20) DEFAULT NULL,
-  `id_affiliato` bigint(20) DEFAULT NULL,
-  `id_affiliazione` bigint(20) DEFAULT NULL,
-  `id_account_evasione` bigint(20) DEFAULT NULL,
-  `timestamp_evasione` int(11) DEFAULT NULL,
-  `note_evasione` text DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL,
-  `id_sito` bigint(20) DEFAULT NULL                               -- sito di provenienza del carrello ( id dei config.siti )
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `codice` char(32) DEFAULT NULL,                               -- codice univoco del carrello
+  `nome` char(255) DEFAULT NULL,                                -- nome del carrello
+  `id_sito` bigint(20) DEFAULT NULL,                            -- sito di provenienza del carrello ( id dei config.siti )
+  `id_listino` bigint(20) DEFAULT NULL,                         -- chiave esterna per il listino applicato
+  `id_zona` bigint(20) DEFAULT NULL,                            -- chiave esterna per la zona di spedizione
+  `id_campagna` bigint(20) DEFAULT NULL,                        -- chiave esterna per la campagna che ha portato il carrello
+  `id_reseller` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'anagrafica del reseller a cui si attribuisce il carrello
+  `id_affiliato` bigint(20) DEFAULT NULL,                       -- chiave esterna per l'anagrafica dell'affiliato a cui si attribuisce il carrello
+  `id_affiliazione` bigint(20) DEFAULT NULL,                    -- chiave esterna per il contratto di affiliazione
+  `session` char(32) DEFAULT NULL,                              -- id della sessione a cui è legato il carrello aperto
+  `fatturazione_id_tipologia_documento` bigint(20) DEFAULT NULL,-- chiave esterna per la tipologia del documento da emettere
+  `fatturazione_sezionale` char(16) DEFAULT NULL,               -- sezionale del documento da emettere
+  `fatturazione_strategia` enum('SINGOLA','MULTIPLA') DEFAULT NULL,-- strategia di fatturazione ( SINGOLA o MULTIPLA )
+  `note_fatturazione` text DEFAULT NULL,                        -- note per la fatturazione ( riportate sul documento )
+  `prezzo_netto_totale` decimal(16,5) DEFAULT NULL,             -- totale netto delle righe
+  `prezzo_lordo_totale` decimal(16,5) DEFAULT NULL,             -- totale lordo delle righe
+  `costo_spedizione_netto` decimal(16,5) DEFAULT NULL,          -- costo di spedizione netto
+  `costo_spedizione_lordo` decimal(16,5) DEFAULT NULL,          -- costo di spedizione lordo
+  `sconto_percentuale` decimal(16,5) DEFAULT NULL,              -- sconto in percentuale
+  `sconto_valore` decimal(16,5) DEFAULT NULL,                   -- sconto in valore
+  `id_coupon` bigint(20) DEFAULT NULL,                          -- chiave esterna per il coupon applicato
+  `codice_coupon` char(32) DEFAULT NULL,                        -- codice del coupon inserito
+  `sconto_percentuale_coupon` decimal(16,5) DEFAULT NULL,       -- sconto del coupon in percentuale
+  `sconto_valore_coupon` decimal(16,5) DEFAULT NULL,            -- sconto del coupon in valore
+  `prezzo_netto_finale` decimal(16,5) DEFAULT NULL,             -- prezzo netto finale, scontato e con la spedizione
+  `prezzo_lordo_finale` decimal(16,5) DEFAULT NULL,             -- prezzo lordo finale, scontato e con la spedizione
+  `provider_checkout` char(128) DEFAULT NULL,                   -- provider con cui è stato fatto il checkout
+  `timestamp_checkout` int(11) DEFAULT NULL,                    -- timestamp del checkout
+  `provider_pagamento` char(64) DEFAULT NULL,                   -- provider del pagamento
+  `timestamp_pagamento` int(11) DEFAULT NULL,                   -- timestamp del pagamento
+  `codice_pagamento` char(128) DEFAULT NULL,                    -- codice della transazione presso il provider
+  `ordine_pagamento` char(128) DEFAULT NULL,                    -- numero d'ordine presso il provider
+  `status_pagamento` char(128) DEFAULT NULL,                    -- stato del pagamento restituito dal provider
+  `importo_pagamento` decimal(16,5) DEFAULT NULL,               -- importo pagato
+  `utm_id` char(128) DEFAULT NULL,                              -- tag UTM id con cui il visitatore è arrivato
+  `utm_source` char(128) DEFAULT NULL,                          -- tag UTM source
+  `utm_medium` char(128) DEFAULT NULL,                          -- tag UTM medium
+  `utm_campaign` char(128) DEFAULT NULL,                        -- tag UTM campaign
+  `utm_term` char(128) DEFAULT NULL,                            -- tag UTM term
+  `utm_content` char(128) DEFAULT NULL,                         -- tag UTM content
+  `spam_score` decimal(8,2) DEFAULT NULL,                       -- punteggio della verifica antispam ( reCAPTCHA )
+  `spam_check` int(1) DEFAULT NULL,                             -- esito della verifica antispam
+  `destinatario_nome` char(255) DEFAULT NULL,                   -- nome del destinatario
+  `destinatario_cognome` char(255) DEFAULT NULL,                -- cognome del destinatario
+  `destinatario_denominazione` char(255) DEFAULT NULL,          -- denominazione del destinatario
+  `destinatario_id_tipologia_anagrafica` bigint(20) DEFAULT NULL,-- chiave esterna per la tipologia anagrafica del destinatario
+  `destinatario_id_anagrafica` bigint(20) DEFAULT NULL,         -- chiave esterna per l'anagrafica del destinatario
+  `destinatario_id_account` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account del destinatario
+  `destinatario_indirizzo` char(255) DEFAULT NULL,              -- indirizzo del destinatario
+  `destinatario_cap` char(16) DEFAULT NULL,                     -- CAP del destinatario
+  `destinatario_citta` char(255) DEFAULT NULL,                  -- città del destinatario
+  `destinatario_id_comune` bigint(20) DEFAULT NULL,             -- chiave esterna per il comune del destinatario
+  `destinatario_id_provincia` bigint(20) DEFAULT NULL,          -- chiave esterna per la provincia del destinatario
+  `destinatario_id_stato` bigint(20) DEFAULT NULL,              -- chiave esterna per lo stato del destinatario
+  `destinatario_telefono` char(255) DEFAULT NULL,               -- telefono del destinatario
+  `destinatario_mobile` char(255) DEFAULT NULL,                 -- cellulare del destinatario
+  `destinatario_fax` char(255) DEFAULT NULL,                    -- fax del destinatario
+  `destinatario_mail` char(255) DEFAULT NULL,                   -- mail del destinatario
+  `destinatario_codice_fiscale` char(255) DEFAULT NULL,         -- codice fiscale del destinatario
+  `destinatario_partita_iva` char(255) DEFAULT NULL,            -- partita IVA del destinatario
+  `destinatario_id_comune_nascita` bigint(20) DEFAULT NULL,     -- chiave esterna per il comune di nascita del destinatario
+  `destinatario_id_provincia_nascita` bigint(20) DEFAULT NULL,  -- chiave esterna per la provincia di nascita del destinatario
+  `destinatario_id_stato_nascita` bigint(20) DEFAULT NULL,      -- chiave esterna per lo stato di nascita del destinatario
+  `destinatario_giorno_nascita` int(2) DEFAULT NULL,            -- giorno di nascita del destinatario
+  `destinatario_mese_nascita` int(2) DEFAULT NULL,              -- mese di nascita del destinatario
+  `destinatario_anno_nascita` int(4) DEFAULT NULL,              -- anno di nascita del destinatario
+  `intestazione_nome` char(255) DEFAULT NULL,                   -- nome del intestatario
+  `intestazione_cognome` char(255) DEFAULT NULL,                -- cognome del intestatario
+  `intestazione_denominazione` char(255) DEFAULT NULL,          -- denominazione del intestatario
+  `intestazione_id_tipologia_anagrafica` bigint(20) DEFAULT NULL,-- chiave esterna per la tipologia anagrafica del intestatario
+  `intestazione_id_anagrafica` bigint(20) DEFAULT NULL,         -- chiave esterna per l'anagrafica del intestatario
+  `intestazione_id_account` bigint(20) DEFAULT NULL,            -- chiave esterna per l'account del intestatario
+  `intestazione_indirizzo` char(255) DEFAULT NULL,              -- indirizzo del intestatario
+  `intestazione_cap` char(16) DEFAULT NULL,                     -- CAP del intestatario
+  `intestazione_citta` char(255) DEFAULT NULL,                  -- città del intestatario
+  `intestazione_id_comune` bigint(20) DEFAULT NULL,             -- chiave esterna per il comune del intestatario
+  `intestazione_id_provincia` bigint(20) DEFAULT NULL,          -- chiave esterna per la provincia del intestatario
+  `intestazione_id_stato` bigint(20) DEFAULT NULL,              -- chiave esterna per lo stato del intestatario
+  `intestazione_telefono` char(255) DEFAULT NULL,               -- telefono del intestatario
+  `intestazione_mobile` char(255) DEFAULT NULL,                 -- cellulare del intestatario
+  `intestazione_fax` char(255) DEFAULT NULL,                    -- fax del intestatario
+  `intestazione_mail` char(255) DEFAULT NULL,                   -- mail del intestatario
+  `intestazione_codice_fiscale` char(255) DEFAULT NULL,         -- codice fiscale del intestatario
+  `intestazione_partita_iva` char(255) DEFAULT NULL,            -- partita IVA del intestatario
+  `intestazione_sdi` char(32) DEFAULT NULL,                     -- codice destinatario SdI del intestatario
+  `intestazione_pec` char(255) DEFAULT NULL,                    -- PEC del intestatario
+  `intestazione_id_comune_nascita` bigint(20) DEFAULT NULL,     -- chiave esterna per il comune di nascita del intestatario
+  `intestazione_id_provincia_nascita` bigint(20) DEFAULT NULL,  -- chiave esterna per la provincia di nascita del intestatario
+  `intestazione_id_stato_nascita` bigint(20) DEFAULT NULL,      -- chiave esterna per lo stato di nascita del intestatario
+  `intestazione_giorno_nascita` int(2) DEFAULT NULL,            -- giorno di nascita del intestatario
+  `intestazione_mese_nascita` int(2) DEFAULT NULL,              -- mese di nascita del intestatario
+  `intestazione_anno_nascita` int(4) DEFAULT NULL,              -- anno di nascita del intestatario
+  `id_account_evasione` bigint(20) DEFAULT NULL,                -- chiave esterna per l'account che ha evaso il carrello
+  `timestamp_evasione` int(11) DEFAULT NULL,                    -- timestamp di evasione
+  `note_evasione` text DEFAULT NULL,                            -- note di evasione
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000999002
 
 -- rinnovi
 -- tipologia: tabella gestita
--- rango: tabella principale
+-- rango: tabella secondaria
 -- struttura: tabella base
--- funzione: contiene i rinnovi di contratti, licenze, progetti e pianificazioni
+-- funzione: contiene i periodi di validita' di contratti, progetti e licenze
+--
+-- questa tabella contiene i rinnovi: ogni riga e' un periodo ( data_inizio, data_fine ) in cui un contratto, un progetto
+-- o una licenza e' valido. La validita' di un contratto non sta sul contratto ma nei suoi rinnovi: un contratto e' in
+-- corso in una data se ha un rinnovo che la comprende, e senza rinnovi e' un dato incompleto; la chiusura di un
+-- contratto la danno i rinnovi, l'archiviazione ( contratti.data_archiviazione ) e' un'altra cosa. I rinnovi li scrivono
+-- i form e i checkout dei moduli contratti, tesseramenti, iscrizioni, abbonamenti e corsi, e il modulo pianificazioni
+-- quando li genera da una pianificazione; le righe di carrello, di documento e i pagamenti che li riguardano puntano al
+-- rinnovo ( id_rinnovo ).
+--
+-- NOTA: id_pianificazione e' la provenienza, la pianificazione che ha generato il rinnovo, non l'oggetto rinnovato:
+-- data_inizio e' la data della ripetizione, data_fine il giorno prima della successiva.
+--
+-- NOTA: se_automatico dice se nel contratto e' stato pattuito il tacito rinnovo; e' lo sviluppo previsto del modulo
+-- contratti, oggi nessun codice la scrive.
+--
+-- NOTA: id_categoria_progetti e' la disciplina del rinnovo ( p.es. il corso a cui da' accesso un abbonamento ).
+--
+-- NOTA: id_articolo e' l'articolo venduto che ha generato il rinnovo ( corso, abbonamento, tesseramento ); per le
+-- iscrizioni fatte da backend, senza carrello ne' documento, e' l'unica traccia dell'articolo. id_periodo lega il
+-- rinnovo a un periodo ( p.es. l'anno sportivo ), e consente p.es. la reiscrizione a un corso frequentato l'anno prima.
+--
+-- NOTA: data_ritiro e' l'ultimo giorno di partecipazione quando il rinnovo viene interrotto ( ritiro, recesso ); i task
+-- di ritiro la scrivono insieme all'accorciamento di data_fine, e NULL vuol dire che il rinnovo non e' stato interrotto:
+-- con le sole date un rinnovo finito non si distingue da uno interrotto.
+--
 CREATE TABLE IF NOT EXISTS `rinnovi` (
-  `id` bigint(20) NOT NULL,
-  `id_tipologia` bigint(20) DEFAULT NULL,
-  `id_periodicita` bigint(20) DEFAULT NULL,
-  `id_contratto` bigint(20) DEFAULT NULL,
-  `id_licenza` bigint(20) DEFAULT NULL,
-  `id_progetto` bigint(20) DEFAULT NULL,
-  `id_tipologia_contratto` bigint(20) DEFAULT NULL,
-  `id_categoria_progetti` bigint(20) DEFAULT NULL,
-  `id_pianificazione` bigint(20) DEFAULT NULL,
-  `data_inizio` date DEFAULT NULL,
-  `data_fine` date DEFAULT NULL,
-  `codice` char(32) DEFAULT NULL,
-  `note` text DEFAULT NULL,
-  `se_automatico` tinyint(1) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `id_tipologia` bigint(20) DEFAULT NULL,                       -- chiave esterna per la tipologia del rinnovo
+  `codice` char(32) DEFAULT NULL,                               -- codice univoco del rinnovo
+  `id_periodicita` bigint(20) DEFAULT NULL,                     -- chiave esterna per la periodicita' del rinnovo
+  `id_progetto` bigint(20) DEFAULT NULL,                        -- chiave esterna per il progetto rinnovato
+  `id_contratto` bigint(20) DEFAULT NULL,                       -- chiave esterna per il contratto rinnovato
+  `id_pianificazione` bigint(20) DEFAULT NULL,                  -- chiave esterna per la pianificazione che ha generato il rinnovo
+  `id_categoria_progetti` bigint(20) DEFAULT NULL,              -- chiave esterna per la disciplina ( categoria di progetti )
+  `id_licenza` bigint(20) DEFAULT NULL,                         -- chiave esterna per la licenza rinnovata
+  `id_articolo` bigint(20) DEFAULT NULL,                        -- chiave esterna per l'articolo che ha generato il rinnovo
+  `id_periodo` bigint(20) DEFAULT NULL,                         -- chiave esterna per il periodo ( p.es. l'anno sportivo ) del rinnovo
+  `data_inizio` date DEFAULT NULL,                              -- primo giorno di validita'
+  `data_fine` date DEFAULT NULL,                                -- ultimo giorno di validita'
+  `data_ritiro` date DEFAULT NULL,                              -- ultimo giorno di partecipazione, se il rinnovo e' stato interrotto
+  `note` text DEFAULT NULL,                                     -- note sul rinnovo
+  `se_automatico` tinyint(1) DEFAULT NULL,                      -- tacito rinnovo pattuito nel contratto
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account di inserimento
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account di aggiornamento
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000999003
@@ -8655,17 +9775,29 @@ CREATE TABLE IF NOT EXISTS `rinnovi` (
 -- tipologia: tabella gestita
 -- rango: tabella di relazione
 -- struttura: tabella base
--- funzione: mette in relazione i contratti e le anagrafiche, con il ruolo di ciascuna
-CREATE TABLE IF NOT EXISTS `contratti_anagrafica` (
-  `id` bigint(20) NOT NULL,
-  `id_contratto` bigint(20) DEFAULT NULL,
-  `id_anagrafica` bigint(20) DEFAULT NULL,
-  `id_ruolo` bigint(20) DEFAULT NULL,
-  `ordine` int(11) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
+-- funzione: collega un contratto alle anagrafiche che ne sono parte, con il ruolo di ciascuna
+--
+-- questa tabella contiene le parti dei contratti: un'anagrafica per riga, col ruolo che ha nel contratto ( proponente,
+-- contraente, iscritto, tesserato, abbonato, istituto... ); in origine le parti erano campi di contratti, poi sono
+-- state spostate qui per consentire piu' proponenti e piu' contraenti; i ruoli proponibili sono quelli con
+-- ruoli_anagrafica.se_contratti
+--
+-- NOTA chi propone e chi sottoscrive il contratto lo dicono i flag se_proponente e se_contraente del ruolo, non la
+-- relazione ( decisione del 22/10/2026 ); la chiave unica e' ( id_contratto, id_anagrafica, id_ruolo ): la stessa
+-- anagrafica puo' avere piu' ruoli; le note precisano il ruolo nel caso specifico; fra le righe con lo stesso ruolo
+-- quella di default e' la prima nell'ordine ( p.es. il contraente principale )
+--
+CREATE TABLE IF NOT EXISTS `contratti_anagrafica` (             --
+  `id` bigint(20) NOT NULL,                                     -- chiave primaria
+  `ordine` int(11) DEFAULT NULL,                                -- ordine di visualizzazione
+  `id_contratto` bigint(20) DEFAULT NULL,                       -- chiave esterna per il contratto
+  `id_anagrafica` bigint(20) DEFAULT NULL,                      -- chiave esterna per l'anagrafica parte del contratto
+  `id_ruolo` bigint(20) DEFAULT NULL,                           -- chiave esterna per il ruolo ( ruoli_anagrafica )
+  `note` text DEFAULT NULL,                                     -- note che precisano il ruolo
+  `id_account_inserimento` bigint(20) DEFAULT NULL,             -- chiave esterna per l'account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                 -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,           -- chiave esterna per l'account che ha aggiornato la riga
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                -- timestamp di aggiornamento
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- | 010000999004
@@ -8674,27 +9806,37 @@ CREATE TABLE IF NOT EXISTS `contratti_anagrafica` (
 -- tipologia: tabella gestita
 -- rango: tabella principale
 -- struttura: tabella base
--- funzione: contiene le licenze distribuite, con validita, rinnovo e postazioni
-CREATE TABLE IF NOT EXISTS `licenze` (
-  `id` bigint(20) NOT NULL,
-  `id_tipologia` bigint(20) DEFAULT NULL,
-  `id_anagrafica` bigint(20) DEFAULT NULL,
-  `id_rivenditore` bigint(20) DEFAULT NULL,
-  `codice` char(32) DEFAULT NULL,
-  `postazioni` int(11) DEFAULT NULL,
-  `nome` char(32) DEFAULT NULL,
-  `note` char(254) DEFAULT NULL,
-  `testo` text DEFAULT NULL,
-  `giorni_validita` int(11) DEFAULT NULL,
-  `giorni_rinnovo` int(11) DEFAULT NULL,
-  `timestamp_distribuzione` int(11) DEFAULT NULL,
-  `timestamp_inizio` int(11) DEFAULT NULL,
-  `timestamp_fine` int(11) DEFAULT NULL,
-  `id_account_inserimento` bigint(20) DEFAULT NULL,
-  `timestamp_inserimento` int(11) DEFAULT NULL,
-  `id_account_aggiornamento` bigint(20) DEFAULT NULL,
-  `timestamp_aggiornamento` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- funzione: contiene le licenze distribuite
+--
+-- questa tabella contiene le licenze, il diritto d'uso concesso a un'anagrafica, di solito su uno o piu' software; la
+-- catena e' contratti -> licenze -> chiavi, e software -> licenze_software -> licenze -> chiavi: le chiavi ( chiavi.id_licenza )
+-- sono gli strumenti con cui si valida l'uso concesso. Serve sia a chi vende licenze sia a chi gestisce le proprie.
+--
+-- NOTA: la validita' di una licenza non sta qui ma nei suoi rinnovi ( rinnovi.id_licenza ), un periodo per riga, e il
+-- contratto che la copre e' quello dei suoi rinnovi ( rinnovi.id_contratto ); la durata con cui si creano il primo rinnovo e i
+-- successivi e' una regola della tipologia ( tipologie_licenze.giorni_validita e giorni_rinnovo ).
+-- NOTA: id_anagrafica serve quando l'intestatario non e' il contraente del contratto; se manca, la vista da' il contraente.
+CREATE TABLE IF NOT EXISTS `licenze` (                            --
+  `id` bigint(20) NOT NULL,                                       -- chiave primaria
+  `id_tipologia` bigint(20) DEFAULT NULL,                         -- tipologia della licenza, che ne dà anche la durata
+  `codice` char(32) DEFAULT NULL,                                 -- codice della licenza, unico
+  `nome` char(255) DEFAULT NULL,                                  -- nome descrittivo della licenza
+  `id_anagrafica` bigint(20) DEFAULT NULL,                        -- intestatario della licenza, se diverso dal contraente del contratto
+  `id_rivenditore` bigint(20) DEFAULT NULL,                       -- anagrafica che ha venduto la licenza
+  `postazioni` int(11) DEFAULT NULL,                              -- numero di postazioni su cui la licenza vale
+  `testo` text DEFAULT NULL,                                      -- testo della licenza, le condizioni d'uso
+  `note` text DEFAULT NULL,                                       -- annotazioni libere sulla licenza
+  `timestamp_distribuzione` int(11) DEFAULT NULL,                 -- timestamp della consegna della licenza
+  `id_account_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per l'account proprietario della riga
+  `id_gruppo_proprietario` bigint(20) DEFAULT NULL,               -- chiave esterna per il gruppo proprietario della riga
+  `id_diritto_proprietario` bigint(20) DEFAULT NULL,              -- chiave esterna per il diritto del proprietario ( diritti )
+  `id_diritto_gruppo` bigint(20) DEFAULT NULL,                    -- chiave esterna per il diritto dei membri del gruppo proprietario
+  `id_diritto_altri` bigint(20) DEFAULT NULL,                     -- chiave esterna per il diritto degli altri account col permesso
+  `id_account_inserimento` bigint(20) DEFAULT NULL,               -- account che ha inserito la riga
+  `timestamp_inserimento` int(11) DEFAULT NULL,                   -- timestamp di inserimento
+  `id_account_aggiornamento` bigint(20) DEFAULT NULL,             -- account che ha aggiornato la riga per ultimo
+  `timestamp_aggiornamento` int(11) DEFAULT NULL                  -- timestamp dell'ultimo aggiornamento
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;                             --
 
 -- | 010000999020
 

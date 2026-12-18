@@ -73,12 +73,12 @@ else
     # se è specificata una branch di aggiornamento
     if [[ -n "$1" ]]; then
 
-        # il framework si aggiorna solo in dev/: test/ e stable/ lo ricevono da dev/ con _deploy.run.sh,
+        # il framework si aggiorna solo in dev/: test/ e prod/ ( o stable/, il nome di prima ) lo ricevono da dev/ con _deploy.run.sh,
         # insieme al codice del progetto che ci e' stato provato sopra. Lo si riconosce dal nome della
         # cartella e da una dev/ accanto: un'installazione singola ( un hosting senza le cartelle dei
         # deploy ) si aggiorna da se' come sempre. GW_UPGRADE_FORZA=1 lo fa fare lo stesso
         STADIO=$( basename "$( pwd )" )
-        if [ "$STADIO" = "test" -o "$STADIO" = "stable" ] && [ -d ../dev ] && [ -z "$GW_UPGRADE_FORZA" ]; then
+        if [ "$STADIO" = "test" -o "$STADIO" = "prod" -o "$STADIO" = "stable" ] && [ -d ../dev ] && [ -z "$GW_UPGRADE_FORZA" ]; then
             echo "ERRORE: questa e' la cartella $STADIO di un deploy che ha anche dev/: il framework si aggiorna"
             echo "        in dev/ e arriva qui con _deploy.run.sh $STADIO. Il framework NON viene toccato"
             echo "        ( GW_UPGRADE_FORZA=1 per farlo lo stesso )"
@@ -108,6 +108,20 @@ else
                 exit 1
                 ;;
         esac
+
+        # composer si cerca QUI, prima del backup e del `rm -rf ./_*`
+        #
+        # lanciato da cron il PATH e' spesso solo /usr/bin:/bin, e dove composer sta in
+        # /usr/local/bin ( CloudPanel, installazione dal sito di composer ) non lo si trovava:
+        # l'aggiornamento proseguiva col vendor vecchio, che non va bene col composer.json nuovo.
+        # Senza composer non si aggiorna niente, come per il repository sbagliato.
+        # Osservato il 27/11/2026 aggiornando un deploy CloudPanel alla 2.0.2.
+        COMPOSER=$( PATH="$PATH:/usr/local/bin:/usr/bin:/bin" command -v composer )
+        if [ -z "$COMPOSER" ]; then
+            echo "ERRORE: composer non trovato ( PATH, /usr/local/bin, /usr/bin, /bin ), il framework NON viene toccato"
+            exit 1
+        fi
+        echo "uso composer: $COMPOSER"
 
         cartellaDisallineamenti="../$DISALLINEAMENTI_SUBDIR/$( date '+%Y%m%d%H%M%S' )/"
 
@@ -267,7 +281,7 @@ else
         # aggiorno composer (Composer 2); se fallisce mantengo il vendor precedente
         # gia' ripristinato sopra, cosi' il sito non resta mai senza dipendenze
         export COMPOSER_ALLOW_SUPERUSER=1
-        if composer update -n; then
+        if "$COMPOSER" update -n; then
             echo "composer update ok"
         else
             echo "ATTENZIONE: composer update fallito, mantengo il vendor precedente"
@@ -291,7 +305,14 @@ else
         # qualcuno non applica la patch
         #
         # va PRIMA dei permessi, perche' quello che scrive ( log, dump ) nasca gia' coi permessi giusti
-        if [ -x ./_src/_sh/_mysql.upgrade.sh ]; then
+        #
+        # NODB al posto del profilo aggiorna solo codice e vendor: niente gradino e niente patch, per un
+        # database che non si deve toccare ( p.es. sotto il canone, in attesa di una decisione; 27/11/2026 )
+        if [ "$STATO" = "NODB" ]; then
+
+            echo "NODB: database non toccato, niente gradino e niente patch"
+
+        elif [ -x ./_src/_sh/_mysql.upgrade.sh ]; then
 
             # un database rimasto alla linea di release precedente passa prima dal suo ultimo rilascio:
             # se il gradino non riesce, _mysql.upgrade.sh qui sotto lo rifiuta e lo dice
@@ -434,9 +455,24 @@ else
 
                 fi
 
+                # esito del diff
+                # NOTA diff esce con 0 se i file sono uguali e con 1 se sono diversi, cioè sempre
+                # per un disallineamento ( e sempre nel ramo /dev/null ): non è un errore. Solo il
+                # 2 lo è, e va detto qui, perché altrimenti si perde
+                esitoDiff=$?
+                if [ "$esitoDiff" -gt 1 ]; then
+                    echo "  ATTENZIONE: diff fallito ( codice $esitoDiff ) per $disallineamento"
+                fi
+
             done < <( find "$cartellaDisallineamenti" -type f ! -name '*.diff' -print0 )
 
         fi
+
+        # uscita
+        # NOTA esplicita: senza, il codice d'uscita dello script sarebbe quello dell'ultimo diff
+        # del ciclo qui sopra, cioè 1, e manutenzione-siti leggerebbe come fallito un
+        # aggiornamento riuscito ( successo il 25/11/2026 per gimbe, bernispa e utensilerialughese )
+        exit 0
 
     else
 

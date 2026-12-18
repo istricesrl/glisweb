@@ -1,112 +1,83 @@
 <?php
 
-    // inclusione del framework
-	require '../../_config.php';
-
-    // inclusione di PHPExcel
-	use PhpOffice\PhpSpreadsheet\Spreadsheet;
-	use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-
-		    // debug
-			// die( 'contenuto: '.print_r( $_REQUEST, true ) );
-
-
     /**
-     * Controllo autorizzazioni
-     * ========================
+     * esportazione CSV delle mail delle anagrafiche
      *
-     * ⚠ Fix 2026-09-15 — gemello di `_indirizzario.csv.php`, stesso segnaposto `if( true )` mai
-     * chiuso. Qui il danno era mitigato per caso e non per scelta: senza `__categoria__` la query
-     * non parte e la risposta e' vuota, quindi da anonimo si otteneva `200` e zero byte. Con una
-     * categoria qualsiasi in querystring — e sono numeri piccoli, si indovinano al primo colpo —
-     * usciva l'anagrafica.
+     * Esporta nel formato di importazione di Mailchimp ( Email Address, First Name, Last Name ) le anagrafiche di una
+     * categoria, indicata con __categoria__, oppure tutte se la categoria manca o è vuota, ordinate per denominazione,
+     * cognome e nome. Per ogni anagrafica si prende una sola mail: quella con se_notifiche, altrimenti la più
+     * recentemente aggiornata, altrimenti l'ultima inserita; le anagrafiche senza mail si saltano. Nome e cognome vanno
+     * nelle loro colonne se ci sono tutti e due, altrimenti la denominazione va in Last Name.
      *
-     * Ha una query sua e non passa da `controller()`, quindi l'ACL per tabella non lo protegge:
-     * serve il privilegio dell'area, non la sola autenticazione. Vedi la nota lunga nel gemello.
+     * parametro        | dettagli
+     * -----------------|--------------------------------------------------------------------------------------------
+     * __categoria__    | ID della categoria di anagrafica da esportare, facoltativo
+     *
+     * NOTA il file ha una query sua e non passa da controller(), quindi l'ACL per tabella non lo protegge: serve il
+     * privilegio GESTIONE_ANAGRAFICA, non la sola autenticazione. Fino al 15/09/2026 il controllo era un if( true )
+     * mai completato, e con una categoria qualsiasi in querystring l'anagrafica usciva anche da anonimo.
+     *
+     * @file
+     *
      */
-	checkTaskPrivilege( 'GESTIONE_ANAGRAFICA' );
 
-	if( true ) {
+    // inclusione del framework
+    require '../../_config.php';
 
-	    $where = array();
-	    $join = array();
-	    $params = array();
-	    $from = '';
+    // verifica dei privilegi
+    checkTaskPrivilege( 'GESTIONE_ANAGRAFICA' );
 
-	    // se è indicata la categoria
-	    if ( isset( $_REQUEST['__categoria__'] ) ){
-							if( ! empty( $_REQUEST['__categoria__'] )  ){
-							$where[] = 'anagrafica_categorie.id_categoria = ?';
-							$params[] = array( 's' => $_REQUEST['__categoria__'] );  
-							$join[] = 'LEFT JOIN anagrafica_categorie ON anagrafica_categorie.id_anagrafica = anagrafica.id ';}
-							}
+    // filtro per categoria
+    if( ! empty( $_REQUEST['__categoria__'] ) ) {
+        $anagrafiche = mysqlQuery(
+            $cf['mysql']['connection'],
+            'SELECT anagrafica.* FROM anagrafica '.
+            'LEFT JOIN anagrafica_categorie ON anagrafica_categorie.id_anagrafica = anagrafica.id '.
+            'WHERE anagrafica_categorie.id_categoria = ? ORDER BY denominazione, cognome, nome',
+            array( array( 's' => $_REQUEST['__categoria__'] ) )
+        );
+    } else {
+        $anagrafiche = mysqlQuery(
+            $cf['mysql']['connection'],
+            'SELECT anagrafica.* FROM anagrafica ORDER BY denominazione, cognome, nome'
+        );
+    }
 
-	    // controllo parametri
-		if( ! empty( $where ) &&  ! empty( $join ) ) {  
-			$where = implode(' AND ', $where);
-			 $join = implode(' ', $join); 
+    // se non ci sono anagrafiche non c'è niente da esportare
+    if( empty( $anagrafiche ) ) {
+        buildText( 'nessun risultato per la ricerca effettuata' );
+    }
 
-		$ct['anagrafica'] = mysqlQuery(
-		    $cf['mysql']['connection'],
-		    'SELECT anagrafica.* '.
-		    'FROM anagrafica '.
-		    $join.' WHERE '.$where. ' ORDER BY denominazione, cognome, nome ',
-		    $params
-			);
-		} else {
-		$ct['anagrafica'] = mysqlQuery(
-		    $cf['mysql']['connection'], 'SELECT anagrafica.* FROM anagrafica ORDER BY denominazione, cognome, nome ');}
+    // intestazione del CSV
+    $csv = array( array( 'Email Address', 'First Name', 'Last Name' ) );
 
-		    // debug
-//			 die( 'risultato: '.print_r( $ct['fatturati'], true ) );
-//			 die( print_r( 'where: '.$where)  );
-//			 die( print_r($params,true) );
-//			 die( print_r($_REQUEST,true) );
-//			 die( 'fatturati: '.print_r( $ct['fatturati'], true ) );
-		    // se sono presenti dati
+    // una riga per ogni anagrafica che ha una mail
+    foreach( $anagrafiche as $anagrafica ) {
 
-			if(! empty($ct['anagrafica'] ) ) {
+        // mail con le notifiche, poi la più recentemente aggiornata, poi l'ultima inserita
+        $mail = mysqlSelectValue(
+            $cf['mysql']['connection'],
+            'SELECT indirizzo FROM mail WHERE id_anagrafica = ? '.
+            'ORDER BY se_notifiche = 1 DESC, timestamp_aggiornamento IS NULL, timestamp_aggiornamento DESC, id DESC LIMIT 1',
+            array( array( 's' => $anagrafica['id'] ) )
+        );
 
-			//die(print_r($ct['anagrafica'] ) );
+        // riga del CSV
+        if( ! empty( $mail ) ) {
+            if( ! empty( $anagrafica['nome'] ) && ! empty( $anagrafica['cognome'] ) ) {
+                $csv[] = array( $mail, $anagrafica['nome'], $anagrafica['cognome'] );
+            } else {
+                $csv[] = array( $mail, '', $anagrafica['denominazione'] );
+            }
+        }
 
+    }
 
-			header('Content-Type: text/csv');
-			header('Content-Disposition: attachment; filename="esportazione contatti mail.csv"');
-
-			$csv[0] = array('Email Address','First Name', 'Last Name');
-			foreach($ct['anagrafica'] as $anagrafica ){
-
-			$mail = mysqlSelectValue( $cf['mysql']['connection'], 'SELECT indirizzo FROM mail WHERE id_anagrafica = ? AND se_notifiche = 1',
-				array( array('s' => $anagrafica['id'] ) ));
-
-			if( empty( $mail ) ){ 	$mail = mysqlSelectValue( $cf['mysql']['connection'], 'SELECT indirizzo FROM mail WHERE id_anagrafica = ? '.
-			'AND timestamp_aggiornamento = (SELECT MAX(m.timestamp_aggiornamento) FROM mail AS m WHERE m.id_anagrafica = ? )',
-				array( array('s' => $anagrafica['id'] ), array('s' => $anagrafica['id'] ) ) );  }
-			if( empty( $mail ) ){ 	$mail = mysqlSelectValue( $cf['mysql']['connection'], 'SELECT indirizzo FROM mail WHERE id_anagrafica = ? '.
-			'AND timestamp_aggiornamento IS NULL ORDER BY mail.id DESC ',
-				array( array('s' => $anagrafica['id'] ) ));  }
-
-			// creo la riga
-			if( !empty($mail ) )  {
-			if( !empty($anagrafica['nome']) && ! empty($anagrafica['cognome']) ){
-			    $csv[] = array( $mail, $anagrafica['nome'], $anagrafica['cognome'] ); 
-			} else {
-			$csv[] = array( $mail,'', $anagrafica['denominazione']);}}
-
-			}
-
-			$fp = fopen('php://output', 'wb');
-			foreach ($csv as $line) {fputcsv($fp, $line, ',', '"', '\\');}
-			fclose($fp);
-
-
-			} else { buildText( 'nessun risultato per la ricerca effettuata' ); }
-
-		
-
-	} else {
-
-	    // errore
-		buildText( 'non autorizzato' );
-
-	}
+    // output
+    header( 'Content-Type: text/csv' );
+    header( 'Content-Disposition: attachment; filename="esportazione contatti mail.csv"' );
+    $fp = fopen( 'php://output', 'wb' );
+    foreach( $csv as $riga ) {
+        fputcsv( $fp, $riga, ',', '"', '\\' );
+    }
+    fclose( $fp );

@@ -81,5 +81,8 @@
         $cf['mysql']['connection'], 
         'SELECT id, __label__ FROM udm_view' );
 
+    // il subform dei barcode ( tabella barcode )
+    $ct['etc']['barcode'] = true;
+
 	// macro di default
 	require DIR_SRC_INC_MACRO . '_default.form.php';

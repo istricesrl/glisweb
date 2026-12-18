@@ -1464,9 +1464,11 @@
      *
      * Questa funzione chiama unisciOggetti() sulla tabella anagrafica per spostare sull'anagrafica di destinazione tutto
      * quello che punta alla sorgente e cancellare la sorgente, dopodiché aggiorna la vista statica dell'anagrafica di
-     * destinazione e ripulisce quella dalle righe che non esistono più. È usata dal task _src/_api/_task/_anagrafica.deduplica.php,
-     * che ne restituisce il risultato come JSON: per questo l'esito ha la forma dello $status dei task, con un messaggio
-     * sotto 'info' se l'anagrafica sorgente non esiste più ( unione riuscita ) o sotto 'err' se esiste ancora.
+     * destinazione e ripulisce quella dalle righe che non esistono più. L'esito ha la forma dello $status dei task, con un
+     * messaggio sotto 'info' se l'anagrafica sorgente non esiste più ( unione riuscita ) o sotto 'err' se esiste ancora,
+     * perché era pensata per il task _src/_api/_task/_anagrafica.deduplica.php: quel task c'è solo sulla linea oldstable,
+     * è rotto anche lì e si riscrive insieme alle tessere di deduplica di _mod/_AN000.anagrafica, oggi nel blocco
+     * 'TODO reimplementare' di _anagrafica.tools.php.
      *
      * @param       int         $sorgente       l'ID dell'anagrafica da eliminare
      * @param       int         $destinazione   l'ID dell'anagrafica da conservare

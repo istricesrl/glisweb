@@ -17,6 +17,7 @@ non è ordine estetico, è la condizione perché restino leggibili.
 | `DONE.md` | **cosa è successo, e perché si è deciso così**: `[v]`, `[x]` e le cronache | append, non si rilegge: si consulta con `grep` |
 | `CHAT.md` | **come siamo messi col cliente** | si **riscrive**: non è un diario, è una fotografia di adesso |
 | `DEPLOY.md` | **cosa è andato su test e su prod, e quando** | lo appende `_deploy.run.sh`; a mano una riga sola |
+| `DOWNTIME.md` | **quando il sito è stato giù, e per quanto** | lo genera il controllo di uptime; a mano mai |
 
 Il confine fra i primi due: il `CLAUDE.md` dice **come comportarsi** (le regole, cosa non fare, le
 convenzioni), il `READ.md` dice **i fatti** (dove sta la roba, come ci si entra, quali comandi). Se
@@ -181,10 +182,10 @@ quale delle due è vera.
 `_deploy.run.sh` a ogni deploy `dev -> test` o `dev -> prod`, con un blocco per deploy:
 
 ```
-2026-10-26 10:40 DEPLOY TRAMITE SCRIPT ( stable )
+2026-10-26 10:40 DEPLOY TRAMITE SCRIPT ( prod )
 ==================================================
 ...il comando, in un blocco di codice...
-file trasferiti: 12 — elenco completo in var/deploy/20261026-1040-stable.log
+file trasferiti: 12 — elenco completo in var/deploy/20261026-1040-prod.log
 ```
 
 - **non è un log**: fino al 26/10/2026 lo script ci scriveva l'output di `rsync -av`, file per file,
@@ -197,6 +198,21 @@ file trasferiti: 12 — elenco completo in var/deploy/20261026-1040-stable.log
   riparte da un file nuovo, con una riga che ci rimanda;
 - `chiusura.py` legge da qui gli `--exclude` dell'ultimo `rsync`: il comando resta scritto per intero.
 
+### `DOWNTIME.md`: i periodi di down del sito ( dal 04/11/2026 )
+
+È il settimo file canonico: risponde a **"quando il sito è stato giù, e per quanto"**. Lo genera
+glisweb-check-24x7, il controllo di uptime che ha preso il posto di Site24x7 ( fuori dal framework
+dal 05/11/2026, in `/opt/glisweb-check-24x7` ), ogni volta che un sito del deploy cambia stato: una
+riga per periodo, dal più recente, con inizio, fine, durata, conferma e motivo. La fonte è il
+registro `/var/lib/glisweb-check-24x7/registro.jsonl` del server, e il file si riscrive intero da lì:
+
+- **non si modifica a mano**: la prossima riscrittura cancellerebbe la modifica. Una nota su un
+  periodo ( la causa vera, cosa si è fatto ) va nel `DONE.md`;
+- un periodo **non confermato** l'ha visto giù un server solo, mentre gli altri non rispondevano:
+  di solito è un problema di quel server, non del sito;
+- il capitano lo legge nel suo giro; cosa fornisce il deploy al controllo è nel capitolo
+  `125.uptime` del manuale sviluppatore, il funzionamento nel manuale del progetto.
+
 ### La cartella del progetto: i file canonici, e niente altro ( dal 26/10/2026 )
 
 Nella cartella del progetto ( `/var/www/<progetto>/`, quella che contiene `dev/` ) stanno solo:
@@ -204,9 +220,9 @@ Nella cartella del progetto ( `/var/www/<progetto>/`, quella che contiene `dev/`
 | cosa                     | quali                                                              |
 |--------------------------|--------------------------------------------------------------------|
 | i file di progetto       | `CLAUDE.md` `READ.md` `TODO.md` `DONE.md` `CHAT.md` `DEPLOY.md`    |
-| generati                 | `burndown.md` `CHAT.md.flock` `phpmalwarefinder.log`               |
+| generati                 | `burndown.md` `CHAT.md.flock` `phpmalwarefinder.log` `DOWNTIME.md` |
 | aggiornamento e gabbie   | `update.*.conf` `devuser.conf` `ftpuser.conf`                      |
-| cartelle                 | `dev/ stable/ test/ var/ backups/ disallineamenti/ .claude/`       |
+| cartelle                 | `dev/ prod/ test/ var/ backups/ disallineamenti/ .claude/`       |
 
 Tutto il resto va in `var/AAAAMMGG-scopo/`. L'elenco vero è in `bin/cartella-progetto.py`, che lo
 controlla ( senza argomenti guarda tutti i progetti di `/var/www` ); lo usano `chiusura.py`, l'hook
@@ -393,6 +409,26 @@ Dopo il marcatore, **tre posizioni fisse** fra parentesi. `!` se sì, `-` se no:
 Senza questi tre elementi non si può decidere cosa lasciar cadere, e quindi non si lascia cadere
 niente.
 
+#### La scadenza: `( scad: GG/MM/AAAA )` subito dopo i flag
+
+Regola approvata da Fabio il **24/11/2026**. Quando una voce ha una **data vera** entro cui va fatta, la
+data si scrive nella riga, **subito dopo i flag**:
+
+    - [ ] (!!-) ( scad: 15/12/2026 ) rinnovo del certificato del cliente ( aperta 24/11/2026 )
+    - [ ] (!!!) ( scad!: 31/12/2026 ) invio della dichiarazione, termine di legge ( aperta 24/11/2026 )
+
+- **`( scad: GG/MM/AAAA )`** è una scadenza **indicativa**: la data a cui si mira;
+- **`( scad!: GG/MM/AAAA )`** è una scadenza **tassativa**: passata quella data il danno è fatto;
+- l'anno si scrive intero, e la scadenza si mette **solo se è vera**: una data inventata per dare
+  priorità è un flag urgente travestito, e toglie valore alle scadenze vere;
+- le leggono `~/.claude/bin/todo.py -S oggi|scadute|N|tutte` ( `N` = entro N giorni, scadute comprese )
+  e `-T` ( solo le tassative ), e `~/.claude/bin/scadenze.py`, che le cerca in **tutti** i `TODO.md` del
+  server; `scadenze.py --candidati -p <progetto>` elenca le voci senza campo che parlano di scadenze, da
+  marcare se la scadenza è vera;
+- `tutto-ok.py` dà **KO** su una tassativa scaduta o in scadenza oggi e ancora aperta;
+- la data della scadenza vale anche come **data futura citata**: finché è davanti,
+  `normalizza-urgenze.py` non declassa la voce ( vedi sotto ).
+
 #### L'urgenza scade: dopo 14 giorni fermi il `!` cade da solo
 
 Regola data da Fabio l'**08/10/2026**: *"una cosa urgente che è lì da due mesi era ovvio che non
@@ -436,6 +472,53 @@ Regola data da Fabio l'**08/10/2026**. In fondo alla riga, in quest'ordine:
   due i campi da solo. Chi aggiunge la voce con Edit li scrive a mano.
 - le voci già esistenti non si ridatano a tappeto: una data inventata è peggio di nessuna data.
 
+#### Quando è fatta: la definizione di fatto ( `-- fatto quando:` )
+
+Regola data da Fabio il **17/12/2026**: *"una definition of done chiara aiuta a chiudere le todo"*.
+**Ogni voce ha la sua definizione di fatto**: lo stato in cui la si può dire chiusa. Può essere
+esplicita o implicita, ma c'è sempre.
+
+- **implicita** quando il testo della voce dice già lo stato finale, verificabile senza
+  interpretare. Allora non si scrive niente:
+
+      - [ ] (!--) spostare la pagina x da z a k ( aperta 17/12/2026 )
+
+  vuol dire *"fatto quando la pagina x sta in k e non più in z"*, e la nota non serve;
+- **esplicita** in tutti gli altri casi, con la nota `-- fatto quando:` subito sotto la voce:
+
+      - [ ] (-!!) il registro presenze in PDF ( avvisare: Melania ) ( aperta 08/10/2026 )
+      -- fatto quando: dalla scheda del corso il PDF si scarica, ha una riga per iscritto con
+         le firme, e funziona su stable
+
+**Il test, in una riga**: *chi legge solo la riga sa dire "fatta" o "non fatta" senza chiedere a
+nessuno?* Se sì, basta l'implicita; se no, la nota va scritta. Va scritta di sicuro quando:
+
+- il verbo non ha un punto d'arrivo ( *sistemare, migliorare, rivedere, gestire, verificare,
+  valutare, indagare, monitorare, seguire, considerare, riflettere* ), oppure la voce è un nome e
+  basta ( *"i report"* ). `valida-todo.py` guarda il primo verbo dopo aver tolto grassetto, backtick
+  e un prefisso `nome: ` ( *"**GLISWEB-AGENT**: indagare …"* è vaga quanto *"indagare …"* );
+- conta l'ambiente ( dev, stable, prod ) e la voce non lo dice;
+- la chiusura dipende da qualcun altro: il cliente la prova, un fornitore conferma;
+- la voce ha più pezzi, o un'analisi in `var/`.
+
+⚠ **Semplice non vuol dire poco urgente o poco impattante.** La definizione è implicita perché la
+voce è semplice da verificare, non perché conta poco: anche una `(!!!)` può esserlo, e una `(---)`
+può avere bisogno della nota.
+
+⚠ **La definizione implicita si legge alla lettera.** Chi verifica la chiusura, alla fine del lavoro
+o nel triage, usa il testo della voce così com'è. Se "fatto" vuol dire di più ( anche su stable,
+anche i test, anche il cliente che prova ), l'implicita non basta e la nota va scritta.
+
+- la scrive **chi apre la voce**, mentre ha il contesto: non chi la chiude settimane dopo;
+- **si chiude solo quando la definizione è soddisfatta tutta**. Se si è fatto meno, la voce resta
+  aperta con una nota datata su cosa manca; se si è deciso di fare meno, la definizione si
+  riscrive prima di chiudere, e il perché va nel `DONE.md`;
+- la definizione è anche il punto di partenza del test ( *"TASSATIVO: applicazione e test sempre
+  allineati"* nel `SKILL.md` );
+- **le voci già esistenti non si completano a tappeto**, come per `( aperta … )`: la nota si
+  aggiunge quando qualcuno ci mette mano, e il triage propone quelle mancanti ( vedi
+  `pulizia-todo.md` ).
+
 #### Quanto dettaglio ci sta in una voce
 
 ⚠ **Nel TODO ci sta quello che serve per decidere e per cominciare. Niente di più.** Ogni compito
@@ -454,6 +537,43 @@ non è una lista, è prosa con dei quadratini dentro.
   lavoro che dipende dalla risposta;
 - una riga `SAL PIANIFICATA <data>` viene raccolta nel cruscotto `/root/avanzamenti.sh` fra le
   prossime scadenze.
+
+#### La cartella della voce: `proposta.md`, `compiti.md`, `design.md` ( dal 17/12/2026 )
+
+Quando una voce ha bisogno di più di due righe di note, l'analisi va in una **cartella sua**,
+`var/todo/AAAAMMGG-<id>/`, con la data del giorno in cui nasce e un `<id>` minuscolo coi trattini
+che dice di cosa si tratta. Le cartelle delle voci stanno **tutte in `var/todo/`** ( Fabio,
+17/12/2026 ): si distinguono a colpo d'occhio da copie, dump e allegati sparsi in `var/`, e gli
+strumenti le cercano in un posto solo. Dentro, tre file a nome fisso, ricavati dalle *change* di OpenSpec
+( `VALUTAZIONE-OPENSPEC.md` nel repository ); i modelli sono in `templates/voce/` della skill:
+
+```
+var/todo/20261217-registro-presenze/
+├── proposta.md     <- perché, cosa si fa, cosa resta fuori: sempre
+├── compiti.md      <- i passi, 1.1 [ ] … 1.2 [v] …: quando la voce ha più passi
+├── design.md       <- le decisioni tecniche: solo se ce ne sono
+└── …               <- allegati, dump, screenshot della voce, coi nomi originali
+```
+
+- **la voce ci rimanda** con una nota, come prima: `-- piano in var/todo/20261217-registro-presenze/`.
+  Nel `TODO.md` restano la riga, `-- fatto quando:` e il rimando: la definizione di fatto sta
+  nella voce e non nella cartella, perché è lì che la legge chi chiude e chi fa il triage;
+- ⚠ **i passi di `compiti.md` sono opachi per il burndown** ( Fabio, 17/12/2026: *"per evitare
+  letture poco chiare"* ): non contano come frazioni di voce, e la voce resta una sola finché non
+  chiude. Per questo si scrivono **`1.1 [ ] testo`**, col numero davanti, e **mai** `- [ ] 1.1`:
+  una riga che comincia con `- [` la conterebbe chiunque faccia `grep '^- \['`. L'avanzamento si
+  legge con `bin/valida-todo.py --passi`, voce per voce, e in nessun conteggio. Un `- [ ]` dentro un
+  `compiti.md` lo segnala `valida-todo.py`, nel giro normale e con `--passi` ( exit 2 );
+- **il nome della cartella è l'identificativo della voce**: `applica-triage.py` accetta `@<id>` al
+  posto del numero di riga, e lo risolve sul file del momento. Per questo **una cartella, una voce**:
+  due voci aperte che rimandano alla stessa cartella sono un errore per `valida-todo.py`;
+- alla chiusura la cartella **resta dov'è**: il `DONE.md` è l'archivio, e la voce traslocata porta
+  con sé il rimando. Le cartelle non si rinominano;
+- le cartelle nate **prima del 17/12/2026** restano dove sono, in `var/AAAAMMGG-scopo/` con
+  `analisi.md` o `piano.md`: non si spostano, perché TODO e DONE ci rimandano. Si scrive nella
+  forma nuova solo quello che nasce da oggi;
+- `var/todo/` contiene **solo** cartelle di voci: una copia di sicurezza o un dump che non è di una
+  voce va in `var/AAAAMMGG-scopo/` come sempre.
 
 ### `DONE.md`: l'archivio
 
@@ -654,7 +774,18 @@ Chiudere una voce sono **tre gesti nello stesso turno** ( quattro se è nata da 
 
 1. il marcatore diventa `[v]` ( o `[x]` se si è deciso di non farla );
 2. la voce **trasloca** nel `DONE.md`, nel capitolo di oggi, con **com'è andata e perché si è deciso
-   così** — è l'unica cosa che risponderà a *"perché l'avevamo fatto così?"* fra sei mesi;
+   così** — è l'unica cosa che risponderà a *"perché l'avevamo fatto così?"* fra sei mesi. ⚠ Fra le
+   note di chiusura c'è **sempre** la riga che dice cosa è cambiato nel `READ.md` ( dal 17/12/2026 ):
+
+       -- READ: §4 aggiornato ( listini per macchina )
+       -- READ: niente da cambiare
+
+   Se il lavoro ha cambiato un fatto stabile del progetto ( una personalizzazione, una procedura,
+   un servizio, un deploy ), il `READ.md` si aggiorna **prima** di chiudere, e la riga dice quale
+   voce si è toccata. Se non l'ha cambiato, lo si dice: saltare il `READ.md` si può, ma va
+   dichiarato, così la mappa delle personalizzazioni non invecchia in silenzio. Vale per le `[v]`:
+   una `[x]` non ha fatto niente, e le basta il perché. `chiusura.py` segnala le `[v]` di
+   **tutti** i capitoli di oggi che non hanno la riga ( dal 18/12/2026: prima guardava solo l'ultimo );
 3. ⚠ se è una cosa che **il cliente vede o che stava aspettando**, la stessa riga va **anche nel
    `CHAT.md`**, nella sezione `### Da dirgli alla prossima occasione` della persona giusta, **il giorno
    stesso**. Se la voce ha il campo `( avvisare: … )`, la persona giusta è ognuna di quelle.
@@ -734,6 +865,13 @@ impatto, `!` se sì e `-` se no:
 **urgente** = scadenza vicina o qualcuno fermo ad aspettare adesso; **rilevante** = c'è qualcuno che
 l'aspetta, altrimenti `-`; **impattante** = se non si fa qualcosa si rompe o resta bloccato. Senza questi
 tre elementi non si può decidere cosa lasciar cadere, e quindi non si lascia cadere niente.
+
+⚠ **Ogni voce ha la sua definizione di fatto** ( dal 17/12/2026 ): implicita se il testo dice già lo
+stato finale, altrimenti esplicita in una nota `-- fatto quando: …` sotto la voce ( vedi *"Quando è
+fatta"* sopra ).
+
+⚠ **La scadenza vera si scrive dopo i flag**: `( scad: GG/MM/AAAA )` indicativa, `( scad!: GG/MM/AAAA )`
+tassativa, p.es. `- [ ] (!!-) ( scad: 15/12/2026 ) testo ( aperta 24/11/2026 )` ( vedi *"La scadenza"* sopra ).
 
 ⚠ **L'urgenza scade**: un `!` fermo da più di 14 giorni lo toglie `/usr/local/bin/normalizza-urgenze.py`, ogni sera
 ( vedi *"L'urgenza scade"* sopra ).

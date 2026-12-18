@@ -83,7 +83,9 @@ condivisione.
 - Per ripristinare solo i permessi: `_src/_sh/_lamp.permissions.secure.sh` (produzione) o
   `_src/_sh/_lamp.permissions.open.sh` (sviluppo).
 
-Per personalizzare un file standard, creare il corrispondente senza underscore iniziale:
+Per personalizzare un file standard, creare il corrispondente togliendo **tutti** gli underscore dal percorso.
+L'underscore e' **riservato** alla distinzione standard/custom ( scelta di design ): nessun nome lo usa come
+separatore, si usano punto e trattino. I template: skill `glisweb`, "Personalizzare un template".
 
 | File standard | File custom (sostituisce) | File custom (aggiunge dopo) |
 |---|---|---|
@@ -97,7 +99,7 @@ gesto.** Il `.add.php` non sostituisce lo standard, si carica **in più**, sempr
 `$cf['library']['files']` ): finché le funzioni restano anche nel progetto, il primo aggiornamento che porta lo
 standard nuovo manda il deploy in `Cannot redeclare` **su ogni pagina**, non su una sola. Mettere a monte e
 togliere dal progetto sono **una mossa sola**: prima si toglie dal progetto ( o lo si fa nella stessa finestra
-dell'aggiornamento ), poi si verifica con `_smoke.curl.sh status /`. Il 17/09/2026 su bernispa cinque funzioni
+dell'aggiornamento ), poi si verifica con `SMOKE_BASE_URL=<sito> _smoke.curl.sh status /`. Il 17/09/2026 su bernispa cinque funzioni
 del sottoscorta promosse in `_0500.mastri` e rimaste in `src/lib/mysql.utils.add.php` hanno fermato il sito
 otto minuti e mezzo, col magazzino al lavoro.
 
@@ -236,8 +238,12 @@ Le regole che contano di più:
 5. **i marcatori sono cinque**: `[ ]` da fare e nel carico, `[=]` in attesa di un altro ( con **chi** e
    **da quando** ), `[?]` sospesa, `[v]` fatta, `[x]` scartata. Le ultime due vivono nel `DONE.md`, `[=]`
    e `[?]` non contano nel carico. La voce comincia a colonna 1 con `- `, e dopo il marcatore porta i tre
-   flag urgente/rilevante/impattante, `(!-!)`;
-6. **chiudere una voce sono tre gesti**: marcatore, trasloco nel `DONE.md` col perché, e — se il cliente
+   flag urgente/rilevante/impattante, `(!-!)`. Una scadenza vera va subito dopo i flag, `( scad: GG/MM/AAAA )`
+   indicativa o `( scad!: GG/MM/AAAA )` tassativa: chi la legge e cosa ne fa sta in `cinque-file.md`, *"La scadenza"*.
+   Ogni voce ha la sua **definizione di fatto**: implicita se il testo dice già lo stato finale, altrimenti
+   una nota `-- fatto quando: …` sotto la voce ( `cinque-file.md`, *"Quando è fatta"* );
+6. **chiudere una voce sono tre gesti**: marcatore, trasloco nel `DONE.md` col perché e la riga
+   `-- READ: …` ( cosa è cambiato nel `READ.md`, o `niente da cambiare` ), e — se il cliente
    la vede o l'aspettava — la stessa riga nel `CHAT.md` in `### Da dirgli alla prossima occasione`, il
    giorno stesso;
 7. **una domanda per il cliente si scrive quando nasce**: nello stesso turno, nel `CHAT.md` in
@@ -255,6 +261,7 @@ Le regole che contano di più:
 
 La **pulizia** di un `TODO.md` ( voci già chiuse, doppioni, domande da fare ) ha una procedura sua:
 `.claude/skills/glisweb/riferimenti/pulizia-todo.md`, coi verdetti applicati da `bin/applica-triage.py`.
+La forma del `TODO.md` la controlla `bin/valida-todo.py`, che `bin/chiusura.py` lancia da solo.
 
 ## Documentazione: `READ.md`, `USER.md` e le quickstart
 
@@ -353,6 +360,22 @@ mysql:
 automaticamente dal bootstrap confrontando l'`HTTP_HOST` della richiesta con i domini configurati in
 `$cf['sites']`. Non va impostata manualmente.
 
+## Database: il canone vince, e due trappole di MariaDB
+
+Due regole decise da Fabio il 24/11/2026:
+
+- **se codice e canone del database non tornano, si corregge il codice, mai il database.** Un database fuori
+  canone si riporta **a mano** al canone, senza patch condizionali ( `IF NOT EXISTS`, controlli su
+  `information_schema` per assecondare la variante locale ): è la stessa regola dello stare sul canone e non
+  improvvisare, applicata allo schema;
+- **MariaDB: `SELECT 1 WHERE <condizione>` senza `FROM` dà errore 1064**, e un `empty()` sul risultato fallito lo
+  legge come "nessuna riga", cioè "libero": il controllo passa in silenzio proprio quando dovrebbe fermare. Si
+  scrive `SELECT 1 FROM DUAL WHERE <condizione>`.
+- **MariaDB 11 rifiuta un `CHECK` che usa le colonne di una foreign key con `ON UPDATE CASCADE`** ( errore 1901,
+  14/12/2026 ): su 10.3 passava, quindi una patch provata su una macchina vecchia si ferma sulla nuova. Il vincolo
+  lo garantiscono form, importatore e app, e il motivo si scrive nel commento della tabella nel `_010` ( come per
+  `barcode` ).
+
 ---
 
 ## Architettura in sintesi
@@ -404,9 +427,11 @@ I file dei moduli vengono caricati dopo quelli base ad ogni passata di runlevel.
 ### Le definizioni delle pagine stanno in cache, e modificarle non basta
 
 L'array delle pagine — quello che nasce dai file `_src/_inc/_pages/*.php`, dai loro corrispettivi custom
-e dal database — **non viene ricostruito a ogni richiesta**: `_src/_config/_300.pages.php` lo legge da
-memcache (`CONTENTS_PAGES_KEY`, insieme ad albero, indice, reverse e shortcut) e lo rigenera solo se la
-cache manca o se `CONTENTS_PAGES_UPDATED` è più recente di `CONTENTS_PAGES_CACHED`.
+e dal database — **non viene ricostruito a ogni richiesta**: `_src/_config/_300.pages.php` lo legge dalla
+cache (`CONTENTS_PAGES_KEY`, insieme ad albero, indice, reverse e shortcut) e lo rigenera solo se la
+cache manca o se `CONTENTS_PAGES_UPDATED` è più recente di `CONTENTS_PAGES_CACHED`. Dal 05/11/2026 la cache
+è memcache se c'è, altrimenti APCu o `var/spool/cache/` ( `_src/_lib/_cache.utils.php` ): la trappola qui sotto
+vale **anche sui deploy senza memcache**, che prima ricostruivano a ogni richiesta.
 
 La conseguenza pratica è che **si modifica un file di definizione pagine e non cambia niente**: nessun
 errore, nessun avviso, la pagina continua a rispondere con la definizione vecchia. Non è opcache — quella
@@ -415,7 +440,8 @@ altra modifica al framework (il CSS di un template, uno snippet Twig, una librer
 solo questa no. Il 2026-09-15 ha nascosto per una decina di minuti una correzione di una riga.
 
 Per farli rileggere: `/task/memcache.clean` (vuole il privilegio `GESTIONE_CACHE`), con `?deploy=1` se
-il deploy ospita più siti — le chiavi sono seedate per sito e il default svuota solo quello corrente.
+il deploy ospita più siti — le chiavi sono seedate per sito e il default svuota solo quello corrente. Il task svuota anche APCu e disco, e
+prima di rispondere ricostruisce l'albero di ogni sito ( `/task/cache.rebuild` ): la prima richiesta lo trova pronto.
 Vale per tutto ciò che finisce nell'array delle pagine: `menu`, `auth.groups`, `template`, `macro`.
 
 ### Librerie (`_src/_lib/`)
@@ -436,7 +462,7 @@ Le librerie esterne (Composer) si trovano in `_src/_lib/_ext/`, non in `vendor/`
 
 La versione di Bootstrap la dichiara **ogni template** ( `etc/template.yaml`/`template.conf` ), non è
 globale: **guardarla prima di toccare classi Bootstrap**, perché convertire un template ancora su BS4 lo
-rompe. Su BS5: `_src/_tpl/_athena`, `_cassandra`, `_minerva` e `_src/_templates/_minerva`; gli altri sono
+rompe. Su BS5: `_src/_tpl/_athena`, `_cassandra`, `_lydia`, `_minerva` e `_src/_templates/_minerva`; gli altri sono
 ancora BS4. Il livello condiviso ( `_src/_twig/`, `_src/_html/`, template di modulo ) è **congelato**
 finché esiste una pagina BS4. Due trappole: `form-row` **non si tocca**, e `order-*` in BS5 si ferma a
 5 ( un `order-12` rimasto non dà errore, smette solo di ordinare ). La linea latest non ha
@@ -489,7 +515,9 @@ quando `stackpath.bootstrapcdn.com` non rispondeva i siti su `_arianna` perdevan
 - Lo URL cachato viene spostato in `page.css.cached` (multilivello per media; gli elenchi piatti vanno sotto
   `screen`) o `page.js.cached` (flat) e rimosso da `external`/`preload`: un CSS in preload diventa un foglio
   normale, non più asincrono. Un download fallito non scrive niente e si riprova alla richiesta dopo; i
-  `url(...)` con query o frammento (`font.woff2?v=4.7.0`) si copiano senza, byte per byte. I template `_inc/_page.head.twig` e `_inc/_page.close.twig` emettono i tag
+  `url(...)` con query o frammento (`font.woff2?v=4.7.0`) si copiano senza, byte per byte. La risorsa
+  principale con query ( `fonts.googleapis.com/css2?family=…` ) si salva come `css2.<md5 della query>.css`:
+  fino al 29/10/2026 il `?` restava nel nome e nel link, e il browser prendeva un 404. I template `_inc/_page.head.twig` e `_inc/_page.close.twig` emettono i tag
   `<link>` / `<script defer>` puntando alla copia locale (`{{ site.root }}{{ ... }}`).
 - Le URL contenenti marker Twig (`{{`, `{%`, `{#`) non vengono cachate (per i JS sono pre-renderizzate
   runtime via `include(template_from_string(...))`, p.es. recaptcha con site key dinamica) e restano in
@@ -499,6 +527,12 @@ quando `stackpath.bootstrapcdn.com` non rispondeva i siti su `_arianna` perdevan
 - **La copia locale perde il commento `sourceMappingURL`**: la source map non si copia, e il browser che la
   chiedesse in `var/cache/` prenderebbe un 403 dal `FilesMatch`. Quei 403 sui `.map` non danno punti al
   firewall ( `SECURITY_SOURCEMAP_PATHS` ).
+- **I CSS e JS locali dei tier `internal` e `template` si minificano** ( dal 02/12/2026, `matthiasmullie/minify`,
+  `_src/_lib/_minify.tools.php` ): in `TEST` e `PROD` si servono da `var/cache/min/`, in `DEV` no
+  ( `minify.profiles.<STATO>.attiva`, `_390.minify.php` ). La copia si rigenera da sola se l'originale è più
+  recente; se la libreria manca ( Composer non aggiornato ) la minificazione si spegne, se un file fallisce si
+  serve l'originale col log `speed`. Per generarle in anticipo: `_src/_sh/_files.minimize.sh`. ⚠ Un errore di
+  CSS o JS che c'è in produzione e non in sviluppo può venire da qui: si confronta con l'originale.
 
 ### Moduli (`_mod/` e `mod/`)
 
@@ -588,7 +622,8 @@ I modelli da copiare: `_usr/_test/_tests/backend/loginCest.php`,
 
 ## Log e debug
 
-I file di log si trovano in `var/log/`. Per il debug rapido i più utili sono i "latest":
+I file di log si trovano in `var/log/`; quelli delle richieste dei test automatici in `var/log/test/` ( marcatore
+nello User-Agent, vedi `_usr/_docs/_read/180.test.md` ). Per il debug rapido i più utili sono i "latest":
 
 | File | Contenuto |
 |---|---|
@@ -630,7 +665,8 @@ _src/_sh/_lamp.setup.sh
 
 Per verificare che una feature funzioni o che una fix sia andata a buon fine, oltre a leggere il codice è disponibile
 lo script `_src/_sh/_smoke.curl.sh` che fa smoke test della web app via `curl` con cookie jar persistente. Utile per
-controllare status code e pattern nell'HTML su pagine pubbliche e su area riservata.
+controllare status code e pattern nell'HTML su pagine pubbliche e su area riservata. L'URL di base va dato sempre
+( `SMOKE_BASE_URL` ), e `sorveglianza <url>` è il giro automatico con l'account `smoke.*` dello shadow.
 
 **Login flow del framework** (utile da sapere quando si scrivono test o si debuggano problemi di auth):
 

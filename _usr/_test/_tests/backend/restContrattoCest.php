@@ -110,4 +110,20 @@
 
         }
 
+        // rest: un elenco senza pager si ferma a 300 righe, col pager se ne chiedono di meno
+        public function tettoRighe( BackendTester $I ) {
+
+            $jwt = $I->grabTestAccount( 'roots' )['jwt'];
+            $totale = (int) $I->grabFromDatabase( 'SELECT count( * ) FROM comuni' );
+
+            $status = $this->chiama( METHOD_GET, '/api/comuni', $jwt, $raw );
+            $I->assertEquals( 200, $status, 'GET api/comuni risponde ' . $status );
+            $I->assertCount( min( 300, $totale ), json_decode( $raw, true ), 'senza pager il tetto non e\' di 300 righe' );
+
+            $status = $this->chiama( METHOD_GET, '/api/comuni?__info__%5Bcomuni%5D%5B__pager__%5D%5Bpage%5D=0&__info__%5Bcomuni%5D%5B__pager__%5D%5Brows%5D=5', $jwt, $raw );
+            $I->assertEquals( 200, $status, 'GET api/comuni col pager risponde ' . $status );
+            $I->assertCount( min( 5, $totale ), json_decode( $raw, true ), 'il pager esplicito non e\' rispettato' );
+
+        }
+
     }

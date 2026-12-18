@@ -34,6 +34,15 @@
 #                   arretrato fermandosi prima di una patch che chiede di guardare il deploy, come la
 #                   conversione degli id ( _202609301900.id.numerici.sql: --fino 202609301859 )
 #
+# DOPO LE PATCH riesegue i file base di procedure, viste, statiche e report se sono cambiati dall'ultima volta
+# ( impronte md5 nella tabella __canone__ ): e' una deroga voluta da Fabio il 04/11/2026 al principio "ai deploy
+# arrivano solo le patch", perche' dal 26/10 le patch non creano viste e i file base non arrivavano mai. Si saltano
+# gli oggetti che il progetto ridefinisce in usr/database/owned/ ( o ancora in patch/ ), si riprova al giro dopo
+# se qualcosa fallisce, e con --fino non si ricarica niente ( lo schema resterebbe a meta' ). Dettaglio in mysqlPatchReload() di
+# _src/_lib/_mysql.tools.php e in 300.database.md, *il ricaricamento dei file base*.
+# Le statiche che il ricaricamento crea nascono vuote: subito dopo si popolano a lotti quelle vuote accanto a una
+# tabella con righe ( fillStaticViews(), dal 16/11/2026 ), le altre si elencano come saltate.
+#
 # PRIMA DI APPLICARE fa un dump del database nella cartella dei backup del progetto, un livello
 # sopra la document root, con lo stesso nome e la stessa rotazione dei dump di _backup.nightly.sh.
 # Se il dump non riesce non applica niente.
@@ -95,13 +104,33 @@ echo "patch del database in $DOCROOT ( stato $STATO )"
 [ "$ESEGUI" = "1" ] && echo "  MODO: esecuzione" || echo "  MODO: solo elenco ( aggiungi --si per applicare )"
 echo
 
-php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP" "$DEST" "$FINO" <<'PHP'
+# NOTA da root PHP_ROOT_OK scavalca la guardia della CLI ( vedi _usr/_docs/_read/218.file.script.md ), che
+# altrimenti fermerebbe il PHP qui sotto e _deploy.run.sh, con deploy-mysql-patch, farebbe rollback; e' messo
+# qui e non nei chiamanti perche' copra tutti ( _gw.upgrade.sh, _deploy.run.sh, il lancio a mano; stesso
+# precedente in _docs.build.sh e _codeception.run.sh )
+PHP_ROOT_OK=1 php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP" "$DEST" "$FINO" <<'PHP'
 <?php
 
     list( , $docroot, $stato, $server, $esegui, $backup, $dest, $fino ) = $argv;
 
     // le regole delle patch: lettura, livello, esecuzione
     require_once $docroot . '/_src/_lib/_mysql.tools.php';
+
+    // la popolazione delle statiche vuote ( fillStaticViews() ) passa da mysqlQuery() e syncStaticView(), che
+    // vogliono le funzioni di log e di cronometro del bootstrap: qui non c'e', quindi le si definisce minime, coi
+    // soli errori a video ( _src/_config.php per le originali )
+    if( ! defined( 'FILE_LATEST_MYSQL' ) ) { define( 'FILE_LATEST_MYSQL', NULL ); }
+    if( ! function_exists( 'logger' ) ) {
+        function logger( $m, $f = 'core', $l = LOG_DEBUG ) {
+            if( $l <= LOG_ERR ) { echo '  ' . $f . ': ' . str_replace( '§', PHP_EOL . '    ', $m ) . PHP_EOL; }
+        }
+    }
+    if( ! function_exists( 'loggerLatest' ) ) { function loggerLatest( $m, $l = NULL, $w = 'a+' ) { } }
+    if( ! function_exists( 'timerNow' ) ) { function timerNow() { return microtime( true ); } }
+    if( ! function_exists( 'timerDiff' ) ) {
+        function timerDiff( $s, $n = NULL ) { return ( ( $n === NULL ) ? timerNow() : $n ) - $s; }
+    }
+    if( ! function_exists( 'print_l' ) ) { function print_l( $a ) { return print_r( $a, true ); } }
 
     // lettura della configurazione: come il framework, sia il .json sia il .yaml ( il secondo vince );
     // un deploy configurato solo in YAML, come glistest, prima risultava senza server
@@ -185,14 +214,15 @@ php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP
     echo '  livello di patch attuale: ' . $patchLevel . PHP_EOL;
 
     // un database pieno senza patch, o anteriore al canone, non si aggiorna con le patch: lo si lascerebbe a meta'
+    // le segnalazioni partono qui: il controllo vi aggiunge i buchi sotto il livello, la lettura il resto
     $motivo = NULL;
-    if( ! mysqlPatchCheck( $cn, $patchLevel, mysqlPatchCurrentSchema( $docroot . '/' ), mysqlPatchFiles( $docroot . '/' ), $motivo ) ) {
+    $segnalazioni = array();
+    if( ! mysqlPatchCheck( $cn, $patchLevel, mysqlPatchCurrentSchema( $docroot . '/' ), mysqlPatchFiles( $docroot . '/' ), $motivo, $segnalazioni ) ) {
         echo '  ERRORE: ' . $motivo . PHP_EOL;
         exit( 1 );
     }
 
     // le patch da applicare, nell'ordine; l'elenco a vuoto ( senza --si ) e' lo stesso che l'esecuzione applichera'
-    $segnalazioni = array();
     $daApplicare = mysqlPatchRead( mysqlPatchFiles( $docroot . '/' ), $patchLevel, $segnalazioni );
 
     // con --fino ci si ferma a quel livello: le patch dopo restano da applicare
@@ -205,13 +235,21 @@ php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP
         }
     }
 
-    // SQL fuori dalle patch e id non crescenti: non si applicano, ma si dice
+    // buchi sotto il livello, SQL fuori dalle patch e id non crescenti: non si applicano, ma si dice
     foreach( $segnalazioni as $w ) {
         echo '  ATTENZIONE: ' . $w . PHP_EOL;
     }
 
-    if( empty( $daApplicare ) ) {
-        echo '  nessuna patch da applicare: il database e\' allineato' . PHP_EOL;
+    // i file base di procedure, viste, statiche e report cambiati dall'ultimo ricaricamento ( vedi sopra ); con --fino
+    // no, perche' lo schema resterebbe a meta' e le viste fallirebbero
+    $ricaricare = ( empty( $fino ) ) ? mysqlPatchReloadChanged( $cn, $docroot . '/' ) : array();
+    if( $ricaricare === false ) {
+        echo '  ATTENZIONE: __canone__ illeggibile ( ' . mysqli_errno( $cn ) . ' ' . mysqli_error( $cn ) . ' ), i file base non si ricaricano' . PHP_EOL;
+        $ricaricare = array();
+    }
+
+    if( empty( $daApplicare ) && empty( $ricaricare ) ) {
+        echo '  nessuna patch da applicare e nessun file base da ricaricare: il database e\' allineato' . PHP_EOL;
         exit( 0 );
     }
 
@@ -224,6 +262,10 @@ php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP
     foreach( $perFile as $f => $ids ) {
         printf( '    %-58s %4d  %s' . PHP_EOL, str_replace( $docroot . '/', '', $f ), count( $ids ),
             ( count( $ids ) > 1 ) ? reset( $ids ) . ' .. ' . end( $ids ) : reset( $ids ) );
+    }
+
+    if( ! empty( $ricaricare ) ) {
+        echo '  file base da ricaricare dopo le patch: ' . implode( ', ', array_map( 'basename', $ricaricare ) ) . PHP_EOL;
     }
 
     if( $esegui != '1' ) {
@@ -300,9 +342,38 @@ php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP
         $patchLevel = $p['id'];
     }
 
+    // ricaricamento dei file base, solo se le patch sono andate tutte a buon fine
+    $ricarica = NULL;
+    if( empty( $errore ) && ! empty( $ricaricare ) ) {
+        $ricarica = mysqlPatchReload( $cn, $docroot . '/' );
+        echo PHP_EOL . '  file base ricaricati: ' . $ricarica['eseguiti'] . ' blocchi, ' . count( $ricarica['colonne'] ) . ' colonne aggiunte alle statiche' . PHP_EOL;
+        foreach( $ricarica['saltati'] as $o => $f ) {
+            echo '    saltato ' . $o . ': lo ridefinisce il progetto ( ' . $f . ' )' . PHP_EOL;
+        }
+        foreach( $ricarica['errori'] as $e ) {
+            echo '  ATTENZIONE ' . $e['file'] . ' ' . $e['oggetto'] . ': ' . $e['errno'] . ' ' . $e['error'] . PHP_EOL;
+        }
+        if( ! empty( $ricarica['errori'] ) ) {
+            echo '  ricaricamento con errori: le impronte non si registrano, si riprova al prossimo giro' . PHP_EOL;
+        }
+
+        // le statiche che il ricaricamento ha appena creato sono vuote, e finche' qualcuno non lancia il loro task
+        // si legge la vista: le si popola subito, a lotti ( vedi fillStaticViews() )
+        $popola = fillStaticViews( $cn, 1000 );
+        foreach( $popola['popolate'] as $t => $n ) {
+            echo '    statica ' . $t . ' popolata: ' . $n . ' righe' . PHP_EOL;
+        }
+        foreach( $popola['saltate'] as $t => $m ) {
+            echo '    saltata ' . $t . ': ' . $m . PHP_EOL;
+        }
+        foreach( $popola['errori'] as $t => $n ) {
+            echo '  ATTENZIONE popolazione ' . $t . ' interrotta a ' . $n . ' righe' . PHP_EOL;
+        }
+    }
+
     // le query in cache possono avere i dati di prima delle patch: si cancellano le chiavi MYSQL_ di tutti i siti del
     // deploy, come fa il task ( vedi memcacheCleanQueries() ), ma qui senza bootstrap: server e siti dal config.json
-    if( $patchLevel !== $livelloIniziale ) {
+    if( $patchLevel !== $livelloIniziale || $ricarica !== NULL ) {
         require_once $docroot . '/_src/_lib/_memcache.tools.php';
         $mc = $cf['memcache'] ?? array();
         $prefissi = array();
@@ -335,6 +406,11 @@ php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP
     }
 
     echo PHP_EOL . '  livello di patch: ' . $livelloIniziale . ' -> ' . $patchLevel . PHP_EOL;
+
+    // un ricaricamento con errori non ferma niente, ma va detto a chi ha lanciato lo script
+    if( $ricarica !== NULL && ! empty( $ricarica['errori'] ) ) {
+        exit( 1 );
+    }
 PHP
 
 ESITO=$?

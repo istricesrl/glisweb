@@ -25,9 +25,11 @@
 		<div class="form-group form-row">
 		<div class="col-12">{{ cms.formButton( 'login', 'button', 'btn btn-secondary btn-sm btn-block', '', '', '', 'formLogin', google.profile.recaptcha, '__login__', '' ) }}</div>
 		</div>
+		{% if auth.password.recupero.attivo %}
 		<div class="form-group form-row">
 		<div class="col-12"><a href="{{ pages['password.reset'].path[ localization.language.ietf ] }}" class="btn btn-light btn-sm btn-block btn-custom-signup">password dimenticata?</a></div>
 	    </div>
+		{% endif %}
 	    {% if '0350.registrazione' in mods.active.array %}
 	    <div class="form-group form-row">
 		<div class="col-12"><a href="{{ pages['registrazione'].path[ localization.language.ietf ] }}" class="btn btn-light btn-sm btn-block btn-custom-signup">registrati</a></div>

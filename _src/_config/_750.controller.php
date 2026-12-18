@@ -271,6 +271,11 @@
         $cf['controller']['campi_contenuto']['relazioni_anagrafica'] = array( 'id_anagrafica_collegata' );
     }
 
+    // barcode di articoli e prodotti: senza il barcode la riga non c'e'
+    if( ! isset( $cf['controller']['campi_contenuto']['barcode'] ) ) {
+        $cf['controller']['campi_contenuto']['barcode'] = array( 'barcode' );
+    }
+
     /**
      * controller dati
      * ===============
@@ -349,6 +354,13 @@
             $cf['import']['info'][] = 'archiviato file ' . basename( $archiviare ) . ' in ' . DIR_VAR_SPOOL_IMPORT_DONE . date( 'YmdHis' ) . '/';
 
         }
+    }
+
+    // rilascio il lock dell'importazione, preso da _740.controller.php: righe scritte e file archiviati
+    if( ! empty( $cf['import']['lock'] ) ) {
+        flock( $cf['import']['lock'], LOCK_UN );
+        fclose( $cf['import']['lock'] );
+        $cf['import']['lock'] = false;
     }
 
     /**

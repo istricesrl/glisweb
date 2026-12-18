@@ -11,6 +11,16 @@
 
     // TODO gestire il recaptcha in arrivo (vedi ad es. form login)
 
+    // recupero spento per il sito o per il deploy ( $cf['auth']['password']['recupero']['attivo'], _200.auth.php ):
+    // si scarta la richiesta, compreso il token, prima che arrivi ai rami qui sotto
+    if( empty( $cf['auth']['password']['recupero']['attivo'] ) ) {
+        unset( $_REQUEST['__pwreset__'], $_REQUEST['tk'] );
+        $_REQUEST['__pwreset__']['__err__']['testo'] = array(
+            'it-IT' => 'il recupero della password non è attivo',
+            'en-GB' => 'password recovery is not enabled'
+        );
+    }
+
     // ho ricevuto l'indirizzo e-mail
     if( isset( $_REQUEST['__pwreset__']['email'] ) ) {
 
@@ -116,7 +126,7 @@
             // aggiorno la password sul database
             mysqlQuery(
                 $cf['mysql']['connection'],
-                'UPDATE account SET password = ?, token = NULL WHERE id = ?',
+                'UPDATE account SET password = ?, token = NULL, timestamp_cambio_password = unix_timestamp() WHERE id = ?',
                 array( array( 's' => passwordHash( $_REQUEST['__pwreset__']['password'] ) ), array( 's' => $account['id'] ) )
             );
 

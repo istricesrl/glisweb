@@ -32,19 +32,77 @@
      *
      * Memcache
      * --------
-     * Il framework utilizza Memcache per memorizzare i dati delle elaborazioni.
+     * Il framework utilizza Memcache per memorizzare i dati delle elaborazioni ( l'albero delle pagine, le query, gli
+     * indici ); le funzioni di lettura e scrittura sono in _src/_lib/_memcache.utils.php. Si dichiarano i server
+     * disponibili e, per ogni ambiente, quali usare: il runlevel 045 si collega a tutti quelli del profilo corrente e
+     * prende come connessione di default il primo che risponde.
      *
+     * chiave                       | dettagli
+     * -----------------------------|-------------------------------------------------------------------------------
+     * servers.<nome>.address       | l'indirizzo del server memcached
+     * servers.<nome>.port          | la porta del server memcached ( di solito 11211 )
+     * servers.<nome>.ttl           | la durata predefinita delle chiavi in secondi ( MEMCACHE_DEFAULT_TTL ); se
+     *                              | manca vale 0, e le chiavi non scadono
+     * profiles.<STATO>.servers     | l'elenco dei nomi dei server da usare nell'ambiente STATO
      *
+     * I profili dello standard sono vuoti: senza server il framework lavora senza memcache. Lo si accende nella
+     * configurazione del progetto, ad esempio in src/config.yaml:
      *
+     * memcache:
+     *   servers:
+     *     default:
+     *       address: "127.0.0.1"
+     *       port: "11211"
+     *   profiles:
+     *     TEST:
+     *       servers:
+     *         - "default"
+     *     PROD:
+     *       servers:
+     *         - "default"
+     *
+     * NOTA memcached non chiede credenziali, quindi per questa chiave non c'è niente da mettere in src/shadow.yaml; le
+     * chiavi di siti diversi sullo stesso server sono tenute separate da MEMCACHE_UNIQUE_SEED ( vedi sotto ).
      *
      * Redis
      * -----
-     * Il framework utilizza Redis per memorizzare i dati delle sessioni.
-     * 
-     * 
-     * [...]
+     * Il framework utilizza Redis per memorizzare i dati delle sessioni ( _050.session.php ) e, quando c'è, per le
+     * informazioni di autenticazione dei runlevel 200; la connessione la apre _045.cache.php con Predis. Le chiavi sono le
+     * stesse di memcache:
+     *
+     * chiave                       | dettagli
+     * -----------------------------|-------------------------------------------------------------------------------
+     * servers.<nome>.address       | l'indirizzo del server redis
+     * servers.<nome>.port          | la porta del server redis ( di solito 6379 )
+     * servers.<nome>.db            | il database redis da usare; se manca vale 0
+     * servers.<nome>.ttl           | la durata predefinita delle chiavi in secondi ( REDIS_DEFAULT_TTL ); se manca
+     *                              | vale 3600
+     * profiles.<STATO>.servers     | l'elenco dei nomi dei server da usare nell'ambiente STATO
+     *
+     * I profili dello standard sono vuoti: senza server le sessioni restano a memcache o al file system. Lo si accende
+     * nella configurazione del progetto, ad esempio in src/config.yaml:
+     *
+     * redis:
+     *   servers:
+     *     default:
+     *       address: "127.0.0.1"
+     *       port: "6379"
+     *   profiles:
+     *     DEV:
+     *       servers:
+     *         - "default"
+     *     PROD:
+     *       servers:
+     *         - "default"
+     *
+     * Sul server conviene limitare la memoria e far scartare le chiavi meno usate, in redis.conf:
+     *
      * maxmemory \<N\>gb
      * maxmemory-policy allkeys-lru
+     *
+     * NOTA la connessione non passa password, quindi per questa chiave non c'è niente da mettere in src/shadow.yaml e
+     * il server redis deve ascoltare solo in locale; se la libreria Predis non è installata la connessione non si apre
+     * e resta solo una riga di log.
      * 
      * 
      * 
@@ -97,6 +155,12 @@
     define( 'CONTENTS_TREE_KEY'                 , 'CONTENTS_TREE_KEY' );
     define( 'CONTENTS_PAGES_KEY'                , 'CONTENTS_PAGES_KEY' );
     define( 'CONTENTS_SHORTCUTS_KEY'            , 'SHORTCUTS_PAGES_KEY' );
+
+    // lock della ricostruzione dell'albero delle pagine ( vedi _300.pages.php ): la chiave, quanto dura al massimo se chi
+    // ricostruisce muore a metà, e quanti secondi aspetta chi trova la cache vuota prima di ricostruire da sé
+    define( 'CONTENTS_PAGES_LOCK'               , 'CONTENTS_PAGES_LOCK' );
+    define( 'CONTENTS_PAGES_LOCK_TTL'           , 600 );
+    define( 'CONTENTS_PAGES_LOCK_WAIT'          , 60 );
 
     /**
      * sezione memcache
@@ -158,6 +222,9 @@
      * 
      * 
      */
+
+    // stringa di unicità per sito della cache chiave-valore su disco ( _disk.tools.php )
+    define( 'DISK_UNIQUE_SEED'                  , strtoupper( str_replace( '.', '_', $cf['site']['fqdn'] ) . '_' ) );
 
     // profili di funzionamento del sistema cache su disco per DEV e TEST
     $cf['cache']['profiles'][ DEVELOPEMENT ]    =

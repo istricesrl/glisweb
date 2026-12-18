@@ -24,8 +24,8 @@
 {# SCRIPT JAVASCRIPT INTERNI — la versione in coda cambia l'URL a ogni rilascio: il .htaccess li tiene in cache un mese senza rivalidare #}
 {% for j in page.js.internal %}<script defer src="{{ site.root }}{{ j }}?v={{ common.version.current|trim }}"></script>{% endfor %}
 
-{# SCRIPT JAVASCRIPT DEL TEMPLATE #}
-{% for j in page.js.template %}<script defer src="{{ site.root }}{{ page.template.path }}{{ j }}?v={{ common.version.current|trim }}"></script>{% endfor %}
+{# SCRIPT JAVASCRIPT DEL TEMPLATE — la copia minificata ( var/cache/min/, _src/_api/_pages.php ) è già relativa alla radice del sito #}
+{% for j in page.js.template %}<script defer src="{{ site.root }}{% if j starts with 'var/cache/min/' %}{{ j }}{% else %}{{ page.template.path }}{{ j }}{% endif %}?v={{ common.version.current|trim }}"></script>{% endfor %}
 
 {# CODICE DI CHIUSURA PER CRITEO #}
 {% if criteo.profile.account %}{% include '_inc/_criteo.twig' %}{% endif %}

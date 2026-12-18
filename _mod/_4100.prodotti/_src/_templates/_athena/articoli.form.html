@@ -1,6 +1,7 @@
 {% import '_bin/_form.html' as frm %}
 {% import 'bin/default.html' as def %}
 {% import 'bin/default.form.pubblicazioni.sub.html' as sub %}
+{% import 'bin/articoli.form.barcode.sub.html' as bc %}
 
 {% extends "ext/main.html" %}
 
@@ -21,7 +22,12 @@
 {% if request[ table ].id %}
     {% set method = 'update' %}
     {% set activity = 'aggiornamento' %}
+    {% if request[ table ][ 'timestamp_aggiornamento' ] %}
     {% set legend = 'aggiornato ' ~ request[ table ][ 'timestamp_aggiornamento' ]|date('Y/m/d H:i:s') %}
+    {% else %}
+    {# senza data |date stamperebbe l'ora corrente #}
+    {% set legend = 'data di aggiornamento non registrata' %}
+    {% endif %}
 {% else %}
     {% set method = 'post' %}
     {% set activity = 'inserimento' %}
@@ -194,6 +200,11 @@
         {# SUBFORM PUBBLICAZIONI #}
         {# sub.pubblicazioni( table, 'pubblicazioni', 'pubblicazioni', site, page, pages, localization.language.ietf, etc, request, session, 'id_articolo' ) #}
 
+        {% endif %}
+
+        {# SUBFORM BARCODE #}
+        {% if etc.barcode %}
+        {{ bc.barcode( table, 'barcode', 'barcode', 'id_articolo', site, page, pages, localization.language.ietf, etc, request, session ) }}
         {% endif %}
 
 	    {# BOTTONI E COMANDI DEL MODULO #}

@@ -11,13 +11,52 @@
      * La Conversions API permette di comunicare a Facebook, lato server, gli eventi che il pixel di Meta rileverebbe nel browser
      * ( aggiunte al carrello, acquisti, registrazioni... ), in modo che le campagne pubblicitarie possano misurare le conversioni
      * anche quando il pixel viene bloccato; ID e token del pixel si leggono dal profilo Facebook corrente,
-     * $cf['facebook']['profile'], dichiarato al runlevel _src/_config/_645.facebook.php. Per ora è implementato solo l'evento
-     * AddToCart: le altre funzioni sono segnaposto vuoti che riportano la descrizione dell'evento secondo Facebook e i
-     * custom_data previsti, e gli eventi che non interessano sono elencati in una nota in fondo al gruppo.
-     * 
+     * $cf['facebook']['profile']. Per ora è implementato solo l'evento AddToCart: le altre funzioni sono segnaposto vuoti
+     * che riportano la descrizione dell'evento secondo Facebook e i custom_data previsti, e gli eventi che non interessano
+     * sono elencati in una nota in fondo al gruppo.
+     *
      * La Graph API serve invece per leggere i dati delle pagine, per ora le recensioni; per accedervi serve il token di accesso
      * della pagina, che si ricava una volta sola con getFbPageAccessToken() e si salva nella configurazione.
-     * 
+     *
+     * configurazione
+     * --------------
+     * La libreria non legge file di configurazione da sé: le funzioni ricevono come parametri gli array che servono, e
+     * l'unico accesso diretto alla configurazione è quello di fbEventAddToCart() a $cf['site'].
+     *
+     * chiave                           | dettagli
+     * ---------------------------------|---------------------------------------------------------------
+     * $cf['facebook']['profile']       | il profilo del sito corrente, passato a fbEventAddToCart() come $fb
+     * pixel/id                         | l'ID del pixel di Meta, nel profilo
+     * pixel/token                      | il token di accesso della Conversions API per quel pixel, nel profilo
+     * $cf['site']['url']               | l'URL del sito, base dell'event_source_url
+     * $cf['site']['root']              | la cartella root del sito, tolta da REQUEST_URI
+     *
+     * I profili $cf['facebook']['profiles'] sono dichiarati vuoti ( NULL ) al runlevel _src/_config/_640.facebook.php e
+     * integrati al runlevel _src/_config/_645.facebook.php con la chiave facebook dei file di configurazione JSON/YAML ( $cx ) e
+     * con $cf['site']['facebook'] del sito; lo stesso runlevel collega $cf['facebook']['profile'] al profilo dello stato del
+     * sito, $cf['site']['status']. Il token del pixel è una credenziale e va quindi nello shadow, non nel config.
+     *
+     * Le funzioni della Graph API ricevono tutto per parametro: getFbPageAccessToken() il token utente di breve durata e l'app
+     * di appoggio ( chiavi id e secret ), getFbPageReviews() la pagina ( chiavi id e token ). Il framework non dichiara una
+     * chiave di configurazione per questi dati: dove salvarli lo decide il chiamante.
+     *
+     * flussi
+     * ------
+     * Gli eventi di conversione partono con una POST, in application/x-www-form-urlencoded, a
+     * https://graph.facebook.com/v15.0/<pixel/id>/events, con access_token e il campo data che contiene l'elenco degli
+     * eventi in JSON. Non c'è callback: la risposta non viene letta.
+     *
+     * Il token di pagina si ottiene con tre GET in sequenza: oauth/access_token con grant_type fb_exchange_token scambia il
+     * token utente di breve durata con uno di lunga durata, v16.0/me ricava l'ID dell'utente, v16.0/<id utente>/accounts elenca
+     * le pagine che l'utente gestisce coi loro token. Le recensioni si leggono con una GET a v16.0/<id pagina>/ratings.
+     * Tutte le chiamate passano da restCall().
+     *
+     * chi la usa
+     * ----------
+     * L'unico chiamante nel framework è il controller del carrello del modulo ecommerce,
+     * _mod/_4170.ecommerce/_src/_config/_750.controller.php, che chiama fbEventAddToCart() dopo ogni aggiornamento del
+     * carrello con gli articoli aggiunti. Le altre funzioni non hanno chiamanti in _src/ né in _mod/.
+     *
      * Riferimenti utili:
      * 
      * https://www.facebook.com/business/m/privacy-and-data
@@ -79,8 +118,14 @@
      *
      * data             | autore               | descrizione
      * -----------------|----------------------|---------------------------------------------------------------
+     * 2023-01-10       | Fabio Mosti          | creazione della libreria, prima implementazione delle API Facebook
+     * 2023-02-13       | Fabio Mosti          | evento AddToCart per il tracciamento delle conversioni
+     * 2023-04-05       | Fabio Mosti          | funzioni per la Graph API ( token di pagina e recensioni )
      * 2026-09-24       | Fabio Mosti          | documentazione
-     * 
+     * 2026-09-24       | Claude               | event_source_url di fbEventAddToCart() con protocollo e host
+     * 2026-11-09       | Fabio Mosti          | client_user_agent vuoto se manca l'User-Agent, invece del Notice
+     * 2026-12-14       | Claude               | documentazione di configurazione, flussi e chiamanti
+     *
      * licenza
      * =======
      * Questa libreria fa parte del progetto GlisWeb (https://github.com/istricesrl/glisweb) ed è distribuita
@@ -110,9 +155,9 @@
      * L'event_source_url, che la Conversions API vuole completo di protocollo e host, è composto accodando all'URL del sito
      * $cf['site']['url'] il percorso della pagina: REDIRECT_URL, che _src/_config/_025.site.php ha già privato della cartella
      * root del sito, oppure, se manca, REQUEST_URI privato allo stesso modo. Fino al 2026-09-24 veniva inviato il solo
-     * percorso.
+     * percorso. Se la richiesta non ha l'User-Agent, client_user_agent viene inviato vuoto.
      *
-     * @param       object      $m          la connessione a Memcached ( non utilizzata )
+     * @param      object      $m          la connessione a Memcached ( non utilizzata )
      * @param       object      $c          la connessione al database ( non utilizzata )
      * @param       array       $fb         il profilo Facebook corrente, $cf['facebook']['profile'], con le chiavi pixel/id e pixel/token
      * @param       array       $carrello   il carrello in sessione, con le chiavi id e articoli
@@ -156,7 +201,7 @@
                             'action_source' => 'website',
                             'event_source_url' => $cf['site']['url'] . ( ( isset( $_SERVER['REDIRECT_URL'] ) ) ? $_SERVER['REDIRECT_URL'] : substr( $_SERVER['REQUEST_URI'], strlen( $cf['site']['root'] ) ) ),
                             'client_ip_address' => getenv("REMOTE_ADDR"),
-                            'client_user_agent' => $_SERVER['HTTP_USER_AGENT'],
+                            'client_user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
                             'user_data' => array(
                                 'external_id' => array(
                                     hash( 'sha256', $carrello['id'] )
@@ -407,7 +452,10 @@
      * 
      * Gli errori delle chiamate non vengono controllati: se una fallisce le successive partono con dati mancanti e la funzione
      * restituisce NULL, con i relativi warning.
-     * 
+     *
+     * TODO le print_r() stampano per intero le risposte, compresi i token di lunga durata dell'utente e delle pagine: chi
+     * lancia la funzione deve sapere che quei valori finiscono nell'output
+     *
      * @param       string      $tk         il token di accesso utente di breve durata, generato in https://developers.facebook.com/tools/explorer/
      * @param       array       $app        l'app di appoggio, con le chiavi id e secret ( client_id e client_secret )
      * 
@@ -440,7 +488,7 @@
 
         print_r( $res1 );
 
-        // NOTA da questa chiamata ricavo 
+        // NOTA da questa chiamata ricavo il token utente di lunga durata ( access_token ), usato dalle due chiamate successive
 
         /* ottenere l'app-scoped-user-ID */
         $res2 = restCall(

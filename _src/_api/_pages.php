@@ -344,15 +344,28 @@
 
     // aggiunta del tema ai CSS da caricare
     if( isset( $ct['page']['template']['theme'] ) ) {
+
+        // se i CSS del template sono divisi per media il tema va sotto all, altrimenti in coda all'elenco piatto
+        $tMedia = ( is_array( $ct['page']['css']['template'] ) && is_array( reset( $ct['page']['css']['template'] ) ) );
+
         foreach( array( 'css/', 'css/themes/' ) as $tDir ) {
             $tFile = $ct['page']['template']['path'] . $tDir . $ct['page']['template']['theme'];
             $tcFile = path2custom( $tFile );
             if( file_exists( DIR_BASE . $tcFile ) ) {
-                $ct['page']['css']['custom'][] = $tcFile;
+                if( $tMedia ) {
+                    $ct['page']['css']['custom']['all'][] = $tcFile;
+                } else {
+                    $ct['page']['css']['custom'][] = $tcFile;
+                }
             } elseif( file_exists( DIR_BASE . $tFile ) ) {
-                $ct['page']['css']['template'][] = $tDir . $ct['page']['template']['theme'];
+                if( $tMedia ) {
+                    $ct['page']['css']['template']['all'][] = $tDir . $ct['page']['template']['theme'];
+                } else {
+                    $ct['page']['css']['template'][] = $tDir . $ct['page']['template']['theme'];
+                }
             }
         }
+
     }
 
     // debug
@@ -788,90 +801,63 @@
     // die( 'float: ' . floatval( str_replace( ',', '.', $run ) ) );
     // die( print_r( $ct['page']['css'], true ) );
 
-    // ricerca delle risorse CSS minificate
-    if( isset( $ct['page']['css'] ) && is_array( $ct['page']['css'] ) ) {
-        foreach( $ct['page']['css'] as $tier => $media ) {
-            switch( $tier ) {
-                case 'internal':
-                    $pre = DIR_BASE;
-                break;
-                case 'template':
-                    $pre = DIR_BASE . $ct['page']['template']['path'];
-                break;
-                default:
-                    $pre = NULL;
-                break;
-            }
-            if( is_array( $media ) ) {
-                foreach( $media as $sheets ) {
-                    if( is_array( $sheets ) ) {
-                        foreach( $sheets as $css ) {
-                            if( strpos( $css, '.min.css' ) === false ) {
-                                $new = str_replace( '.css', '.min.css', $css );
-                                if( fileCachedExists( $cf['memcache']['connection'], $pre . $new ) ) {
-                                    logger( $new . ' trovato, consolidarlo nella configurazione', 'speed', LOG_WARNING );
-                                    $css = $new;
+    // minificazione delle risorse CSS e JS ( _src/_lib/_minify.tools.php, profili ai runlevel 390 e 395 )
+    // NOTA si minificano solo i livelli internal e template; il percorso restituito è relativo a DIR_BASE e comincia
+    // con var/cache/min/, quindi i template non gli antepongono il percorso del template ( _inc/_page.head.twig e
+    // _inc/_page.close.twig ); se la generazione fallisce si serve l'originale
+    if( ! empty( $cf['minify']['profile']['attiva'] ) ) {
+
+        // fogli di stile, per livello e per media
+        if( isset( $ct['page']['css'] ) && is_array( $ct['page']['css'] ) ) {
+            foreach( array( 'internal', 'template' ) as $tier ) {
+                if( isset( $ct['page']['css'][ $tier ] ) && is_array( $ct['page']['css'][ $tier ] ) ) {
+                    $pre = ( $tier == 'template' ) ? $ct['page']['template']['path'] : '';
+                    foreach( $ct['page']['css'][ $tier ] as &$sheets ) {
+                        if( is_array( $sheets ) ) {
+                            foreach( $sheets as &$css ) {
+                                $min = minifyCached( DIR_BASE, $pre . $css );
+                                if( $min === false ) {
+                                    logger( 'minificazione fallita per ' . $pre . $css, 'speed', LOG_ERR );
+                                } elseif( $min != $pre . $css ) {
+                                    $css = $min;
                                 }
                             }
+                            unset( $css );
                         }
-                    } else {
-                        // echo $sheets . PHP_EOL;
                     }
+                    unset( $sheets );
                 }
             }
         }
-    }
 
-    // debug
-    // die( print_r( $ct['page']['css'], true ) );
-    // echo 'DEBUG';
+        // timer
+        timerCheck( $cf['speed'], 'fine minificazione CSS' );
 
-    // timer
-    timerCheck( $cf['speed'], 'fine ricerca CSS minificati' );
-
-    // log
-    loggerLatest( 'fine ricerca CSS minificati' );
-
-    // debug
-    // die( print_r( $ct['page']['js'], true ) );
-
-    // ricerca delle risorse JS minificate
-    if( isset( $ct['page']['js'] ) && is_array( $ct['page']['js'] ) ) {
-        foreach( $ct['page']['js'] as $tier => &$rJs ) {
-            foreach( $rJs as &$js ) {
-                switch( $tier ) {
-                    case 'internal':
-                        $pre = DIR_BASE;
-                    break;
-                    case 'template':
-                        $pre = DIR_BASE . $ct['page']['template']['path'];
-                    break;
-                    default:
-                        $pre = NULL;
-                    break;
-                }
-                if( strpos( $js, '.min.js' ) === false ) {
-                    // Fix 2026-05-18: anchored su `.js` finale (fine path o prima di ?query).
-                    // Pre-fix str_replace greedy corrompeva URL tipo cdn.jsdelivr.net/npm/chart.js
-                    // → cdn.min.jsdelivr.net/npm/chart.min.js (host distrutto), generando 404 e
-                    // file cache da 1 byte che servivano <script> vuoti.
-                    $new = preg_replace( '/\.js($|\?)/', '.min.js$1', $js );
-                    if( fileCachedExists( $cf['memcache']['connection'], $pre . $new ) ) {
-                        logger( $new . ' trovato, consolidarlo nella configurazione', 'speed', LOG_WARNING );
-                        $js = $new;
+        // script, per livello
+        if( isset( $ct['page']['js'] ) && is_array( $ct['page']['js'] ) ) {
+            foreach( array( 'internal', 'template' ) as $tier ) {
+                if( isset( $ct['page']['js'][ $tier ] ) && is_array( $ct['page']['js'][ $tier ] ) ) {
+                    $pre = ( $tier == 'template' ) ? $ct['page']['template']['path'] : '';
+                    foreach( $ct['page']['js'][ $tier ] as &$js ) {
+                        $min = minifyCached( DIR_BASE, $pre . $js );
+                        if( $min === false ) {
+                            logger( 'minificazione fallita per ' . $pre . $js, 'speed', LOG_ERR );
+                        } elseif( $min != $pre . $js ) {
+                            $js = $min;
+                        }
                     }
+                    unset( $js );
                 }
             }
-            unset( $js );
         }
-        unset( $rJs );
+
+        // timer
+        timerCheck( $cf['speed'], 'fine minificazione JS' );
+
     }
 
-    // timer
-    timerCheck( $cf['speed'], 'fine ricerca JS minificati' );
-
     // log
-    loggerLatest( 'fine ricerca JS minificati' );
+    loggerLatest( 'fine minificazione CSS e JS' );
 
     // debug
     // die( print_r( $ct['page']['js'], true ) );
@@ -912,7 +898,13 @@
                 if( strpos( $css, '{{' ) !== false || strpos( $css, '{%' ) !== false || strpos( $css, '{#' ) !== false ) {
                     continue;
                 }
-                $cachefile = DIR_VAR_CACHE . 'css/' . str_replace( array( 'http://', 'https://' ), '', $css );
+                // la query non puo' restare nel nome del file: il link emesso la porterebbe con se', e il browser
+                // chiederebbe il percorso senza query, che non esiste ( fonts.googleapis.com/css2?family=..., 404 su
+                // tutti i siti arianna di gimbe fino al 29/10/2026 ); al suo posto va un hash, e il file prende .css
+                $cachefile = DIR_VAR_CACHE . 'css/' . str_replace( array( 'http://', 'https://' ), '', preg_replace( '/[?#].*$/', '', $css ) );
+                if( ! empty( $query = parse_url( $css, PHP_URL_QUERY ) ) ) {
+                    $cachefile = preg_replace( '/(\.css)?$/', '.' . md5( $query ) . '.css', $cachefile, 1 );
+                }
                 if( ! file_exists( $cachefile ) ) {
                     $baseUrl = parse_url( $css, PHP_URL_SCHEME ) . '://' . parse_url( $css, PHP_URL_HOST );
                     $basePath = dirname( parse_url( $css, PHP_URL_PATH ) );
@@ -992,7 +984,11 @@
                     continue 2;
                 }
             }
-            $cachefile = DIR_VAR_CACHE . 'js/' . str_replace( array( 'http://', 'https://' ), '', $js );
+            // come per i CSS, la query diventa un hash nel nome del file
+            $cachefile = DIR_VAR_CACHE . 'js/' . str_replace( array( 'http://', 'https://' ), '', preg_replace( '/[?#].*$/', '', $js ) );
+            if( ! empty( $query = parse_url( $js, PHP_URL_QUERY ) ) ) {
+                $cachefile = preg_replace( '/(\.js)?$/', '.' . md5( $query ) . '.js', $cachefile, 1 );
+            }
             if( ! file_exists( $cachefile ) ) {
                 $content = @file_get_contents( $js );
                 // Fix 2026-05-18: scrivi in cache solo se il fetch ha portato contenuto reale.

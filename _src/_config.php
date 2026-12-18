@@ -847,6 +847,9 @@
      * 
      * @param       string      $m      il messaggio da scrivere
      * @param       string      $f      il percorso e il nome (senza estensione) del file di log da scrivere rispetto alla cartella dei log
+     * Le richieste dei test automatici ( LOG_TEST, vedi _src/_config/_020.debug.php ) scrivono in DIR_VAR_LOG . 'test/'
+     * invece che in DIR_VAR_LOG, così gli errori voluti dai test non finiscono nei controlli dei log del deploy.
+     * 
      * @param       int         $l      il livello di gravità del messaggio
      * 
      * @return      void
@@ -854,9 +857,10 @@
      */
     function logger( $m, $f = 'core', $l = LOG_DEBUG ) {
         if( ! defined( 'LOG_CURRENT_LEVEL' ) || $l <= LOG_CURRENT_LEVEL ) {
-            checkPath( dirname( DIR_VAR_LOG . $f ) );
+            $d = ( defined( 'LOG_TEST' ) && LOG_TEST ) ? DIR_VAR_LOG . 'test/' : DIR_VAR_LOG;
+            checkPath( dirname( $d . $f ) );
             $lvl = array( 0 => 'emerg', 1 => 'alert', 2 => 'crit', 3 => 'err', 4 => 'warning', 5 => 'notice', 6 => 'info', 7 => 'debug' );
-            $h = fopen( DIR_VAR_LOG . $f . '.' . $lvl[ $l ] . '.' . date( 'Ym' ) . '.log', 'a+' );
+            $h = fopen( $d . $f . '.' . $lvl[ $l ] . '.' . date( 'Ym' ) . '.log', 'a+' );
             fwrite( $h, date( 'Y-m-d H:i:s' ) . ' (' . $l . ') ' . str_replace( '§', PHP_EOL . "\t\t\t\t\t--> ", $m ) . PHP_EOL );
             fclose( $h );
         }
@@ -1042,7 +1046,9 @@
     define( 'DIR_USR_CONFIG_APACHE2'                    , DIR_BASE . '_usr/_config/_apache2/' );
     define( 'DIR_USR_CONFIG_GIT'                        , DIR_BASE . '_usr/_config/_git/' );
     define( 'DIR_USR_CONFIG_JSON'                       , DIR_BASE . '_usr/_config/_json/' );
-    define( 'DIR_USR_CONFIG_JSON_EXAMPLES'              , DIR_BASE . '_usr/_config/_json/_examples/' );
+    // DIR_USR_CONFIG_JSON_EXAMPLES spenta il 02/12/2026: nessuno la usava, e la linea latest non ha gli example.*.json,
+    // perché l'esempio di configurazione di un ramo sta nel docblock del runlevel che lo legge
+    // define( 'DIR_USR_CONFIG_JSON_EXAMPLES'              , DIR_BASE . '_usr/_config/_json/_examples/' );
     define( 'DIR_USR_CONFIG_JSON_TEMPLATES'             , DIR_BASE . '_usr/_config/_json/_templates/' );
     define( 'DIR_USR_DATABASE'                          , DIR_BASE . '_usr/_database/');
     define( 'DIR_USR_DATABASE_PATCH'                    , DIR_BASE . '_usr/_database/_patch/');
@@ -1071,6 +1077,9 @@
     // la directory tmp/ contiene i file temporanei ed è solo custom
     define( 'DIR_TMP'                                   , DIR_BASE . 'tmp/' );
 
+    // il cestino dei file: ci li sposta trashFile(), li toglie emptyTrash()
+    define( 'DIR_TMP_GARBAGE'                           , DIR_BASE . 'tmp/.garbage/' );
+
     // la directory var/ e le sue sottocartelle contengono tutti i dati che cambiano nel tempo (log, upload utente, ecc.); è solo custom
     define( 'DIR_VAR'                                   , DIR_BASE . 'var/' );
     define( 'DIR_VAR_CACHE'                             , DIR_BASE . 'var/cache/' );
@@ -1091,6 +1100,7 @@
     define( 'DIR_VAR_SITEMAP'                           , DIR_BASE . 'var/sitemap/' );
     define( 'DIR_VAR_SPOOL'                             , DIR_BASE . 'var/spool/' );
     define( 'DIR_VAR_SPOOL_AUTOMAZIONI'                 , DIR_BASE . 'var/spool/automazioni/' );
+    define( 'DIR_VAR_SPOOL_CACHE'                       , DIR_BASE . 'var/spool/cache/' );
     define( 'DIR_VAR_SPOOL_CART'                        , DIR_BASE . 'var/spool/cart/' );
     define( 'DIR_VAR_SPOOL_DOCS'                        , DIR_BASE . 'var/spool/docs/' );
     define( 'DIR_VAR_SPOOL_EXPORT'                      , DIR_BASE . 'var/spool/export/' );
@@ -1100,6 +1110,7 @@
     define( 'DIR_VAR_SPOOL_MAIL'                        , DIR_BASE . 'var/spool/mail/' );
     define( 'DIR_VAR_SPOOL_PAYMENT'                     , DIR_BASE . 'var/spool/payment/' );
     define( 'DIR_VAR_SPOOL_PRINT'                       , DIR_BASE . 'var/spool/print/' );
+    define( 'DIR_VAR_SPOOL_REBUILD'                     , DIR_BASE . 'var/spool/rebuild/' );
     define( 'DIR_VAR_SPOOL_SECURITY'                    , DIR_BASE . 'var/spool/security/' );
     define( 'DIR_VAR_SPOOL_SECURITY_BAN'                , DIR_BASE . 'var/spool/security/ban/' );
     define( 'DIR_VAR_SPOOL_SECURITY_GLOBAL'             , DIR_BASE . 'var/spool/security/globale/' );
@@ -1123,6 +1134,9 @@
     define( 'FILE_SECURITY_DATASERVER_TOKEN'            , DIR_BASE . 'etc/secret/dataserver.token' );
     define( 'FILE_SECURITY_GLOBAL_BANS'                 , DIR_VAR_SPOOL_SECURITY_GLOBAL . 'bandi.txt' );
     define( 'FILE_SECURITY_GLOBAL_BANS_LOCK'            , DIR_VAR_SPOOL_SECURITY_GLOBAL . 'bandi.lock' );
+
+    // lock dell'importazione dallo spool, che un giro del cron tiene da _740.controller.php a _750.controller.php
+    define( 'FILE_IMPORT_LOCK'                          , DIR_VAR_SPOOL_IMPORT . 'import.lock' );
 
     // file che contengono la release e la versione corrente del framework
     define( 'FILE_CURRENT_RELEASE'                      , DIR_ETC . '_current.release' );
@@ -1636,6 +1650,27 @@
      * 
      * L'elenco dei moduli attivi si viene alla fine a trovare in $cf['mods']['active']['array'] e
      * a partire da questo array viene poi creato l'elenco statico $cf['mods']['active']['string']
+     * 
+     * struttura della configurazione
+     * ------------------------------
+     * chiave                                | dettagli
+     * --------------------------------------|----------------------------------------------------------------------
+     * mods.active.array                     | array dei nomi dei moduli attivi, senza underscore ( AN000.anagrafica );
+     *                                       | se c'è, sostituisce per intero la scansione della cartella mod/
+     *
+     * ad esempio in src/config.json:
+     *
+     * "mods": {
+     *     "active": {
+     *         "array": [ "AN000.anagrafica", "CT000.contatti" ]
+     *     }
+     * }
+     *
+     * NOTA la chiave si legge solo da $cx, cioè dai file di configurazione del deploy, prima che vengano letti quelli
+     * dei moduli: un mod/<modulo>/src/config.yaml non può attivare o spegnere moduli. Senza la chiave i moduli attivi
+     * sono le sottocartelle di mod/. La chiave string, la costante MODULI_ATTIVI e
+     * le costanti DIR_MOD_ATTIVI_* sono derivate dall'array e non si configurano; per sapere se un modulo è attivo si
+     * usa checkMod(). Un modulo attivo vuole comunque il suo schema nel database.
      * 
      */
 

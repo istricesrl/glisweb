@@ -16,6 +16,8 @@
     class userApiCest {
 
         // chiama api/login con un array ( inviato come JSON ) o con una stringa ( inviata cosi' com'e' ); restituisce lo status HTTP e la risposta decodificata
+        // la stringa va come text/plain: dichiarata JSON o XML la analizza ModSecurity, che su un corpo malformato si ferma con
+        // un 500 prima di PHP, e il test proverebbe ModSecurity invece dell'API ( 500 falsi nei controlli di WEB03, 29/10/2026 )
         private function login( $corpo, &$risposta, &$raw ) {
 
             global $cf;
@@ -28,7 +30,7 @@
                 rtrim( $cf['site']['url'], '/' ) . '/api/login',
                 METHOD_POST,
                 $corpo,
-                is_string( $corpo ) ? MIME_APPLICATION_XML : MIME_APPLICATION_JSON,
+                is_string( $corpo ) ? MIME_TEXT_PLAIN : MIME_APPLICATION_JSON,
                 MIME_TEXT_PLAIN,
                 $status,
                 array(),
@@ -59,6 +61,30 @@
             $I->assertStringNotContainsString( $account['password'], (string) $raw, 'la password e\' nella risposta' );
             $I->assertArrayNotHasKey( 'password', $risposta );
             $I->assertArrayNotHasKey( 'permissions', $risposta );
+
+        }
+
+        // api/login chiamata senza User-Agent ( curl di PHP, script ): la risposta resta un JSON solo, senza Notice davanti
+        // restCall() qui non si usa perche' dal processo dei test manda il marcatore nello User-Agent
+        public function loginSenzaUserAgent( BackendTester $I ) {
+
+            global $cf;
+
+            $account = $I->grabTestAccount( 'users' );
+
+            $curl = curl_init( rtrim( $cf['site']['url'], '/' ) . '/api/login' );
+            curl_setopt( $curl, CURLOPT_POST, true );
+            curl_setopt( $curl, CURLOPT_POSTFIELDS, json_encode( array( '__login__' => array( 'user' => $account['username'], 'pasw' => $account['password'] ) ) ) );
+            curl_setopt( $curl, CURLOPT_HTTPHEADER, array( 'Content-Type: application/json' ) );
+            curl_setopt( $curl, CURLOPT_RETURNTRANSFER, true );
+            $raw = curl_exec( $curl );
+            curl_close( $curl );
+
+            $risposta = json_decode( (string) $raw, true );
+
+            $I->assertIsArray( $risposta, 'senza User-Agent la risposta non e\' JSON: ' . substr( (string) $raw, 0, 200 ) );
+            $I->assertEquals( $account['username'], $risposta['username'] ?? NULL, 'risposta: ' . substr( (string) $raw, 0, 300 ) );
+            $I->assertNotEmpty( $risposta['token'] ?? NULL, 'manca il token' );
 
         }
 

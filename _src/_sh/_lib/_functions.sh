@@ -215,28 +215,76 @@ function deploy-invalidate-caches() {
 
         local CACHE_URL="$DST_URL/task/memcache.clean?deploy=1"
 
+        # dal 12/11/2026 il task ricostruisce la cache di ogni sito prima di rispondere ( _cache.rebuild.php ),
+        # e su un deploy con tanti siti grandi un minuto non basta
+
         echo "svuoto la cache dei contenuti: $CACHE_URL"
 
+        # dal 16/12/2026 si legge il codice HTTP invece di -f: un 401/403 deve dire quale dei due
+        # e' stato, perche' le cause sono diverse ( credenziali sbagliate o privilegio mancante )
+        local CACHE_CODE
         if [ -n "$VIA" ]; then
-            printf 'user = "%s:%s"\n' "$DST_AUTH_USER" "$DST_AUTH_PASS" | $VIA "curl -s -f -o /dev/null --max-time 60 -K - '$CACHE_URL'"
+            CACHE_CODE=$( printf 'user = "%s:%s"\n' "$DST_AUTH_USER" "$DST_AUTH_PASS" | $VIA "curl -s -o /dev/null -w '%{http_code}' --max-time 600 -K - '$CACHE_URL'" )
         else
-            printf 'user = "%s:%s"\n' "$DST_AUTH_USER" "$DST_AUTH_PASS" | curl -s -f -o /dev/null --max-time 60 -K - "$CACHE_URL"
+            CACHE_CODE=$( printf 'user = "%s:%s"\n' "$DST_AUTH_USER" "$DST_AUTH_PASS" | curl -s -o /dev/null -w '%{http_code}' --max-time 600 -K - "$CACHE_URL" )
         fi
 
-        if [ $? -eq 0 ]; then
-            echo "cache dei contenuti svuotata"
-        else
-            echo "ATTENZIONE: chiamata a $CACHE_URL fallita, lanciarla a mano"
-            echo "            un 403 vuol dire che l'account DST_AUTH_USER non ha il privilegio GESTIONE_CACHE"
-        fi
+        case "$CACHE_CODE" in
+            2??)
+                echo "cache dei contenuti svuotata"
+                ;;
+            401|403)
+                echo "ERRORE: $CACHE_URL ha risposto HTTP $CACHE_CODE, la cache dei contenuti NON e' stata svuotata"
+                echo "        401: DST_AUTH_USER o DST_AUTH_PASS sbagliati; 403: l'account non ha il privilegio GESTIONE_CACHE"
+                return 1
+                ;;
+            *)
+                echo "ERRORE: chiamata a $CACHE_URL fallita (HTTP ${CACHE_CODE:-nessuna risposta}), la cache dei contenuti NON e' stata svuotata"
+                return 1
+                ;;
+        esac
+
+    elif [ "$DST_SKIP_CACHE" = "1" ]; then
+
+        echo "DST_SKIP_CACHE=1 nel file properties: la cache dei contenuti in memcache non si svuota"
 
     else
 
-        echo "ATTENZIONE: DST_URL, DST_AUTH_USER o DST_AUTH_PASS non indicati nel file properties:"
-        echo "            la cache dei contenuti in memcache NON e' stata svuotata"
-        echo "            lanciare a mano /task/memcache.clean?deploy=1 sul sito di destinazione"
+        echo "ERRORE: DST_URL, DST_AUTH_USER o DST_AUTH_PASS non indicati nel file properties:"
+        echo "        la cache dei contenuti in memcache NON e' stata svuotata"
+        echo "        lanciare a mano /task/memcache.clean?deploy=1 sul sito di destinazione"
+        return 1
 
     fi
+
+}
+#
+# Controlla, PRIMA di copiare qualunque file, che il deploy sia in grado di svuotare la cache.
+#
+# Fix 2026-12-16: senza DST_URL, DST_AUTH_USER e DST_AUTH_PASS il deploy copiava tutto, stampava
+# un'ATTENZIONE in mezzo a cento righe e finiva "completato", con la cache dei contenuti ancora
+# piena della versione precedente. A quel punto i file sono gia' sul target, e l'unico rimedio e'
+# ricordarsi di lanciare il task a mano. Fermarsi prima costa una riga nel properties; chi non
+# vuole o non puo' svuotare la cache lo dichiara con DST_SKIP_CACHE=1.
+#
+# Restituisce 0 se si puo' procedere, 1 se il deploy si deve fermare.
+#
+function deploy-check-cache-credentials() {
+
+    if [ -n "$DST_URL" ] && [ -n "$DST_AUTH_USER" ] && [ -n "$DST_AUTH_PASS" ]; then
+        return 0
+    fi
+
+    if [ "$DST_SKIP_CACHE" = "1" ]; then
+        echo "DST_SKIP_CACHE=1: questo deploy non svuotera' la cache dei contenuti"
+        return 0
+    fi
+
+    echo "ERRORE: il file properties non dichiara DST_URL, DST_AUTH_USER e DST_AUTH_PASS,"
+    echo "        senza i quali il deploy non puo' svuotare la cache dei contenuti ( /task/memcache.clean )"
+    echo "        e il sito continuerebbe a servire la versione precedente: aggiungerli, oppure"
+    echo "        dichiarare DST_SKIP_CACHE=1 se la cache va lasciata com'e'"
+    return 1
 
 }
 ## layout degli archivi in /var/www/<progetto>/
@@ -470,7 +518,7 @@ function disallineamenti-raccogli() {
 # Qui si fa una copia per hard link ( rsync --link-dest ): costa quasi niente in spazio e in tempo,
 # e resta intatta anche dopo il deploy, perche' rsync non scrive i file sul posto ma li sostituisce.
 # Si escludono le stesse cose del deploy ( $3 ), cosi' il rollback non tocca var/ e gli altri dati
-# che il deploy non porta. La copia sta in <progetto>/var/<data>-deploy-<stadio>/, fuori dalla
+# che il deploy non porta. La copia sta in <progetto>/var/<data>-deploy-<stadio>-<ora>/, fuori dalla
 # document root, e se ne tengono le ultime tre per stadio.
 #
 # $1 percorso della document root di destinazione
@@ -484,12 +532,12 @@ function deploy-snapshot() {
     local DST="$1"
     local VIA="$2"
     local EXC="$3"
-    local SNAP="$( dirname "$DST" )/var/$( date '+%Y%m%d%H%M%S' )-deploy-$( basename "$DST" )"
+    local SNAP="$( dirname "$DST" )/var/$( date '+%Y%m%d' )-deploy-$( basename "$DST" )-$( date '+%H%M%S' )"
 
     local SCRIPT='
         mkdir -p "$2" || exit 1
         rsync -a '"$EXC"' --link-dest="$1/" "$1/" "$2/" || exit 1
-        ls -d "$( dirname "$2" )"/*-deploy-"$( basename "$1" )" | sort | head -n -3 | xargs -r rm -rf
+        ls -d "$( dirname "$2" )"/*-deploy-"$( basename "$1" )"-[0-9]* | sort | head -n -3 | xargs -r rm -rf
     '
 
     if [ -n "$VIA" ]; then

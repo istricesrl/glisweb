@@ -147,19 +147,20 @@ Gli oggetti non si aggiungono da qui: li crea la pianificazione.
 <!-- @pubblico: amministratore -->
 <!-- @pagina: pianificazioni.form.tools -->
 
-La linguetta *strumenti* ha tre riquadri, visibili solo su una pianificazione già salvata e a chi ha
+La linguetta *strumenti* ha quattro riquadri, visibili solo su una pianificazione già salvata e a chi ha
 il permesso di gestire le pianificazioni:
 
 | riquadro | cosa fa |
 |---|---|
 | crea gli oggetti | crea **subito** gli oggetti già dovuti, senza aspettare il passaggio automatico; i documenti uno per volta |
 | ferma la pianificazione | chiede una **data di fine**, che diventa il suo *fino al*; spuntando la casella cancella anche gli oggetti già creati dopo quella data |
+| pulisci la pianificazione | chiede due date e **cancella** gli oggetti creati fra quelle, comprese ( senza date, tutti ); spuntando la casella **elimina** anche la pianificazione |
 | ripianifica | chiede una data, e da quella in poi **cancella e ricrea** gli oggetti secondo i parametri attuali |
 
 La ripianificazione serve quando si è cambiata la periodicità, i giorni o il modello di una
 pianificazione che aveva già creato degli oggetti futuri: senza, quelli resterebbero com'erano.
 
-> **attenzione** — **i documenti non si cancellano mai**, né fermando né ripianificando: un documento
+> **attenzione** — **i documenti non si cancellano mai**, né fermando né pulendo né ripianificando: un documento
 > numerato che sparisce lascerebbe un buco nella numerazione. Restano dove sono, e i nuovi partono
 > dopo l'ultimo esistente. Se uno di loro va davvero tolto, lo si fa a mano dalla sua scheda.
 

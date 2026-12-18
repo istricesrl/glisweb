@@ -46,8 +46,51 @@
 		// controllo campi obbligatori
 		$missingFields = array_diff( array( 'codTrans', 'alias', 'mac', 'importo', 'divisa', 'esito', 'codAut', 'messaggio' ), array_keys( $_REQUEST ) );
 
+		// verifica dell'autenticità della notifica: senza, chiunque conosca l'URL del listener può segnare pagato un carrello
+		$autentica = false;
+		if( isset( $_REQUEST['mac'] ) && is_string( $_REQUEST['mac'] ) && $_REQUEST['mac'] !== '' ) {
+
+			// pagina ospitata: il securityToken deve essere uno di quelli che Nexi ha restituito all'avvio del pagamento
+			if( ! empty( $xpay['operation'] ) ) {
+				$tokens = readFromFile( DIR_VAR_SPOOL_PAYMENT . 'nexi/' . sprintf( '%08d', $idCarrello ) . '.token', FILE_READ_AS_ARRAY );
+				foreach( (array) $tokens as $token ) {
+					if( is_string( $token ) && $token !== '' && hash_equals( $token, $_REQUEST['mac'] ) ) {
+						$autentica = true;
+					}
+				}
+
+			// vecchio pagamento semplice: MAC dell'esito calcolato con la chiave del profilo nexi-semplice
+			} else {
+				$macKey = ( isset( $cf['ecommerce']['profile']['provider']['nexi-semplice']['key'] ) ) ? $cf['ecommerce']['profile']['provider']['nexi-semplice']['key'] : NULL;
+				if( ! empty( $macKey ) ) {
+					$macAtteso = sha1(
+						'codTrans=' . $_REQUEST['codTrans'] .
+						'esito=' . ( isset( $_REQUEST['esito'] ) ? $_REQUEST['esito'] : '' ) .
+						'importo=' . ( isset( $_REQUEST['importo'] ) ? $_REQUEST['importo'] : '' ) .
+						'divisa=' . ( isset( $_REQUEST['divisa'] ) ? $_REQUEST['divisa'] : '' ) .
+						'data=' . ( isset( $_REQUEST['data'] ) ? $_REQUEST['data'] : '' ) .
+						'orario=' . ( isset( $_REQUEST['orario'] ) ? $_REQUEST['orario'] : '' ) .
+						'codAut=' . ( isset( $_REQUEST['codAut'] ) ? $_REQUEST['codAut'] : '' ) .
+						$macKey
+					);
+					$autentica = hash_equals( $macAtteso, strtolower( $_REQUEST['mac'] ) );
+				}
+			}
+
+		}
+
+		// se la notifica non è autentica la rifiuto senza toccare il carrello
+		if( count( $missingFields ) === 0 && $autentica !== true ) {
+
+			// log
+			logWrite( 'notifica rifiutata per il carrello ' . $idCarrello . ': securityToken o MAC non valido', 'nexi', LOG_WARNING );
+			appendToFile( 'notifica rifiutata: securityToken o MAC non valido' . PHP_EOL, $fileRicevuta );
+
+			// risposta
+			http_response_code( 403 );
+
 		// se i campi necessari sono tutti presenti...
-		if( count( $missingFields ) === 0 ) {
+		} elseif( count( $missingFields ) === 0 ) {
 
 			// comportamento secondo l'esito
 			switch( $_REQUEST['esito'] ) {
