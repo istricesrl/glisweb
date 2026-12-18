@@ -231,7 +231,9 @@ def controlla_read_chiusure(root):
     inizio = None
     for i, r in enumerate(righe):
         titolo = r.startswith('#') or (i + 1 < len(righe) and re.match(r'^[=-]{3,}\s*$', righe[i + 1]))
-        if titolo and any(d in r for d in RE_OGGI):
+        # il PRIMO capitolo di oggi: da lì alla fine si coprono tutti quelli di oggi, anche quando
+        # una sessione ne ha aperto un secondo ( prendendo l'ultimo, le [v] del primo sfuggivano )
+        if titolo and inizio is None and any(d in r for d in RE_OGGI):
             inizio = i
     if inizio is None:
         return

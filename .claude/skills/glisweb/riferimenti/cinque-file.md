@@ -494,7 +494,9 @@ esplicita o implicita, ma c'è sempre.
 nessuno?* Se sì, basta l'implicita; se no, la nota va scritta. Va scritta di sicuro quando:
 
 - il verbo non ha un punto d'arrivo ( *sistemare, migliorare, rivedere, gestire, verificare,
-  valutare* ), oppure la voce è un nome e basta ( *"i report"* );
+  valutare, indagare, monitorare, seguire, considerare, riflettere* ), oppure la voce è un nome e
+  basta ( *"i report"* ). `valida-todo.py` guarda il primo verbo dopo aver tolto grassetto, backtick
+  e un prefisso `nome: ` ( *"**GLISWEB-AGENT**: indagare …"* è vaga quanto *"indagare …"* );
 - conta l'ambiente ( dev, stable, prod ) e la voce non lo dice;
 - la chiusura dipende da qualcun altro: il cliente la prova, un fornitore conferma;
 - la voce ha più pezzi, o un'analisi in `var/`.
@@ -560,7 +562,8 @@ var/todo/20261217-registro-presenze/
   letture poco chiare"* ): non contano come frazioni di voce, e la voce resta una sola finché non
   chiude. Per questo si scrivono **`1.1 [ ] testo`**, col numero davanti, e **mai** `- [ ] 1.1`:
   una riga che comincia con `- [` la conterebbe chiunque faccia `grep '^- \['`. L'avanzamento si
-  legge con `bin/valida-todo.py --passi`, voce per voce, e in nessun conteggio;
+  legge con `bin/valida-todo.py --passi`, voce per voce, e in nessun conteggio. Un `- [ ]` dentro un
+  `compiti.md` lo segnala `valida-todo.py`, nel giro normale e con `--passi` ( exit 2 );
 - **il nome della cartella è l'identificativo della voce**: `applica-triage.py` accetta `@<id>` al
   posto del numero di riga, e lo risolve sul file del momento. Per questo **una cartella, una voce**:
   due voci aperte che rimandano alla stessa cartella sono un errore per `valida-todo.py`;
@@ -781,8 +784,8 @@ Chiudere una voce sono **tre gesti nello stesso turno** ( quattro se è nata da 
    un servizio, un deploy ), il `READ.md` si aggiorna **prima** di chiudere, e la riga dice quale
    voce si è toccata. Se non l'ha cambiato, lo si dice: saltare il `READ.md` si può, ma va
    dichiarato, così la mappa delle personalizzazioni non invecchia in silenzio. Vale per le `[v]`:
-   una `[x]` non ha fatto niente, e le basta il perché. `chiusura.py` segnala le `[v]` del
-   capitolo di oggi che non hanno la riga;
+   una `[x]` non ha fatto niente, e le basta il perché. `chiusura.py` segnala le `[v]` di
+   **tutti** i capitoli di oggi che non hanno la riga ( dal 18/12/2026: prima guardava solo l'ultimo );
 3. ⚠ se è una cosa che **il cliente vede o che stava aspettando**, la stessa riga va **anche nel
    `CHAT.md`**, nella sezione `### Da dirgli alla prossima occasione` della persona giusta, **il giorno
    stesso**. Se la voce ha il campo `( avvisare: … )`, la persona giusta è ognuna di quelle.

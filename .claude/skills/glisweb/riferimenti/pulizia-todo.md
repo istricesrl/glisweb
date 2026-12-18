@@ -19,6 +19,7 @@ si riconoscono da uno script ( contenitori, segreti ), più le voci senza defini
 
 ```bash
 valida-todo.py -v                           # la forma: marcatori, flag, [=], scadenze, segreti, cartelle
+                                            # ( solo i rimandi var/AAAAMMGG-… e todo/…, cercati anche in dev/var e /var/www/*/var )
 todo.py -c                                  # voci per area: si guarda se le "aree" sono aree davvero
 todo.py | grep -oE '\] [-!]{3}' | sort | uniq -c                      # distribuzione delle terne
 grep -E '^- \[ \]' TODO.md | grep -c 'declassata'                     # urgenze già scadute e ancora aperte
@@ -55,10 +56,10 @@ nel report vanno in una sezione loro.
 
 | difetto | come si riconosce | cosa si fa |
 |---|---|---|
-| **sezione contenitore** | un'intestazione `##` che non è un'area: una data, un evento o un canale ( *«⚠ Arrivato dal giro WhatsApp del 06/10»*, *«DA CHIUDERE OGGI, 01/10»*, *«2026-10-13 06:30 DOCUMENTAZIONE»* ), oppure *«da classificare»* | ogni voce va nella sua area, e l'intestazione vuota si toglie: le aree restano, i contenitori no. Finché ci sono, `todo.py -c` **mente** ( su polmasi 60 voci su 221 stavano in contenitori, 46 in uno solo ) |
+| **sezione contenitore** | un'intestazione `##` che non è un'area: una data, un evento o un canale ( *«⚠ Arrivato dal giro WhatsApp del 06/10»*, *«DA CHIUDERE OGGI, 01/10»*, *«2026-10-13 06:30 DOCUMENTAZIONE»* ), oppure *«da classificare»*. Data e parola chiave contano **fuori dalle parentesi** ( *«mail e template ( dal 2026-10-01 )»* è un'area ), e *«mail»* fa contenitore solo con *arrivata* o *da* | ogni voce va nella sua area, e l'intestazione vuota si toglie: le aree restano, i contenitori no. Finché ci sono, `todo.py -c` **mente** ( su polmasi 60 voci su 221 stavano in contenitori, 46 in uno solo ) |
 | **nota promossa a voce** | una `- [ ]` che **descrive o diagnostica** invece di chiedere un gesto, quasi sempre subito sotto la voce madre e spesso in maiuscolo: *«LA CAUSA VERA, trovata da…»*, *«IL RIMEDIO HA DUE TEMPI»*, *«ZERILLO ANNA — si scrive con una R sola»* | si riattacca alla madre come riga `--`: non si chiude e non si scarta, perché è un pezzo della diagnosi di una voce viva. Se non ha più una madre aperta, va nel `DONE.md` col capitolo della madre |
 | **comunicazione travestita** | il gesto è dire qualcosa a qualcuno: *«RISPONDERLE»*, *«mai risposto»*, *«da far provare a lei»*, *«da far guardare sul suo telefono»* | va nel `CHAT.md`, in *Da dirgli* o *Da chiedergli* della persona giusta. La voce si scarta con la nota che lo dice, oppure resta, se dopo la risposta c'è del lavoro da fare |
-| **segreto in chiaro** | una password, un token, un `utente : password` scritto per una prova | va nel §2 del `READ.md`, e nella voce resta *«account di prova nel READ §2»*. È l'unico difetto che si corregge **subito**, senza aspettare il via sul report |
+| **segreto in chiaro** | una password, un token, un `utente : password` scritto per una prova. `NULL` e le parole semplici ( senza cifre né simboli ) non contano | va nel §2 del `READ.md`, e nella voce resta *«account di prova nel READ §2»*. È l'unico difetto che si corregge **subito**, senza aspettare il via sul report |
 
 ⚠ **Il difetto di forma si trova a colpo d'occhio, ma la correzione va verificata come una
 chiusura.** Una nota ha l'aria di essere orfana e invece la madre sta tre righe più su. Una

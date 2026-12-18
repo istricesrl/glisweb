@@ -194,7 +194,9 @@ def main():
             motivo = controlla(adesso, riga, azione, atteso)
             if not motivo:
                 n = risolvi(adesso, riga)[0]
-                p = subprocess.run([VOCE_PROGETTO, progetto, 'todo-' + azione, str(n), '-n', nota],
+                # --radice: senza, voce-progetto.py cerca <progetto> sotto /var/www e su un
+                # deploy fuori di lì ( una prova nella scratchpad ) risale dalla cwd, cioè sbaglia TODO
+                p = subprocess.run([VOCE_PROGETTO, '--radice', os.path.dirname(deploy), progetto, 'todo-' + azione, str(n), '-n', nota],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
                 if p.returncode:
                     motivo = 'voce-progetto.py ha risposto %d: %s' % (p.returncode, p.stdout.strip()[:200])
