@@ -214,14 +214,15 @@ PHP_ROOT_OK=1 php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ES
     echo '  livello di patch attuale: ' . $patchLevel . PHP_EOL;
 
     // un database pieno senza patch, o anteriore al canone, non si aggiorna con le patch: lo si lascerebbe a meta'
+    // le segnalazioni partono qui: il controllo vi aggiunge i buchi sotto il livello, la lettura il resto
     $motivo = NULL;
-    if( ! mysqlPatchCheck( $cn, $patchLevel, mysqlPatchCurrentSchema( $docroot . '/' ), mysqlPatchFiles( $docroot . '/' ), $motivo ) ) {
+    $segnalazioni = array();
+    if( ! mysqlPatchCheck( $cn, $patchLevel, mysqlPatchCurrentSchema( $docroot . '/' ), mysqlPatchFiles( $docroot . '/' ), $motivo, $segnalazioni ) ) {
         echo '  ERRORE: ' . $motivo . PHP_EOL;
         exit( 1 );
     }
 
     // le patch da applicare, nell'ordine; l'elenco a vuoto ( senza --si ) e' lo stesso che l'esecuzione applichera'
-    $segnalazioni = array();
     $daApplicare = mysqlPatchRead( mysqlPatchFiles( $docroot . '/' ), $patchLevel, $segnalazioni );
 
     // con --fino ci si ferma a quel livello: le patch dopo restano da applicare
@@ -234,7 +235,7 @@ PHP_ROOT_OK=1 php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ES
         }
     }
 
-    // SQL fuori dalle patch e id non crescenti: non si applicano, ma si dice
+    // buchi sotto il livello, SQL fuori dalle patch e id non crescenti: non si applicano, ma si dice
     foreach( $segnalazioni as $w ) {
         echo '  ATTENZIONE: ' . $w . PHP_EOL;
     }

@@ -60,7 +60,7 @@ class mysqlToolsCest
         $I->see('framework ricreata: true');
     }
 
-    // mysqlPatchCheck() -> deve accettare il livello vero e rifiutare un database pieno a zero o sotto il canone
+    // mysqlPatchCheck() -> deve accettare il livello vero, rifiutare un database pieno a zero o sotto il canone, e segnalare i buchi senza fermarsi
     public function mysqlPatchCheck(UnitTester $I)
     {
         $I->amOnPage('/_usr/_examples/_lib/_mysql.tools/_mysqlPatchCheck.01.php');
@@ -69,6 +69,9 @@ class mysqlToolsCest
         $I->see('nessuna patch registrata');
         $I->see('livello sotto il canone: bool(false)');
         $I->see('anteriore al canone');
+        $I->see('buchi: bool(true)');
+        $I->see('patch con id più vecchio');
+        $I->see('202610040000');
     }
 
     // mysqlPatchTranslateAlter() -> MODIFY / CHANGE COLUMN IF EXISTS: senza IF se la colonna c'è, clausola tolta se non c'è

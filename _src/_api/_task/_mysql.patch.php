@@ -134,18 +134,19 @@
         logger( 'livello di patch del database -> ' . $patchLevel, 'mysql', LOG_NOTICE );
 
         // un database pieno senza patch, o anteriore al canone, non si aggiorna con le patch: lo si lascerebbe a metà
+        // le segnalazioni partono qui: il controllo vi aggiunge i buchi sotto il livello, la lettura il resto
         $pReason = NULL;
-        if( ! mysqlPatchCheck( $cf['mysql']['connection'], $patchLevel, mysqlPatchCurrentSchema( DIR_BASE ), mysqlPatchFiles( DIR_BASE ), $pReason ) ) {
+        $pWarnings = array();
+        if( ! mysqlPatchCheck( $cf['mysql']['connection'], $patchLevel, mysqlPatchCurrentSchema( DIR_BASE ), mysqlPatchFiles( DIR_BASE ), $pReason, $pWarnings ) ) {
             logger( 'patch rifiutate -> ' . $pReason, 'mysql', LOG_ERR );
             http_response_code( 500 );
             die( 'patch rifiutate: ' . $pReason );
         }
 
         // le patch da applicare
-        $pWarnings = array();
         $pToApply = mysqlPatchRead( mysqlPatchFiles( DIR_BASE ), $patchLevel, $pWarnings );
 
-        // segnalazioni della lettura ( SQL fuori dalle patch, id non crescenti )
+        // segnalazioni del controllo e della lettura ( buchi sotto il livello, SQL fuori dalle patch, id non crescenti )
         foreach( $pWarnings as $pWarning ) {
             logger( 'lettura delle patch -> ' . $pWarning, 'mysql', LOG_WARNING );
             echo 'ATTENZIONE ' . $pWarning . PHP_EOL;

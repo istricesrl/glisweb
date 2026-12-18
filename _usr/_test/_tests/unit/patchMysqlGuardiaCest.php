@@ -110,6 +110,15 @@ class patchMysqlGuardiaCest
         $I->assertEquals( 0, $this->guardia( $this->patch( array( 'CREATE TABLE IF NOT EXISTS `prova_guardia` ( `id` int NOT NULL, PRIMARY KEY (`id`) );', 'ALTER TABLE `prova_guardia` ADD COLUMN IF NOT EXISTS `nome` char(32) DEFAULT NULL;' ) ), 'prova' ) );
     }
 
+    // riferimento fatto con un dump MariaDB recente, con la riga sandbox in testa -> caricato e accettato
+    public function rigaSandbox(UnitTester $I)
+    {
+        $this->banco( $I );
+        file_put_contents( $this->riferimento . '/schema.sql', '/*M!999999\\- enable the sandbox mode */ ' . PHP_EOL . file_get_contents( $this->riferimento . '/schema.sql' ) );
+        file_put_contents( $this->riferimento . '/patch.sql', '/*M!999999\\- enable the sandbox mode */' . PHP_EOL . file_get_contents( $this->riferimento . '/patch.sql' ) );
+        $I->assertEquals( 0, $this->guardia( $this->patch( 'CREATE TABLE IF NOT EXISTS `prova_guardia` ( `id` int NOT NULL, PRIMARY KEY (`id`) );' ), 'prova' ) );
+    }
+
     // patch che su MySQL non passa -> rifiutato
     public function patchRotta(UnitTester $I)
     {

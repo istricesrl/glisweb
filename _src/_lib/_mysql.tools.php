@@ -2638,10 +2638,18 @@
      *   __patch__ ), e i file base gli verrebbero rieseguiti sopra come a un database vuoto;
      * - livello più basso del canone: il database è anteriore all'ultimo svuotamento della coda, a meno che le patch
      *   registrate siano esattamente le prime dei file di oggi, cioè una costruzione da zero interrotta a metà, che si
-     *   riprende.
+     *   riprende;
      *
-     * In entrambi i casi il database va portato al canone passando dal rilascio precedente, o ricostruito, e la funzione
-     * restituisce false col motivo in $e. Le tabelle __patch__ e __rebuild_check__ ( la firma del database di prova di
+     * In tutti e due il database va portato al canone passando dal rilascio precedente, o ricostruito, e la funzione
+     * restituisce false col motivo in $e.
+     *
+     * Un terzo caso non ferma, ma si segnala in $w: livello al canone o oltre, con buchi, cioè patch con id fra il canone
+     * e il livello che non stanno in __patch__. Succede quando una patch entra nei file dopo una con id più recente ( un
+     * blocco aggiunto a una patch vecchia, un ramo integrato tardi, un id sbagliato ): mysqlPatchRead() legge solo sopra
+     * il livello, quindi nessuno la applicherà più, e se una patch successiva la presuppone la catena si ferma lontano
+     * dalla causa. Si applicano a mano ( prima su una copia ). Non si ferma perché i buchi sono la regola, non
+     * l'eccezione: il 17/12/2026 ne aveva 23 gimbe e 17 il database di glisweb, lasciati dai blocchi aggiunti il 17 e
+     * il 24/11/2026 a patch datate prima; fermarsi avrebbe bloccato l'aggiornamento di ogni deploy passato di lì. Le tabelle __patch__ e __rebuild_check__ ( la firma del database di prova di
      * _database.rebuild.check.sh ) non contano: ci sono anche in un database che sta nascendo.
      *
      * @param       object      $c      la connessione mysqli
@@ -2649,11 +2657,12 @@
      * @param       string      $k      il livello del canone, di mysqlPatchCurrentSchema()
      * @param       array       $f      i file di patch, di mysqlPatchFiles()
      * @param       string      $e      la variabile in cui scrivere il motivo del rifiuto, modificata sul posto
+     * @param       array       $w      l'elenco a cui aggiungere le segnalazioni ( i buchi ), modificato sul posto
      *
      * @return      boolean             true se le patch si possono applicare, false altrimenti
      *
      */
-    function mysqlPatchCheck($c, $l, $k, $f, &$e = NULL)
+    function mysqlPatchCheck($c, $l, $k, $f, &$e = NULL, &$w = array())
     {
 
         // database senza patch registrate: si applica tutto solo se è vuoto
@@ -2683,11 +2692,6 @@
             return true;
         }
 
-        // database al canone o oltre
-        if (strcmp($l, $k) >= 0) {
-            return true;
-        }
-
         // patch registrate
         try {
             $r = mysqli_query($c, 'SELECT id FROM __patch__ ORDER BY id');
@@ -2700,9 +2704,30 @@
             $e = 'impossibile leggere le patch registrate: ' . mysqli_error($c);
             return false;
         }
-
-        // le patch registrate, e quelle che una costruzione da zero avrebbe applicato fino a quel livello
         $d = array_column(mysqli_fetch_all($r), 0);
+
+        // database al canone o oltre: le patch datate fra il canone e il livello dovrebbero esserci tutte
+        if (strcmp($l, $k) >= 0) {
+
+            // le patch arrivate dopo con un id più vecchio del livello non le applicherebbe più nessuno
+            $b = array();
+            foreach (mysqlPatchRead($f, $k) as $p) {
+                if (strcmp($p['id'], $l) <= 0 && !in_array($p['id'], $d)) {
+                    $b[] = $p['id'];
+                }
+            }
+
+            // buchi nella catena: si segnalano e si applicano a mano, ma non fermano ( vedi sopra )
+            if (!empty($b)) {
+                sort($b);
+                $w[] = 'il database è al livello ' . $l . ' ma gli mancano ' . count($b) . ' patch con id più vecchio, ' .
+                    'che la catena non applicherà più: ' . implode(', ', $b);
+            }
+
+            return true;
+        }
+
+        // le patch che una costruzione da zero avrebbe applicato fino a quel livello
         $a = array();
         foreach (mysqlPatchRead($f, '000000000000') as $p) {
             if (strcmp($p['id'], $l) <= 0) {

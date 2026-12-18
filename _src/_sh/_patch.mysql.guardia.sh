@@ -23,7 +23,10 @@
 # - se la macchina non ha il banco, la guardia avvisa e lascia passare: il controllo lo rifa' chi ce l'ha;
 # - se il banco e' spento lo accende, e se non riesce ad accenderlo rifiuta il commit;
 # - il riferimento sta in <banco>/riferimento/ ( schema.sql e patch.sql ), e lo si rifa' da un database del
-#   banco col modo --riferimento, p.es. dopo aver caricato una copia nuova di uno stable
+#   banco col modo --riferimento, p.es. dopo aver caricato una copia nuova di uno stable;
+# - schema.sql e patch.sql si caricano senza la riga /*M!999999\- enable the sandbox mode */ che mariadb-dump
+#   mette in testa dalle versioni 10.5.25/10.6.18/10.11.8/11.x: il client MySQL 8.4 la rifiuta con "Unknown
+#   command '\-'", e un riferimento fatto con un dump MariaDB recente non si caricherebbe ( gimbe, 17/12/2026 )
 #
 # chi deve committare una patch che su MySQL non passa, e lo sa ( p.es. perche' il ramo del traduttore arriva
 # nel commit dopo ), lo dichiara nel messaggio con una riga
@@ -138,7 +141,7 @@ trap '$M -e "DROP DATABASE IF EXISTS \`$DB\`" > /dev/null 2>&1' EXIT
 
 ## caricamento del riferimento
 echo "prova delle patch su MySQL 8.4: carico il riferimento ( circa un minuto )" >&2
-if ! { $M -e "CREATE DATABASE \`$DB\` DEFAULT CHARSET utf8mb3" && $M "$DB" < "$RIFERIMENTO/schema.sql" && $M "$DB" < "$RIFERIMENTO/patch.sql"; }; then
+if ! { $M -e "CREATE DATABASE \`$DB\` DEFAULT CHARSET utf8mb3" && $M "$DB" < <( sed '/^\/\*M!999999\\- enable the sandbox mode \*\/[[:space:]]*$/d' "$RIFERIMENTO/schema.sql" ) && $M "$DB" < <( sed '/^\/\*M!999999\\- enable the sandbox mode \*\/[[:space:]]*$/d' "$RIFERIMENTO/patch.sql" ); }; then
     echo "riferimento non caricato nel banco ( $RIFERIMENTO )"
     exit 1
 fi
