@@ -14,7 +14,7 @@ Cosa guarda:
                   due voci aperte che rimandano alla stessa cartella ( l'id non è più unico )
   ⚠ da guardare — può essere voluto, va giudicato:
                   `[v]` o `[x]` ancora nel TODO.md, intestazione che è un contenitore e non
-                  un'area ( data e parole chiave fuori dalle parentesi; `mail` solo con `da ` ),
+                  un'area ( la data fuori dalle parentesi, le parole chiave ovunque; `mail` solo con `da ` ),
                   rimando a una cartella var/AAAAMMGG-…/ che non esiste né in var/, né in dev/var/,
                   né in var/ di un altro deploy di /var/www, voce senza definizione di
                   fatto che non passa il test ( verbo senza punto d'arrivo, oppure voce con la
@@ -54,9 +54,11 @@ RE_VAR = re.compile(r'\bvar/([a-z0-9][a-z0-9.-]*)/')            # ogni altro rim
 # il valore di un segreto ha almeno una cifra o un simbolo: `token = NULL` o `token: valido, errato` sono prosa
 RE_SEGRETO = re.compile(r'\b(password|passwd|pwd|pass|token|secret|api[_-]?key)\s*[:=]\s*(?!\.\.\.|…|<)(?!NULL\b)'
                         r'(?=\S*[\d!@#$%^&*_])\S{6,}', re.I)
-# data e parole chiave contano solo fuori dalle parentesi ( `## stampe ( print-auth del 15/09 )` è un'area ),
-# e `mail` solo se dice da dove è arrivata ( `## mail e template` è un'area )
-RE_CONTENITORE = re.compile(r'(\d{1,2}/\d{1,2}|\b20\d\d-\d\d-\d\d\b|da classificare|arrivat[oaie]|whatsapp|'
+# la data conta solo fuori dalle parentesi ( `## stampe ( print-auth del 15/09 )` è un'area ), le parole chiave
+# ovunque ( `## dai TODO dei progetti ( riduzione del 09/11/2026, da smistare )` è un contenitore ); `mail` solo
+# se dice da dove è arrivata ( `## mail e template` è un'area )
+RE_CONTENITORE_DATA = re.compile(r'(\d{1,2}/\d{1,2}|\b20\d\d-\d\d-\d\d\b)')
+RE_CONTENITORE = re.compile(r'(da classificare|\bsmistare\b|arrivat[oaie]|whatsapp|'
                             r'\bmail\b.*\bda\s|\bda\s.*\bmail\b|da chiudere|\bgiro\b)', re.I)
 RE_PARENTESI = re.compile(r'\([^)]*(\)|$)')                    # anche quella troncata in fondo al titolo
 RE_PREFISSO = re.compile(r'^[^:]{1,40}:\s+')                    # `geografia: verificare …`
@@ -215,7 +217,8 @@ def main():
             dì('✗', 'segreto in chiaro: va nel READ.md §2, nella voce resta il rimando', i, r)
         if not RE_APERTA_IL.search(r):
             dì('·', 'voci senza "( aperta GG/MM/AAAA )"', i, r)
-        if area and area.startswith('#') and RE_CONTENITORE.search(RE_PARENTESI.sub('', area)):
+        if area and area.startswith('#') and (RE_CONTENITORE.search(area)
+                                              or RE_CONTENITORE_DATA.search(RE_PARENTESI.sub('', area))):
             dì('⚠', 'voce in un contenitore e non in un\'area: %s' % area.strip()[:60], i, r)
         cartelle = cartelle_della_voce(r, note)
         for c in cartelle:
