@@ -3,7 +3,7 @@
     /**
      * test degli endpoint interni chiamati da un anonimo
      *
-     * verifica che gli endpoint di servizio del nucleo ( /status, /cf, /report/memcache, /print/*, /api/security.403 )
+     * verifica che gli endpoint di servizio del nucleo ( /status, /cf, /report/memcache, /print/*, /api/security.403, /api/mcp )
      * non diano a chi non ha fatto il login ne' informazioni sull'installazione ( versioni, percorsi assoluti, albero
      * della configurazione ) ne' dati: devono rispondere 401, 403 o 404, oppure 200 con un corpo che non rivela
      * niente di tutto questo ( S-008 ); verifica anche che l'API job neghi a un anonimo l'avanzamento e lo stato dei job
@@ -75,7 +75,7 @@
 
             $aperti = array();
 
-            foreach( array( '/status', '/cf', '/geo', '/status/framework', '/status/cf', '/status/geo', '/status/session', '/report/memcache', '/report/cookie', '/api/security.403', '/print/default.csv' ) as $percorso ) {
+            foreach( array( '/status', '/cf', '/geo', '/status/framework', '/status/cf', '/status/geo', '/status/session', '/report/memcache', '/report/cookie', '/api/security.403', '/api/mcp', '/print/default.csv' ) as $percorso ) {
 
                 $status = $this->scarica( $percorso, $raw );
 

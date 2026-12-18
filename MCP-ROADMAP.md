@@ -41,7 +41,7 @@ come `_src/_cli/_mcp.php`, sulla stessa libreria.
 |---|---|---|
 | endpoint | `_src/_api/_<nome>.php`, raggiungibile come `api/<nome>` ( `.htaccess`, regola `^api/([a-zA-Z0-9_\-\.]+)$` ) | `_src/_api/_mcp.php`, risponde su `/api/mcp` **senza toccare `.htaccess`** |
 | bootstrap leggero | `_src/_api/_rest.php` con `$cf['lvls']['skip']` | stesso elenco di runlevel da saltare ( pagine, twig, tracking ), con la stessa avvertenza sulle coppie `N0`/`N5` |
-| configurazione | coppia `N0`/`N5`, es. `_570`/`_575.openai.php` | `_590.mcp.php` / `_595.mcp.php` ( 590 è libero ), namespace `mcp` a `profiles`, per accendere il server ambiente per ambiente |
+| configurazione | coppia `N0`/`N5`, es. `_570`/`_575.openai.php` | `_500.mcp.php` / `_505.mcp.php` ( il 590 nel frattempo l'ha preso `_590.rest.php` ), namespace `mcp` a `profiles`, per accendere il server ambiente per ambiente |
 | libreria | `_src/_lib/_<area>.tools.php` | `_src/_lib/_mcp.tools.php`: parsing JSON-RPC, registro dei tool, risposte ed errori |
 | definizione dei tool | le pagine: `_src/_inc/_pages/`, `_mod/_<modulo>/_src/_inc/_pages/` e le controparti custom, raccolte da `_310.pages.php` | `_src/_inc/_mcp/`, `_mod/_<modulo>/_src/_inc/_mcp/`, `src/inc/mcp/`, `mod/<modulo>/src/inc/mcp/`: ogni modulo attivo porta i suoi tool, il progetto aggiunge i propri o sovrascrive quelli standard |
 | autenticazione | `_210.auth.php` intercetta già `Authorization: Bearer` ( JWT ) e `gliswebAuthKey` ( Redis ) | i client MCP mandano proprio `Authorization: Bearer`: si aggiunge il riconoscimento del token a lunga durata nello stesso punto |
@@ -125,7 +125,9 @@ Dare il CRUD di un gestionale a un modello linguistico ha rischi suoi, che il re
 
 1. **MVP in lettura** — `api/mcp` su HTTP; `initialize`, `ping`, `tools/list`, `tools/call`; tool di
    lettura su un elenco chiuso di entità; resource di documentazione; autenticazione col Bearer JWT già
-   esistente, che basta per provare con Claude Code; coppia `_590`/`_595` col server spento per default.
+   esistente, che basta per provare con Claude Code; coppia `_500`/`_505` col server spento per default.
+   **Fatta il 18/12/2026** su `feature/mcp-server`: la documentazione è il capitolo
+   `_usr/_docs/_read/185.mcp.md`, i tool sono `entita`, `elenco` e `record`.
 2. **token e privilegio** — tabella e patch, generazione e revoca da interfaccia, riconoscimento in
    `_210.auth.php`, `ACCESSO_MCP`.
 3. **scrittura e task** — tool di scrittura attivabili per entità, task esponibili, mascheramento dei
@@ -138,7 +140,8 @@ Dare il CRUD di un gestionale a un modello linguistico ha rischi suoi, che il re
 
 - dove si generano i token nell'interfaccia: nel profilo dell'utente, nella gestione account, o tutt'e due;
 - se il token debba poter restringere i tool rispetto ai permessi dell'utente ( uno scope ) già in fase 2;
-- se l'elenco delle entità esposte in lettura parta vuoto ( tutto da accendere ) o pieno ( tutto quello
-  che l'utente può già vedere );
-- quale versione della specifica MCP dichiarare in `initialize` e come gestire la negoziazione con i
-  client più vecchi.
+- ~~se l'elenco delle entità esposte parta vuoto o pieno~~: nella fase 1 parte con le sole tabelle di
+  riferimento senza dati personali ( comuni, provincie, regioni, stati, continenti, valute, lingue, iva,
+  udm ), e il progetto aggiunge le sue in `mcp.entita`; da confermare;
+- ~~quale versione della specifica dichiarare~~: il server conosce 2025-11-25, 2025-06-18 e 2025-03-26
+  ( `MCP_VERSIONI` ); ripete quella del client se la conosce, altrimenti risponde con la più recente.

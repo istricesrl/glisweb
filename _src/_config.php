@@ -1024,6 +1024,7 @@
     define( 'DIR_SRC_INC_CONTENTS'                      , DIR_BASE . '_src/_inc/_contents/' );
     define( 'DIR_SRC_INC_CONTROLLERS'                   , DIR_BASE . '_src/_inc/_controllers/' );
     define( 'DIR_SRC_INC_MACRO'                         , DIR_BASE . '_src/_inc/_macro/' );
+    define( 'DIR_SRC_INC_MCP'                           , DIR_BASE . '_src/_inc/_mcp/' );
     define( 'DIR_SRC_INC_PAGES'                         , DIR_BASE . '_src/_inc/_pages/' );
     define( 'DIR_SRC_JS'                                , DIR_BASE . '_src/_js/' );
     define( 'DIR_SRC_JS_LIB'                            , DIR_BASE . '_src/_js/_lib/' );
