@@ -678,18 +678,26 @@ function deploy-check() {
 # risposta si riprovano fino a tre volte, a CONTROLLO_PAUSA secondi l'uno dall'altro ( default 30 ).
 # Un 404 o un redirect al login non sono un guasto.
 #
+# Il codice non basta: un die() di _src/_config.php ( requisiti dell'ambiente, p.es. "la cartella di
+# installazione e' scrivibile" ) risponde 200 con un centinaio di byte, e il 21/12/2026 www.fabiomosti.it
+# e' rimasto cosi' 55 minuti senza che il controllo se ne accorgesse. Un 200 in text/html senza </html>
+# e' una pagina che non c'e', e si annulla subito: non e' una ricostruzione, riprovare non serve.
+#
 # $1 l'URL da controllare
 #
-# restituisce 0 se il sito risponde, 1 se all'ultimo tentativo risponde 5xx o non risponde
+# restituisce 0 se il sito risponde, 1 se all'ultimo tentativo risponde 5xx o non risponde, o se risponde
+# 200 con una pagina HTML troncata
 #
 function gw-controllo-sito() {
 
     local URL="$1"
     local CODE
+    local TIPO
     local TENTATIVO
+    local CORPO="$( mktemp )"
 
     for TENTATIVO in 1 2 3; do
-        CODE=$( curl -s -o /dev/null -w '%{http_code}' --max-time 600 "$URL" )
+        read -r CODE TIPO < <( curl -s -o "$CORPO" -w '%{http_code} %{content_type}\n' --max-time 600 "$URL" )
         echo "controllo di $URL ( tentativo $TENTATIVO ): HTTP $CODE"
         case "$CODE" in
             503|000) [ "$TENTATIVO" -lt 3 ] && sleep "${CONTROLLO_PAUSA:-30}" ;;
@@ -697,8 +705,15 @@ function gw-controllo-sito() {
         esac
     done
 
+    # un 200 in HTML senza la chiusura della pagina e' un die() o un errore fatale a meta' pagina
+    if [ "$CODE" = "200" ] && [[ "$TIPO" == text/html* ]] && ! grep -qi '</html>' "$CORPO"; then
+        echo "controllo di $URL: HTTP 200 ma pagina senza </html> ( $( wc -c < "$CORPO" ) byte ): $( head -c 200 "$CORPO" )"
+        CODE="KO"
+    fi
+    rm -f "$CORPO"
+
     case "$CODE" in
-        5??|000) return 1 ;;
+        5??|000|KO) return 1 ;;
         *) return 0 ;;
     esac
 

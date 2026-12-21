@@ -205,6 +205,13 @@ find ./$SUB/var                 -path "./$SUB/var/log" -prune                   
 # anche con centinaia di migliaia di log.
 [ -d "./$SUB/var/log" ] && find ./$SUB/var/log -type d -exec chmod 2770 {} +
 
+# la radice del deploy non la scrive il server web: _src/_config.php si ferma se DIR_BASE e' scrivibile.
+# Di norma lo garantisce gia' DMODE ( 2550 ), ma su CloudPanel il proprietario e' l'utente del pool e le
+# cartelle sono 2750, quindi la radice resta scrivibile per php-fpm: il 21/12/2026 www.fabiomosti.it,
+# messo in sicurezza dopo l'aggiornamento, ha risposto 55 minuti "la cartella di installazione e'
+# scrivibile". Si toglie la scrittura alla sola radice, come era stato fatto a mano il 27/11/2026
+chmod u-w "./$SUB/"
+
 # informazioni
 echo "permessi modificati"
 
