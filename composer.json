@@ -2,7 +2,12 @@
     "name": "istricesrl/glisweb",
     "description": "GlisWeb framework for web developement",
     "config": {
-        "vendor-dir": "_src/_lib/_ext"
+        "vendor-dir": "_src/_lib/_ext",
+        "audit": {
+            "ignore": {
+                "PKSA-2q83-1815-s24b": "tcpdf 6.x non avra' la correzione e la 7.0 vuole PHP 8.2; rischio basso, vedi _usr/_docs/_cve/GHSA-w76r-cf73-c2vx.md"
+            }
+        }
     },
     "require": {
         "php": ">=7.3",

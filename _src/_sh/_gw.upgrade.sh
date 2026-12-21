@@ -377,6 +377,10 @@ else
         ## salvo la data di aggiornamento
         echo $(date '+%Y-%m-%d %H:%M:%S' ) > ./var/latest.upgrade.conf
 
+        ## lo scrive root dopo _lamp.permissions.secure.sh: proprietario e permessi come la cartella var/
+        chown --reference=./var ./var/latest.upgrade.conf 2>/dev/null
+        chmod 640 ./var/latest.upgrade.conf
+
         ## documentazione
         #
         # le pagine della documentazione nascono dai sorgenti appena installati, quindi vanno

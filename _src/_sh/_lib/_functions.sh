@@ -389,6 +389,12 @@ function disallineamenti-manifest() {
 
     mv -f "$DISALLINEAMENTI_MANIFEST.tmp" "$DISALLINEAMENTI_MANIFEST"
 
+    # l'aggiornamento gira come root e il manifest si scrive dopo _lamp.permissions.secure.sh, quindi il file nuovo
+    # resterebbe di root e il controllo notturno, che non gira come root, non lo leggerebbe ( fabiomosti, 21/12/2026 ):
+    # gli si danno proprietario e permessi della cartella var/, come agli altri file
+    chown --reference=./var "$DISALLINEAMENTI_MANIFEST" 2>/dev/null
+    chmod 640 "$DISALLINEAMENTI_MANIFEST"
+
     echo "manifest dei disallineamenti scritto in $DISALLINEAMENTI_MANIFEST ( $( wc -l < "$DISALLINEAMENTI_MANIFEST" ) file )"
 
 }

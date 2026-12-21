@@ -36,6 +36,12 @@ come ci siamo protetti
 ======================
 **Nessuna modifica al framework, per ora**: l'HTML che arriva a TCPDF lo scrivono solo utenti autenticati, e la correzione richiede la 7.0, che vuole PHP 8.2. Il passaggio alla 7.x ( API compatibile ) e' in programma col passaggio a PHP 8; nel frattempo resta da valutare se togliere i tag `img` remoti dall'HTML delle stampe.
 
+Dal 2026-12-21 l'advisory e' in `config.audit.ignore` del `composer.json`, con il rimando a questa scheda: Composer 2.9
+blocca le versioni con advisory aperte, e tenere tcpdf `^6.11` bloccava l'intera risoluzione, tenendo twig alla 3.22.2,
+colpita dalle CVE del 21/12 e corretta nella 3.32.1 ( fabiomosti su cloudpanel03 ). L'ignore va tolto col passaggio
+alla 7.x.
+
 storia
 ======
 - 2026-12-15: prima valutazione; esposto, rischio basso: l'HTML delle stampe puo' contenere immagini remote, ma lo scrivono solo utenti autenticati del back-office
+- 2026-12-21: messa in `config.audit.ignore` del `composer.json`: col blocco delle advisory di Composer 2.9 teneva twig sotto la 3.32.1
