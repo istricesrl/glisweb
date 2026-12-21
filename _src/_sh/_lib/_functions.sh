@@ -750,7 +750,9 @@ function gw-gradino() {
     local STATO="$1"
     local REPO="$2"
     local PROVA="$3"
-    local LIVELLO CANONE TAG ZIP CARTELLA FILE
+    local LIVELLO CANONE TAG ZIP CARTELLA FILE PRECEDENTE
+    # un livello sopra la document root, come i dump di _mysql.upgrade.sh: dentro la document root i tag scaricati,
+    # con la configurazione copiata, sarebbero serviti da Apache; per questo va tolto anche dopo un errore
     local LAVORO="$( dirname "$( pwd )" )/var/$( date '+%Y%m%d%H%M%S' )-gradino"
     local CATENA=()
     local CANONI="./_etc/_current.schema"
@@ -771,12 +773,14 @@ function gw-gradino() {
 
         TAG=$( sed -n 2p "$CANONI" | tr -d '[:space:]' )
         if [ -z "$TAG" ]; then
-            echo "ERRORE: il database e' al livello $LIVELLO, sotto il canone $CANONE, e il canone non dice da che release passare: va ricostruito"
+            echo "ERRORE: il database e' al livello $LIVELLO, sotto il canone $CANONE, e nessuna release lo porta al canone: va ricostruito o migrato a mano"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
 
         if [ ${#CATENA[@]} -ge 5 ]; then
             echo "ERRORE: piu' di cinque gradini per arrivare al canone, il database va ricostruito"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
 
@@ -787,17 +791,35 @@ function gw-gradino() {
         ZIP="$LAVORO/$TAG.zip"
         if ! wget -q -O "$ZIP" "https://github.com/istricesrl/$REPO/archive/refs/tags/$TAG.zip" || [ ! -s "$ZIP" ]; then
             echo "ERRORE: scaricamento della release $TAG fallito"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
         if ! unzip -qq -o "$ZIP" -d "$LAVORO" || [ ! -f "$LAVORO/$REPO-$TAG/_src/_config.php" ]; then
             echo "ERRORE: la release $TAG scaricata non sembra una distribuzione del framework"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
         rm -f "$ZIP"
 
         CARTELLA="$LAVORO/$REPO-$TAG"
-        CATENA=( "$CARTELLA" "${CATENA[@]}" )
+
+        # il canone del gradino: le release fino alla 2.0 lo scrivono in _current.canon
         CANONI="$CARTELLA/_etc/_current.schema"
+        if [ ! -f "$CANONI" ]; then
+            CANONI="$CARTELLA/_etc/_current.canon"
+        fi
+
+        # un gradino che ha lo stesso canone non porta da nessuna parte: il suo _mysql.upgrade.sh rifiuterebbe il
+        # database come quello di adesso ( 21/12/2026, la 2.0.1 indicata come gradino del canone 202610033952, che e'
+        # anche il suo )
+        PRECEDENTE=$( sed -n 1p "$CANONI" 2> /dev/null | tr -d '[:space:]' )
+        if [ -n "$PRECEDENTE" ] && [[ ! "$PRECEDENTE" < "$CANONE" ]]; then
+            echo "ERRORE: la release $TAG ha il canone $PRECEDENTE, non anteriore a $CANONE, e non fa da gradino: il database va ricostruito o migrato a mano"
+            gw-gradino-pulizia "$LAVORO"
+            return 1
+        fi
+
+        CATENA=( "$CARTELLA" "${CATENA[@]}" )
 
     done
 
@@ -820,18 +842,35 @@ function gw-gradino() {
             "$CARTELLA/_src/_sh/_mysql.upgrade.sh" $STATO
         elif ! "$CARTELLA/_src/_sh/_mysql.upgrade.sh" $STATO --si; then
             echo "ERRORE: gradino $( basename "$CARTELLA" ) non riuscito, il dump e' in $LAVORO/backups/"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
 
     done
 
-    # tolgo i tag scaricati, che contengono anche la configurazione copiata; i dump restano
-    for CARTELLA in "${CATENA[@]}"; do
-        rm -rf "$CARTELLA"
-    done
-    rmdir "$LAVORO" 2> /dev/null
+    gw-gradino-pulizia "$LAVORO"
 
     echo "gradino completato, il database e' pronto per le patch della linea nuova"
+    return 0
+
+}
+
+#
+# Toglie la cartella di lavoro di gw-gradino(), andato bene o no.
+#
+# I tag scaricati contengono anche la configurazione copiata dal deploy, quindi non devono restare: fino al
+# 21/12/2026 un gradino fallito li lasciava ( 66 MB di root:root su www.fabiomosti.it ). I dump dei gradini, in
+# backups/, restano: sono la strada per tornare indietro.
+#
+# $1 la cartella di lavoro
+#
+function gw-gradino-pulizia() {
+
+    local LAVORO="$1"
+
+    [ -n "$LAVORO" ] && [ -d "$LAVORO" ] || return 0
+    find "$LAVORO" -mindepth 1 -maxdepth 1 ! -name backups -exec rm -rf {} +
+    rmdir "$LAVORO" 2> /dev/null
     return 0
 
 }
