@@ -46,6 +46,25 @@ class cacheUtilsCest
         $I->dontSee('bool(false)');
     }
 
+    // cacheWrite() -> una ricostruzione dell'albero delle pagine con errori non deve scrivere la cache ( _330.pages.php )
+    public function cacheWriteRicostruzioneFallita(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_cache.utils/_cacheWrite.02.php');
+        $I->seeInSource("bool(true)\nbool(true)");
+        $I->dontSee('bool(false)');
+    }
+
+    // _310.pages.php -> in ogni modulo una query fallita ( false ) deve finire in $cf['contents']['errors'], non passare per un elenco vuoto
+    public function ricostruzioneQueryFallita(UnitTester $I)
+    {
+        foreach( glob( DIR_BASE . '_mod/*/_src/_config/_310.pages.php' ) as $f ) {
+            $codice = file_get_contents( $f );
+            preg_match_all( '/^\s*if\s*\(\s*is_array\s*\(\s*\$(pgs|art)\s*\)\s*\)/m', $codice, $usi );
+            preg_match_all( '/if\( \$(pgs|art) === false \) \{\n\s*\$cf\[\'contents\'\]\[\'errors\'\]\[\] = /', $codice, $controlli );
+            $I->assertEquals( count( $usi[0] ), count( $controlli[0] ), $f . ': query delle pagine senza controllo dell\'errore' );
+        }
+    }
+
     // cacheRead() -> con il motore apcu una chiave assente dall'APCU si cerca su disco, e la scrittura nell'APCU toglie la copia su disco
     public function cacheReadApcuDisco(UnitTester $I)
     {
