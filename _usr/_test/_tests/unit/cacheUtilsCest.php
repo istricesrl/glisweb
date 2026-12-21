@@ -121,6 +121,19 @@ class cacheUtilsCest
         $I->seeInSource("bool(false)\nbool(true)\nbool(true)");
     }
 
+    // memcacheWriteIndex() -> cento memcacheWrite() non scrivono l'indice CACHE_INDEX, memcacheWriteIndex() lo scrive una volta sola
+    public function memcacheWriteIndexConteggio(UnitTester $I)
+    {
+        if( ! class_exists( 'Memcached' ) ) {
+            $I->markTestSkipped( 'Memcached non installato' );
+        }
+        $I->amOnPage('/_usr/_examples/_lib/_memcache.tools/_memcacheWriteIndex.02.php');
+        if( strpos( $I->grabPageSource(), 'memcache non disponibile' ) !== false ) {
+            $I->markTestSkipped( 'memcache non configurato su questo deploy' );
+        }
+        $I->seeInSource("int(0)\nint(1)\nint(100)");
+    }
+
     // settaggi post test
     public function _after(UnitTester $I)
     {
