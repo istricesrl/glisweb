@@ -125,7 +125,10 @@
 
         switch( cacheEngine() ) {
             case 'memcache':
-                return memcacheGetKeyAge( $cf['memcache']['connection'], $key );
+                // prima il disco: la copia su disco c'è solo se memcache ha rifiutato l'ultima scrittura ( vedi cacheWrite() ),
+                // e in memcache può essere rimasta la chiave _AGE della scrittura prima
+                $r = diskGetKeyAge( $key );
+                return ( $r !== false ) ? $r : memcacheGetKeyAge( $cf['memcache']['connection'], $key );
             case 'apcu':
                 $r = apcuGetKeyAge( $key );
                 return ( $r !== false ) ? $r : diskGetKeyAge( $key );
@@ -142,8 +145,11 @@
     /**
      * scrive un dato in cache
      *
-     * Questa funzione scrive un dato in cache con il motore della richiesta corrente; con il motore apcu, se la scrittura
-     * fallisce ( p.es. perché la memoria è piena ) il dato va su disco.
+     * Questa funzione scrive un dato in cache con il motore della richiesta corrente; con i motori memcache e apcu, se la
+     * scrittura fallisce il dato va su disco: per l'APCU perché la memoria è piena, per memcache perché il dato supera la
+     * dimensione massima di un oggetto ( l'opzione -I di memcached, 1 MB di default ). Fino al 2026-12-21 con memcache il
+     * fallimento restituiva false e basta: su utensilerialughese l'albero delle pagine superava il MB, nessuno guardava
+     * l'esito e ogni richiesta lo ricostruiva.
      *
      * @param       string      $key        la chiave con cui scrivere il dato, senza il seme
      * @param       mixed       $data       il dato da scrivere
@@ -159,7 +165,13 @@
         switch( cacheEngine() ) {
 
             case 'memcache':
-                return memcacheWrite( $cf['memcache']['connection'], $key, $data, ( ( $ttl === null ) ? MEMCACHE_DEFAULT_TTL : $ttl ) );
+                if( memcacheWrite( $cf['memcache']['connection'], $key, $data, ( ( $ttl === null ) ? MEMCACHE_DEFAULT_TTL : $ttl ) ) ) {
+                    diskDelete( $key );
+                    return true;
+                }
+                memcacheDelete( $cf['memcache']['connection'], $key );
+                logger( 'scrittura memcache fallita per la chiave ' . $key . ', scrivo su disco', 'cache', LOG_WARNING );
+                return diskWrite( $key, $data, ( ( $ttl === null ) ? DISK_DEFAULT_TTL : $ttl ) );
 
             case 'apcu':
                 if( apcuWrite( $key, $data, ( ( $ttl === null ) ? APCU_DEFAULT_TTL : $ttl ) ) ) {
@@ -291,7 +303,8 @@
     /**
      * cancella un dato dalla cache
      *
-     * Questa funzione cancella una chiave con il motore della richiesta corrente ( con il motore apcu anche dal disco ).
+     * Questa funzione cancella una chiave con il motore della richiesta corrente ( con i motori memcache e apcu anche dal
+     * disco, vedi cacheWrite() ).
      *
      * @param       string      $key        la chiave da cancellare, senza il seme
      *
@@ -304,7 +317,9 @@
 
         switch( cacheEngine() ) {
             case 'memcache':
-                return memcacheDelete( $cf['memcache']['connection'], $key );
+                $m = memcacheDelete( $cf['memcache']['connection'], $key );
+                $d = diskDelete( $key );
+                return $m || $d;
             case 'apcu':
                 $a = apcuDelete( $key );
                 $d = diskDelete( $key );
@@ -346,8 +361,8 @@
     /**
      * legge un dato dalla cache
      *
-     * Questa funzione legge una chiave con il motore della richiesta corrente; con il motore apcu, se la chiave non è
-     * nell'APCU la cerca su disco ( vedi cacheWrite() ).
+     * Questa funzione legge una chiave con il motore della richiesta corrente; con i motori memcache e apcu, se la chiave
+     * non è nel motore la cerca su disco ( vedi cacheWrite() ).
      *
      * @param       string      $key        la chiave da leggere, senza il seme
      *
@@ -360,7 +375,8 @@
 
         switch( cacheEngine() ) {
             case 'memcache':
-                return memcacheRead( $cf['memcache']['connection'], $key );
+                $r = memcacheRead( $cf['memcache']['connection'], $key );
+                return ( $r !== false ) ? $r : diskRead( $key );
             case 'apcu':
                 $r = apcuRead( $key );
                 return ( $r !== false ) ? $r : diskRead( $key );

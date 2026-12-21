@@ -73,6 +73,19 @@ class cacheUtilsCest
         $I->seeInSource("string(18) \"TEST CONTENT DISCO\"\nbool(true)\nbool(false)");
     }
 
+    // cacheWrite() -> con il motore memcache un dato che memcache rifiuta ( oltre il -I di memcached ) va su disco, cacheRead() lo ritrova e la scrittura dopo toglie la copia
+    public function cacheWriteMemcacheDisco(UnitTester $I)
+    {
+        if( ! class_exists( 'Memcached' ) ) {
+            $I->markTestSkipped( 'Memcached non installato' );
+        }
+        $I->amOnPage('/_usr/_examples/_lib/_cache.utils/_cacheWrite.03.php');
+        if( strpos( $I->grabPageSource(), 'memcache non disponibile' ) !== false ) {
+            $I->markTestSkipped( 'memcache non configurato su questo deploy' );
+        }
+        $I->seeInSource("bool(true)\nbool(true)\nbool(true)\nbool(true)\nbool(false)");
+    }
+
     // cacheGetKeyAge() -> deve restituire il timestamp della scrittura
     public function cacheGetKeyAge(UnitTester $I)
     {

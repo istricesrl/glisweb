@@ -65,19 +65,35 @@
         // cache delle pagine
         if( $cf['contents']['cached'] === false ) {
 
-            // scrittura della cache
-            cacheWrite( CONTENTS_PAGES_KEY, $cf['contents']['pages'] );
-            cacheWrite( CONTENTS_TREE_KEY, $cf['contents']['tree'] );
-            cacheWrite( CONTENTS_INDEX_KEY, $cf['contents']['index'] );
-            cacheWrite( CONTENTS_REVERSE_KEY, $cf['contents']['reverse'] );
-            cacheWrite( CONTENTS_SHORTCUTS_KEY, $cf['contents']['shortcuts'] );
-            cacheWrite( CONTENTS_PAGES_CACHED, time() );
+            // scrittura della cache; fino al 2026-12-21 l'esito non si guardava, e su utensilerialughese CONTENTS_PAGES_KEY
+            // superava il MB di memcached: la scrittura falliva, il log diceva «scritta in cache» e ogni richiesta ricostruiva
+            // l'albero. Ora cacheWrite() ripiega sul disco, e se fallisce anche lì CONTENTS_PAGES_CACHED non si scrive
+            $scritte = array(
+                CONTENTS_PAGES_KEY      => cacheWrite( CONTENTS_PAGES_KEY, $cf['contents']['pages'] ),
+                CONTENTS_TREE_KEY       => cacheWrite( CONTENTS_TREE_KEY, $cf['contents']['tree'] ),
+                CONTENTS_INDEX_KEY      => cacheWrite( CONTENTS_INDEX_KEY, $cf['contents']['index'] ),
+                CONTENTS_REVERSE_KEY    => cacheWrite( CONTENTS_REVERSE_KEY, $cf['contents']['reverse'] ),
+                CONTENTS_SHORTCUTS_KEY  => cacheWrite( CONTENTS_SHORTCUTS_KEY, $cf['contents']['shortcuts'] )
+            );
+            $fallite = array_keys( $scritte, false, true );
 
             // timer
             timerCheck( $cf['speed'], '-> fine scrittura cache pagine' );
 
-            // log
-            logger( 'struttura delle pagine scritta in cache ( ' . cacheEngine() . ' )', 'speed', LOG_INFO );
+            if( empty( $fallite ) ) {
+
+                // la cache è valida solo se c'è tutto
+                cacheWrite( CONTENTS_PAGES_CACHED, time() );
+
+                // log
+                logger( 'struttura delle pagine scritta in cache ( ' . cacheEngine() . ' )', 'speed', LOG_INFO );
+
+            } else {
+
+                // log
+                logger( 'scrittura della cache dei contenuti fallita ( ' . cacheEngine() . ' ) per le chiavi: ' . implode( ', ', $fallite ) . ', la richiesta dopo ricostruisce', 'speed', LOG_ERR );
+
+            }
 
             // tolgo il lock della ricostruzione, se è mio ( vedi _300.pages.php )
             if( ! empty( $cf['contents']['lock'] ) ) {
