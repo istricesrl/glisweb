@@ -668,6 +668,43 @@ function deploy-check() {
 }
 
 #
+# Controlla che un URL del sito risponda dopo un aggiornamento, aspettando la ricostruzione della cache.
+#
+# Dopo l'aggiornamento la cache delle pagine e' vuota, e la prima richiesta ricostruisce l'albero: fino
+# al 21/12/2026 _gw.upgrade.sh aspettava 60 secondi, e su utensilerialughese, dove la ricostruzione dura
+# di piu', il controllo prendeva HTTP 000 e annullava proprio l'aggiornamento che la correggeva. Ora si
+# aspetta quanto il lock della ricostruzione ( CONTENTS_PAGES_LOCK_TTL, 600 s, come deploy-task-http ),
+# e un 503 ( la ricostruzione la sta facendo un'altra richiesta, vedi _300.pages.php ) o nessuna
+# risposta si riprovano fino a tre volte, a CONTROLLO_PAUSA secondi l'uno dall'altro ( default 30 ).
+# Un 404 o un redirect al login non sono un guasto.
+#
+# $1 l'URL da controllare
+#
+# restituisce 0 se il sito risponde, 1 se all'ultimo tentativo risponde 5xx o non risponde
+#
+function gw-controllo-sito() {
+
+    local URL="$1"
+    local CODE
+    local TENTATIVO
+
+    for TENTATIVO in 1 2 3; do
+        CODE=$( curl -s -o /dev/null -w '%{http_code}' --max-time 600 "$URL" )
+        echo "controllo di $URL ( tentativo $TENTATIVO ): HTTP $CODE"
+        case "$CODE" in
+            503|000) [ "$TENTATIVO" -lt 3 ] && sleep "${CONTROLLO_PAUSA:-30}" ;;
+            *) break ;;
+        esac
+    done
+
+    case "$CODE" in
+        5??|000) return 1 ;;
+        *) return 0 ;;
+    esac
+
+}
+
+#
 # Porta al canone del framework appena installato un database rimasto alla linea di release precedente.
 #
 # A ogni release minore o maggiore le patch datate della linea vecchia vengono assorbite nei file base

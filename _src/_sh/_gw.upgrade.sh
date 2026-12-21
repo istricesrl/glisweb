@@ -343,23 +343,10 @@ else
 
             rm -rf ./var/cache/*
             controlloKO=""
-            # la cache delle pagine e' vuota e la prima richiesta la ricostruisce: fino al 21/12/2026 si aspettava
-            # 60 secondi, e su utensilerialughese, dove la ricostruzione dura di piu', il controllo prendeva HTTP 000
-            # e annullava proprio l'aggiornamento che la correggeva. Ora si aspetta quanto il lock della ricostruzione
-            # ( CONTENTS_PAGES_LOCK_TTL, 600 s, come il task della cache in _functions.sh ), e un 503 ( la
-            # ricostruzione la sta facendo un visitatore, vedi _300.pages.php ) o un 000 si riprovano tre volte
+            # la cache delle pagine e' vuota e la prima richiesta la ricostruisce: gw-controllo-sito aspetta fino a
+            # 600 secondi e riprova un 503 o un 000 ( vedi _src/_sh/_lib/_functions.sh )
             for URL in $( grep -v '^\s*#' ../update.check.conf ); do
-                for TENTATIVO in 1 2 3; do
-                    CODE=$( curl -s -o /dev/null -w '%{http_code}' --max-time 600 "$URL" )
-                    echo "controllo di $URL ( tentativo $TENTATIVO ): HTTP $CODE"
-                    case "$CODE" in
-                        503|000) [ "$TENTATIVO" -lt 3 ] && sleep 30 ;;
-                        *) break ;;
-                    esac
-                done
-                case "$CODE" in
-                    5??|000) controlloKO="1" ;;
-                esac
+                gw-controllo-sito "$URL" || controlloKO="1"
             done
 
             if [ -n "$controlloKO" ]; then
