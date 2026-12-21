@@ -16,7 +16,7 @@
 -- e un database costruito da zero, che le ha applicate tutte, non riceve niente.
 --
 -- Cosa NON fa: non tocca i buchi che la 202612151000 non copre, p.es. 202611241704-708 ( report dei magazzini ), che
--- restano segnalati perche' vanno valutati uno per uno.
+-- vanno valutati uno per uno: quelli trovati il 21/12/2026 li chiude la 202612211100.
 --
 -- IDEMPOTENTE.
 
