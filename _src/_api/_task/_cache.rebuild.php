@@ -75,7 +75,7 @@
 
     // il lock della ricostruzione ( vedi _300.pages.php ) l'ha tolto _330.pages.php alla fine del bootstrap: lo riprendo, così
     // chi arriva mentre la cache è vuota, fra lo svuotamento e la riscrittura, aspetta invece di ricostruire da sé
-    $cf['contents']['lock'] = cacheAdd( CONTENTS_PAGES_LOCK, time(), CONTENTS_PAGES_LOCK_TTL );
+    $cf['contents']['lock'] = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
 
     // svuotamento della cache del sito, in tutti i motori, tranne il lock ( che memcacheFlush() non tocca comunque, perché
     // non sta nell'indice )
@@ -95,6 +95,7 @@
     // tolgo il lock, se è mio
     if( $cf['contents']['lock'] ) {
         cacheDelete( CONTENTS_PAGES_LOCK );
+        $cf['contents']['lock'] = false;
     }
 
     // tempo totale

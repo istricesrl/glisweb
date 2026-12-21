@@ -64,7 +64,7 @@
         $cf['contents']['cached'] = false;
 
         // il lock lo prende anche il refresh forzato, se è libero: chi trova la cache vecchia nel frattempo non ricostruisce
-        $cf['contents']['lock'] = cacheAdd( CONTENTS_PAGES_LOCK, time(), CONTENTS_PAGES_LOCK_TTL );
+        $cf['contents']['lock'] = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
 
         // log
         logger( 'la costante MEMCACHE_REFRESH è definita, forzo il refresh della cache', 'speed', LOG_INFO );
@@ -78,7 +78,12 @@
     ) {
 
         // provo a prendere il lock della ricostruzione
-        $preso = cacheAdd( CONTENTS_PAGES_LOCK, time(), CONTENTS_PAGES_LOCK_TTL );
+        $preso = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
+
+        // se il lock c'è ma chi l'ha preso è morto ( vedi cacheLockOrphan() ) lo tolgo e riprovo
+        if( ! $preso && cacheLockOrphan( CONTENTS_PAGES_LOCK ) ) {
+            $preso = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
+        }
 
         if( $preso || cacheRead( CONTENTS_PAGES_LOCK ) === false ) {
 
@@ -106,7 +111,7 @@
             do {
                 usleep( 250000 );
                 $cf['contents']['pages'] = cacheRead( CONTENTS_PAGES_KEY );
-            } while( $cf['contents']['pages'] === false && time() < $attesa && cacheRead( CONTENTS_PAGES_LOCK ) !== false );
+            } while( $cf['contents']['pages'] === false && time() < $attesa && ! cacheLockOrphan( CONTENTS_PAGES_LOCK ) && cacheRead( CONTENTS_PAGES_LOCK ) !== false );
 
             // rileggo il resto
             $cf['contents']['cached']               = cacheRead( CONTENTS_PAGES_CACHED );
@@ -126,7 +131,12 @@
                 // l'altra ricostruzione non è finita in tempo, o è morta: ricostruisco da me, ma solo se il lock è libero e
                 // lo prendo io; fino al 2026-12-21 ricostruiva chiunque scadesse l'attesa, e su utensilerialughese, dove
                 // la ricostruzione dura più di CONTENTS_PAGES_LOCK_WAIT secondi, ne partivano cinque insieme
-                $preso = cacheAdd( CONTENTS_PAGES_LOCK, time(), CONTENTS_PAGES_LOCK_TTL );
+                $preso = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
+
+                // se il lock c'è ma chi l'ha preso è morto lo tolgo e riprovo
+                if( ! $preso && cacheLockOrphan( CONTENTS_PAGES_LOCK ) ) {
+                    $preso = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
+                }
 
                 if( $preso || cacheRead( CONTENTS_PAGES_LOCK ) === false ) {
 
@@ -163,6 +173,14 @@
         // log
         logger( 'cache dei contenuti trovata ( ' . cacheEngine() . ' )', 'speed' );
 
+    }
+
+    // se la richiesta muore fra qui e _330.pages.php ( fatal, memoria esaurita, max_execution_time ) il lock resterebbe in
+    // piedi fino a CONTENTS_PAGES_LOCK_TTL secondi, con il sito in 503 per chi non ha la copia in cache: fino al 2026-12-21
+    // succedeva su utensilerialughese, dieci minuti a ogni ricostruzione morta; _330.pages.php azzera $cf['contents']['lock']
+    // quando lo toglie, quindi qui si toglie solo se nessuno l'ha fatto
+    if( ! empty( $cf['contents']['lock'] ) ) {
+        register_shutdown_function( 'cachePagesLockShutdown' );
     }
 
     /**

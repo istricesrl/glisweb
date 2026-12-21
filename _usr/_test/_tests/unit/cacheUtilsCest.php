@@ -108,6 +108,20 @@ class cacheUtilsCest
         $I->seeInSource("bool(true)\nint(200)\nbool(true)");
     }
 
+    // cacheLockOrphan() -> toglie il lock di un processo morto di questa macchina, non quello di un processo vivo né quello nel formato vecchio
+    public function cacheLockOrphan(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_cache.utils/_cacheLockOrphan.01.php');
+        $I->seeInSource("bool(true)\nbool(true)\nbool(false)\nbool(false)");
+    }
+
+    // cachePagesLockShutdown() -> una richiesta che ha il lock della ricostruzione e muore prima di _330.pages.php lo toglie
+    public function cachePagesLockShutdown(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_cache.utils/_cachePagesLockShutdown.01.php');
+        $I->seeInSource("bool(true)\nbool(true)");
+    }
+
     // memcacheWriteIndex() -> memcacheWrite() accumula la voce dell'indice CACHE_INDEX, che si scrive una volta sola
     public function memcacheWriteIndex(UnitTester $I)
     {

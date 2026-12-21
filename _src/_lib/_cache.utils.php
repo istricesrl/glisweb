@@ -218,6 +218,77 @@
     }
 
     /**
+     * valore da scrivere in un lock preso con cacheAdd()
+     *
+     * Questa funzione restituisce il titolare del lock nella forma host:pid:timestamp, così chi trova il lock occupato
+     * può sapere con cacheLockOrphan() se il processo che l'ha preso è ancora vivo.
+     *
+     * @return      string                  il valore del lock
+     *
+     */
+    function cacheLockValue() {
+
+        return gethostname() . ':' . getmypid() . ':' . time();
+
+    }
+
+    /**
+     * toglie un lock il cui titolare è morto
+     *
+     * Questa funzione legge un lock scritto con cacheAdd() e cacheLockValue() e, se il processo che l'ha preso girava su
+     * questa macchina e non esiste più ( niente /proc/<pid> ), lo cancella: senza, un processo ucciso senza passare dalle
+     * shutdown function ( kill, crash del processo di Apache ) lascia il lock in piedi fino al suo TTL. Un lock scritto
+     * da un'altra macchina, o nel formato vecchio ( il solo timestamp ), non si tocca e resta fino al TTL.
+     *
+     * @param       string      $key        la chiave del lock, senza il seme
+     *
+     * @return      bool                    true se il lock era orfano ed è stato cancellato, false altrimenti
+     *
+     */
+    function cacheLockOrphan( $key ) {
+
+        $lock = cacheRead( $key );
+
+        if( is_string( $lock ) && preg_match( '/^(.+):([0-9]+):([0-9]+)$/', $lock, $titolare )
+            && $titolare[1] === gethostname()
+            && (int) $titolare[2] !== getmypid()
+            && is_dir( '/proc/self' )
+            && ! file_exists( '/proc/' . $titolare[2] )
+        ) {
+            logger( 'lock ' . $key . ' orfano ( ' . $lock . ', processo non più in vita ), lo tolgo', 'cache', LOG_WARNING );
+            return cacheDelete( $key );
+        }
+
+        return false;
+
+    }
+
+    /**
+     * toglie il lock della ricostruzione dei contenuti a fine richiesta, se è ancora mio
+     *
+     * Questa funzione si registra con register_shutdown_function() in _src/_config/_300.pages.php quando la richiesta
+     * prende CONTENTS_PAGES_LOCK: se la richiesta muore prima di _src/_config/_330.pages.php ( fatal, memoria esaurita,
+     * max_execution_time ) il lock resterebbe fino a CONTENTS_PAGES_LOCK_TTL secondi, con il sito in 503 per chi non ha
+     * la copia in cache. _330.pages.php azzera $cf['contents']['lock'] quando lo toglie, quindi qui si toglie solo se
+     * nessuno l'ha già fatto.
+     *
+     * @return      void
+     *
+     */
+    function cachePagesLockShutdown() {
+
+        global $cf;
+
+        if( ! empty( $cf['contents']['lock'] ) ) {
+            cacheDelete( CONTENTS_PAGES_LOCK );
+            $cf['contents']['lock'] = false;
+            $errore = error_get_last();
+            logger( 'ricostruzione dei contenuti interrotta prima della scrittura della cache, tolgo il lock' . ( ( $errore !== null ) ? ': ' . $errore['message'] . ' in ' . $errore['file'] . ':' . $errore['line'] : '' ), 'speed', LOG_ERR );
+        }
+
+    }
+
+    /**
      * cancella un dato dalla cache
      *
      * Questa funzione cancella una chiave con il motore della richiesta corrente ( con il motore apcu anche dal disco ).

@@ -50,6 +50,7 @@
         // tolgo il lock della ricostruzione, se è mio ( vedi _300.pages.php ), così la richiesta dopo può riprovare
         if( ! empty( $cf['contents']['lock'] ) ) {
             cacheDelete( CONTENTS_PAGES_LOCK );
+            $cf['contents']['lock'] = false;
         }
 
     } else {
@@ -81,6 +82,7 @@
             // tolgo il lock della ricostruzione, se è mio ( vedi _300.pages.php )
             if( ! empty( $cf['contents']['lock'] ) ) {
                 cacheDelete( CONTENTS_PAGES_LOCK );
+                $cf['contents']['lock'] = false;
             }
 
         } else {
