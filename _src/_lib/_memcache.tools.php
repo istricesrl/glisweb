@@ -48,6 +48,7 @@
      * funzione                         | descrizione
      * ---------------------------------|---------------------------------------------------------------
      * memcacheWrite()                  | scrive un dato in cache
+     * memcacheWriteIndex()             | accumula le voci dell'indice CACHE_INDEX e le scrive una volta sola
      * memcacheAdd()                    | scrive un dato in cache solo se la chiave non c'è ( per i lock )
      * memcacheDelete()                 | cancella un dato dalla cache
      * memcacheFlush()                  | cancella tutti i dati dalla cache
@@ -226,20 +227,17 @@
      *
      * Questa funzione serializza il dato e lo scrive in cache con la chiave indicata ( a cui aggiunge il seme del sito ) e con
      * la compressione attiva; se la scrittura riesce scrive anche la chiave _AGE con il timestamp corrente e lo stesso TTL
-     * ( vedi memcacheGetKeyAge(); la chiave _AGE non entra nell'indice ) e aggiorna l'indice delle chiavi del sito, la chiave
-     * CACHE_INDEX, che associa a ogni chiave il momento della scrittura e il TTL, ed è quello che memcacheFlush() usa per
-     * sapere cosa cancellare. L'indice viene scritto senza scadenza, e a ogni scrittura perde le voci delle chiavi il cui TTL
-     * è già trascorso. Se la connessione è assente o non è un oggetto la funzione logga l'errore e restituisce false senza
-     * scrivere niente.
-     *
-     * TODO la lettura e la riscrittura dell'indice non sono atomiche, quindi due scritture contemporanee possono perdere una voce.
+     * ( vedi memcacheGetKeyAge(); la chiave _AGE non entra nell'indice ) e registra la chiave nell'indice delle chiavi del sito,
+     * la chiave CACHE_INDEX, che memcacheFlush() usa per sapere cosa cancellare. La voce dell'indice non si scrive subito: la
+     * accumula memcacheWriteIndex(), che scrive l'indice una volta sola a fine richiesta ( vedi lì ). Se la connessione è
+     * assente o non è un oggetto la funzione logga l'errore e restituisce false senza scrivere niente.
      *
      * @param       object      $conn   la connessione a Memcached
      * @param       string      $key    la chiave con cui scrivere il dato, senza il seme
      * @param       mixed       $data   il dato da scrivere
      * @param       int         $ttl    il tempo di vita della chiave in secondi ( default MEMCACHE_DEFAULT_TTL, 0 per nessuna scadenza )
      *
-     * @return      bool                true se sono stati scritti sia il dato sia l'indice, false altrimenti
+     * @return      bool                true se il dato è stato scritto, false altrimenti
      *
      */
     function memcacheWrite($conn, $key, $data, $ttl = MEMCACHE_DEFAULT_TTL)
@@ -271,27 +269,96 @@
                 if ($conn->set(memcacheAddKeyAgeSuffix($key), serialize(time()), $ttl) === false) {
                     logger('impossibile (' . $conn->getResultCode() . ') scrivere la chiave: ' . memcacheAddKeyAgeSuffix($key), 'memcache', LOG_ERR);
                 }
-                $idxKey = 'CACHE_INDEX';
-                $m = memcacheRead($conn, memcacheUniqueKey($idxKey));
-                if (!is_array($m)) {
-                    $m = [];
-                }
-                // l'indice non scade ( TTL 0 ), perché con il TTL della chiave appena scritta una chiave breve lo faceva
-                // scadere prima di quelle che elenca; per non farlo crescere senza limiti si tolgono le voci già scadute ( 2026-09-24 )
-                foreach ($m as $k => $v) {
-                    if (! empty($v['ttl']) && $v['time'] + $v['ttl'] < time()) {
-                        unset($m[$k]);
-                    }
-                }
-                $m[$key] = array('time' => time(), 'ttl' => $ttl);
-                $r = $conn->set(memcacheUniqueKey($idxKey), serialize($m), 0);
-                if ($r === false) {
-                    logger('impossibile (' . $conn->getResultCode() . ') aggiornare l\'indice dopo aver scritto la chiave: ' . $key, 'memcache', LOG_ERR);
-                }
+                // la voce dell'indice si accumula e si scrive a fine richiesta; fino al 2026-12-21 ogni scrittura rileggeva e
+                // riscriveva l'indice intero, e su utensilerialughese ( 5.000 chiavi, 715 KB di indice ) la ricostruzione
+                // dell'albero delle pagine passava così 42 dei suoi 46 secondi
+                memcacheWriteIndex($conn, $key, $ttl);
             }
 
             return $r;
         }
+    }
+
+    /**
+     * accumula le voci dell'indice CACHE_INDEX e le scrive una volta sola
+     *
+     * Chiamata con una chiave ( già completa del seme ), la funzione la mette fra le voci in attesa per quella connessione,
+     * con il momento della scrittura e il TTL, e alla prima voce registra se stessa come funzione di shutdown, così l'indice
+     * si scrive una volta sola alla fine della richiesta, anche se la richiesta finisce con die() o exit(). Chiamata senza
+     * chiave scrive subito le voci in attesa: rilegge l'indice, ne toglie le voci delle chiavi il cui TTL è già trascorso,
+     * aggiunge quelle in attesa e lo riscrive senza scadenza ( con il TTL di una chiave breve l'indice scadeva prima delle
+     * chiavi che elenca, 2026-09-24 ). memcacheFlush() la chiama così prima di leggere l'indice, perché le chiavi scritte
+     * nella richiesta corrente ci siano.
+     *
+     * Fino al 2026-12-21 l'indice si rileggeva e riscriveva intero a ogni memcacheWrite(): un costo quadratico nel numero di
+     * chiavi, che su un sito con qualche migliaio di pagine rendeva la ricostruzione dell'albero più lunga di
+     * CONTENTS_PAGES_LOCK_WAIT.
+     *
+     * TODO la lettura e la riscrittura dell'indice non sono atomiche, quindi due richieste che lo scrivono insieme possono
+     * perdere una voce ( issue #605 ); scrivendolo una volta per richiesta la finestra è più stretta, ma c'è ancora.
+     *
+     * @param       object      $conn   la connessione a Memcached
+     * @param       string      $key    la chiave da registrare nell'indice, già completa del seme ( NULL per scrivere le voci in attesa )
+     * @param       int         $ttl    il tempo di vita della chiave in secondi ( 0 per nessuna scadenza )
+     *
+     * @return      bool                true se la voce è stata accumulata o l'indice è stato scritto ( o non c'era niente da scrivere ), false altrimenti
+     *
+     */
+    function memcacheWriteIndex($conn, $key = NULL, $ttl = 0)
+    {
+
+        static $attesa = array();
+
+        if (! is_object($conn)) {
+
+            logger('connessione al server assente per scrivere l\'indice delle chiavi', 'memcache');
+
+            return false;
+        }
+
+        $id = spl_object_hash($conn);
+
+        if ($key !== NULL) {
+
+            // la prima voce per questa connessione registra la scrittura a fine richiesta
+            if (! isset($attesa[$id])) {
+                $attesa[$id] = array('conn' => $conn, 'keys' => array());
+                register_shutdown_function('memcacheWriteIndex', $conn);
+            }
+
+            $attesa[$id]['keys'][$key] = array('time' => time(), 'ttl' => $ttl);
+
+            return true;
+        }
+
+        if (empty($attesa[$id]['keys'])) {
+            return true;
+        }
+
+        $idxKey = 'CACHE_INDEX';
+        $m = memcacheRead($conn, memcacheUniqueKey($idxKey));
+        if (! is_array($m)) {
+            $m = array();
+        }
+
+        // per non far crescere l'indice senza limiti si tolgono le voci già scadute ( 2026-09-24 )
+        foreach ($m as $k => $v) {
+            if (! empty($v['ttl']) && $v['time'] + $v['ttl'] < time()) {
+                unset($m[$k]);
+            }
+        }
+
+        $m = array_replace($m, $attesa[$id]['keys']);
+
+        $r = $conn->set(memcacheUniqueKey($idxKey), serialize($m), 0);
+        if ($r === false) {
+            logger('impossibile (' . $conn->getResultCode() . ') aggiornare l\'indice con ' . count($attesa[$id]['keys']) . ' chiavi', 'memcache', LOG_ERR);
+        }
+
+        // le voci scritte non sono più in attesa; la funzione di shutdown resta registrata, e se non c'è altro non fa niente
+        $attesa[$id]['keys'] = array();
+
+        return $r;
     }
 
     /**
@@ -402,6 +469,9 @@
             logWrite('MEMCACHE_UNIQUE_SEED non definito o vuoto', 'memcache');
             return false;
         }
+
+        // le chiavi scritte in questa richiesta entrano nell'indice prima di leggerlo ( vedi memcacheWriteIndex() )
+        memcacheWriteIndex($conn);
 
         // recupero indice chiavi
         try {

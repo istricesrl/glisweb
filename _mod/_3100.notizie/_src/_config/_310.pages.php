@@ -123,12 +123,6 @@
                         'id_categoria_notizie'
                     );
 
-                    aggiungiContenuti(
-                        $cf['contents']['pages'][$pid],
-                        $pg['id'],
-                        'id_categoria_notizie'
-                    );
-
                     aggiungiImmagini(
                         $cf['contents']['pages'][$pid],
                         $pg['id'],
@@ -279,12 +273,6 @@
 
                         // se è soltanto in anteprima la pagina è riservata al gruppo anteprima
                         aggiungiPubblicazione(
-                            $cf['contents']['pages'][$pid],
-                            $pg['id'],
-                            'id_notizia'
-                        );
-
-                        aggiungiContenuti(
                             $cf['contents']['pages'][$pid],
                             $pg['id'],
                             'id_notizia'

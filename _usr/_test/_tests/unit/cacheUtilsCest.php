@@ -108,6 +108,19 @@ class cacheUtilsCest
         $I->seeInSource("bool(true)\nint(200)\nbool(true)");
     }
 
+    // memcacheWriteIndex() -> memcacheWrite() accumula la voce dell'indice CACHE_INDEX, che si scrive una volta sola
+    public function memcacheWriteIndex(UnitTester $I)
+    {
+        if( ! class_exists( 'Memcached' ) ) {
+            $I->markTestSkipped( 'Memcached non installato' );
+        }
+        $I->amOnPage('/_usr/_examples/_lib/_memcache.tools/_memcacheWriteIndex.01.php');
+        if( strpos( $I->grabPageSource(), 'memcache non disponibile' ) !== false ) {
+            $I->markTestSkipped( 'memcache non configurato su questo deploy' );
+        }
+        $I->seeInSource("bool(false)\nbool(true)\nbool(true)");
+    }
+
     // settaggi post test
     public function _after(UnitTester $I)
     {
