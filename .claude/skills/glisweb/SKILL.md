@@ -841,6 +841,13 @@ Quando un valore cambia da ambiente ad ambiente si mette sotto un ramo per ambie
 Le chiavi sono i valori delle costanti `DEVELOPEMENT` / `TESTING` / `PRODUCTION` (`'DEV'` / `'TEST'` /
 `'PROD'`, definite in `_src/_config/_000.debug.php`). Il ramo attivo si sceglie con `SITE_STATUS`.
 
+**⚠ La produzione ha sempre un database suo** ( Fabio, 21/12/2026 ). Il profilo `PROD` di `mysql` non punta mai
+al server di DEV/TEST: ha un server a parte ( di solito `produzione`, sul mysql di produzione ) con un database
+`<tld>_<cliente>_stable` — p.es. `com_trbitaly_crm_stable`, `com_csicasalecchio_stable`, `it_istricesrl_monzali_stable`.
+Quando si crea `prod/` ( il vecchio `stable/` ) o si aggiunge il profilo `PROD`, prima il capitano crea il database e
+il grant, poi il dump DEV → produzione, poi il server in `config.json` ( senza credenziali ) e nello `shadow.json` di
+`prod/`. Il 21/12/2026 utensilerialughese è arrivato allo switch con `PROD` sul database di staging.
+
 ### 4.2 La coppia di runlevel `N0` / `N5`
 
 Un namespace a profili **non sta mai in un file solo**: sta in due runlevel accoppiati, con ruoli distinti.
