@@ -39,8 +39,9 @@
     // ...
     if( ! isset( $_REQUEST['id'] ) ) {
 
-        // riallineo un lotto di righe rimaste indietro
-        $status['riallineate'] = syncStaticView( $cf['mysql']['connection'], 'documenti', 100, array( 'pagamenti', 'relazioni_documenti' ) );
+        // riallineo un lotto di righe rimaste indietro; le chiavi delle correlate vanno esplicite, perche' quella
+        // dedotta sarebbe id_documenti e la colonna e' id_documento ( errore 1054 a ogni giro su polmasi, 22/12/2026 )
+        $status['riallineate'] = syncStaticView( $cf['mysql']['connection'], 'documenti', 100, array( 'pagamenti' => 'id_documento', 'relazioni_documenti' => 'id_documento' ) );
         $status['modalita'] = 'standard';
 
         // metroLoopWs() ripete la chiamata finche' aggiornare.id non e' vuoto

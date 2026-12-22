@@ -119,4 +119,45 @@
 
         }
 
+        // ogni correlata passata a syncStaticView() dai task di popolazione ha davvero la colonna che la lega alla
+        // statica: quella esplicita ( 'tabella' => 'colonna' ) o quella dedotta ( id_<t> ); il 22/12/2026 il task
+        // dei documenti cercava pagamenti.id_documenti e relazioni_documenti.id_documenti, e su polmasi ogni giro
+        // finiva in errore 1054
+        public function correlateConLaLoroChiave( UnitTester $I ) {
+
+            $tabelle = file_get_contents( DIR_BASE . '_usr/_database/_patch/_010000999999.tables.sql' );
+
+            $file = array_merge(
+                (array) glob( DIR_BASE . '_src/_api/_task/_*.view.static.popolazione.php' ),
+                (array) glob( DIR_BASE . '_mod/*/_src/_api/_task/_*.view.static.popolazione.php' )
+            );
+
+            $chiamate = 0;
+            $sbagliate = array();
+            foreach( $file as $f ) {
+
+                preg_match_all( '/syncStaticView\(\s*[^,]+,\s*\'([a-z0-9_]+)\'\s*,\s*[^,]+,\s*array\(([^)]*)\)/', file_get_contents( $f ), $m, PREG_SET_ORDER );
+
+                foreach( $m as $c ) {
+
+                    $chiamate++;
+
+                    preg_match_all( '/\'([a-z0-9_]+)\'(?:\s*=>\s*\'([a-z0-9_]+)\')?/', $c[2], $r, PREG_SET_ORDER );
+
+                    foreach( $r as $e ) {
+                        $colonna = ( ! empty( $e[2] ) ) ? $e[2] : 'id_' . $c[1];
+                        if( ! preg_match( '/^CREATE TABLE IF NOT EXISTS `' . $e[1] . '` \(.*?^\s*`' . $colonna . '`\s.*?\) ENGINE/ms', $tabelle ) ) {
+                            $sbagliate[] = basename( $f ) . ': ' . $e[1] . '.' . $colonna;
+                        }
+                    }
+
+                }
+
+            }
+
+            $I->assertGreaterThan( 0, $chiamate, 'nessuna chiamata a syncStaticView() con correlate trovata: il test non prova niente' );
+            $I->assertEmpty( $sbagliate, 'correlate senza la colonna che syncStaticView() cerca: ' . implode( ', ', $sbagliate ) );
+
+        }
+
     }
