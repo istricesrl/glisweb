@@ -281,10 +281,13 @@
         )
     );
 
-    // metto il lock sui task con profili di schedulazione compatibili con l'orario corrente
+    // metto il lock sui task con profili di schedulazione compatibili con l'orario corrente; un task archiviato
+    // non gira, ed e' il modo di spegnerlo senza cancellarlo ( fino al 22/12/2026 il filtro mancava, e su
+    // utensilerialughese un task archiviato continuava a partire )
     $tasks = mysqlQuery(
         $cf['mysql']['connection'],
         'UPDATE task SET token = ? WHERE
+            data_archiviazione IS NULL AND
             ( minuto = ?                                                OR minuto IS NULL ) AND 
             ( ora = ?                                                   OR ora IS NULL ) AND 
             ( giorno_del_mese = ?                                       OR giorno_del_mese IS NULL ) AND 

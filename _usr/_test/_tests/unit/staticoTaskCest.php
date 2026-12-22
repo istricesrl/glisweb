@@ -73,6 +73,16 @@
 
         }
 
+        // il cron prenota solo i task non archiviati: data_archiviazione e' il modo di spegnere un task senza cancellarlo,
+        // e fino al 22/12/2026 l'UPDATE del lock non la guardava ( utensilerialughese )
+        public function cronTaskArchiviatiNonGirano( UnitTester $I ) {
+
+            $codice = file_get_contents( DIR_BASE . '_src/_api/_cron.php' );
+
+            $I->assertMatchesRegularExpression( '/\'UPDATE task SET token = \? WHERE\s+data_archiviazione IS NULL AND/', $codice, 'il lock dei task non esclude quelli archiviati' );
+
+        }
+
         // il resoconto di _security.clean.php va nel log a LOG_WARNING: la produzione lo scrive ancora, e da LOG_CRIT
         // in su il controllo dei log lo contava come errore grave anche quando era solo un possibile falso positivo
         public function securityCleanResocontoWarning( UnitTester $I ) {
