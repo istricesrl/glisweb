@@ -39,9 +39,9 @@ class docsBuildCest
     }
 
     // lancia la pubblicazione dell'esito dei test, restituendo exit code e output
-    private function genera()
+    private function genera( $cosa = '--test' )
     {
-        $cmd = 'cd ' . escapeshellarg( $this->deploy ) . ' && php _src/_cli/_docs.build.php --test 2>&1';
+        $cmd = 'cd ' . escapeshellarg( $this->deploy ) . ' && php _src/_cli/_docs.build.php ' . $cosa . ' 2>&1';
         exec( $cmd, $out, $rc );
         return array( $rc, implode( "\n", $out ) );
     }
@@ -76,6 +76,23 @@ class docsBuildCest
         $I->assertStringContainsString( 'protezione garantita', $out );
         $I->assertStringContainsString( 'NON generato usr/pages/test/index.html: scrittura fallita', $out );
         $I->assertStringNotContainsString( 'pubblicata', $out );
+    }
+
+    // deploy cliente ( niente var/docs.build.conf ) -> il manuale di progetto rimanda al framework
+    // pubblico, in barra e nella nota in testa; fino al 22/12/2026 la nota prometteva una sezione
+    // della barra che qui non c'era
+    public function manualeDiProgettoRimandaAlFramework(UnitTester $I)
+    {
+        mkdir( $this->deploy . '/usr/docs', 0777, true );
+        file_put_contents( $this->deploy . '/usr/docs/READ.md', "# introduzione\n\nprova\n" );
+        list( $rc, $out ) = $this->genera( '--dev' );
+        $I->assertEquals( 0, $rc, $out );
+        $html = file_get_contents( $this->deploy . '/usr/pages/manual/read/index.html' );
+        foreach( array( '_manual/user/', '_manual/read/', '_quickstart/' ) as $p ) {
+            $I->assertStringContainsString( 'href="https://glisweb.istricesrl.it/' . $p . 'index.html"', $html, 'manca il rimando a ' . $p );
+        }
+        $I->assertStringContainsString( 'documentazione framework', $html );
+        $I->assertEquals( 2, substr_count( $html, 'https://glisweb.istricesrl.it/_manual/read/index.html' ), 'la nota in testa non punta al manuale sviluppatore del framework' );
     }
 
 }

@@ -68,6 +68,17 @@
     define( 'DOCS_FAMIGLIE', array( 'template', 'moduli', 'sicurezza' ) );
 
     /**
+     * l'indirizzo pubblico della documentazione del framework
+     *
+     * Le pagine dello standard si generano solo dove c'e' var/docs.build.conf, cioe' sui deploy del
+     * framework: su un deploy cliente la barra laterale e la nota in testa al manuale di progetto
+     * rimandano qui, con un indirizzo assoluto. Sta in un posto solo perche' lo usano in due, e due
+     * copie dello stesso indirizzo si allineano a mano ( 22/12/2026, segnalato da utensilerialughese:
+     * la nota prometteva una sezione della barra che sui deploy cliente non c'era ).
+     */
+    define( 'DOCS_FRAMEWORK_URL', 'https://glisweb.istricesrl.it/' );
+
+    /**
      * verifica che un percorso resti dentro la document root
      *
      * Guardia deliberata e non ridondante: un livello sopra la document root vive il READ.md del
@@ -462,8 +473,21 @@
 
             }
 
+            // dove le pagine dello standard non si generano, i documenti del framework restano in
+            // barra ma puntano alla copia pubblica: tacerli lasciava il manuale di progetto, che
+            // porta le sole differenze, senza la strada per il resto
             if( ! empty( $d['std'] ) && ! $std ) {
+
+                $voci[] = array(
+                    'titolo'   => $d['titolo'],
+                    'nota'     => $d['nota'],
+                    'href'     => DOCS_FRAMEWORK_URL . $url( $d['dir'] ) . '/index.html',
+                    'sezione'  => $d['sez'],
+                    'corrente' => false
+                );
+
                 continue;
+
             }
 
             // dalla pagina di disimpegno si rimanda anche ai documenti di progetto: e' un indice e
@@ -1143,7 +1167,8 @@
         // tutto: senza questa riga un indice di tre voci sembra un manuale scritto a meta'
         $premessa = ( $standard ) ? '' : "> **nota** — questo manuale raccoglie **soltanto** ciò che in questo deploy è diverso\n"
                                        . "> dallo standard: non è una copia del manuale del framework, ne è la correzione. Tutto\n"
-                                       . "> il resto è nel manuale del framework, qui a fianco sotto *documentazione framework*.\n\n";
+                                       . "> il resto è nel [manuale del framework](" . DOCS_FRAMEWORK_URL . '_manual/' . strtolower( $tipo ) . "/index.html),\n"
+                                       . "> che trovi anche qui a fianco sotto *documentazione framework*.\n\n";
 
         // la versione stampabile si annuncia SOLO qui: l'indice e' la pagina da cui si comincia ed e'
         // dove uno cerca il documento intero da portarsi via, mentre in barra laterale sarebbe una
