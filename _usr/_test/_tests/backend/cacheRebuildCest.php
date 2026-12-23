@@ -93,6 +93,38 @@
 
         }
 
+        // dal 23/12/2026 l'albero delle pagine si censura e si ordina una volta sola, prima di scriverlo in cache ( _330.pages.php ),
+        // e _pages.php lo stacca da $ct prima di censurare il resto: in cache dev'essere già ordinato, e i template devono ancora
+        // trovarlo, perché le schede di un form leggono pages[ t ].path
+        public function alberoInCacheOrdinatoERaggiungibile( BackendTester $I ) {
+
+            $I->amLoggedInAs( 'roots' );
+            $I->amOnPage( '/task/memcache.clean' );
+
+            $status = json_decode( $I->executeJS( 'return document.body.innerText;' ), true );
+            $I->assertTrue( $status['esito'], 'memcache.clean non riuscito: ' . json_encode( $status ) );
+
+            // l'APCU di Apache da riga di comando non si vede, come sopra
+            if( $status['siti'][ SITE_CURRENT ]['ricostruzione']['motore'] === 'memcache' ) {
+                $pagine = cacheRead( CONTENTS_PAGES_KEY );
+                $I->assertNotEmpty( $pagine, 'dopo la pulizia l\'albero delle pagine non è in cache' );
+                $chiavi = array_keys( $pagine );
+                $ordinate = $chiavi;
+                sort( $ordinate, SORT_STRING );
+                $I->assertEquals( $ordinate, array_map( 'strval', $chiavi ), 'l\'albero delle pagine in cache non è ordinato' );
+                $prima = reset( $pagine );
+                $campi = array_keys( $prima );
+                ksort( $prima );
+                $I->assertEquals( array_keys( $prima ), $campi, 'i campi di una pagina in cache non sono ordinati' );
+            }
+
+            // le schede del form hanno il link alla pagina, che viene da $ct['pages']
+            $I->amOnPageId( 'anagrafica.form' );
+            $href = $I->executeJS( 'var a = document.querySelector( "ul.nav-tabs a.nav-link.active" ); return a ? a.getAttribute( "href" ) : null;' );
+            $I->assertNotEmpty( $href, 'la scheda attiva del form non ha il link: $ct[\'pages\'] non arriva al template' );
+
+        }
+
         /**
          * chiama un URL del sito senza sessione e ne restituisce lo status HTTP
          *

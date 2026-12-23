@@ -1026,11 +1026,27 @@
     // print_r( $cf['contents'] );
     // die( print_r( $ct['page']['css'], true ) );
 
+    // l'albero delle pagine è già censurato e ordinato, una volta sola, quando si scrive la cache ( _330.pages.php ):
+    // lo stacco per la durata dell'operazione, perché sui deploy con un catalogo grande pesa da solo quasi tutto $ct;
+    // fino al 2026-12-23 si censurava e ordinava a ogni richiesta, e a utensilerialughese ( 9.035 pagine ) costava
+    // 0,79 secondi su 1,59; la pagina corrente, $ct['page'], è un riferimento e resta censurata e ordinata come prima
+    if( isset( $ct['pages'] ) ) {
+        $pagine = &$ct['pages'];
+        unset( $ct['pages'] );
+    }
+
     // censuro l'array $ct per evitare fughe accidentali di informazioni sensibili
     array2censored( $ct );
 
     // riordino l'array $ct ricorsivamente
     rksort( $ct );
+
+    // riattacco l'albero delle pagine e rimetto in ordine il primo livello
+    if( isset( $pagine ) ) {
+        $ct['pages'] = &$pagine;
+        unset( $pagine );
+        ksort( $ct );
+    }
 
     // timer
     timerCheck( $cf['speed'], 'fine censura e ordinamento array $ct' );

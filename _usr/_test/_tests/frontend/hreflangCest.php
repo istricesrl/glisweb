@@ -25,7 +25,9 @@
 
             foreach( $cf['contents']['pages'] as $id => $page ) {
 
-                if( empty( $page['path'][ $lingua ] ) || ! empty( $page['canonical'] ) && $page['canonical'] != $id ) {
+                // la pagina 404 ( _src/_inc/_pages/_null.*.php ) ha id vuoto e path / in tutte le lingue: risponde
+                // con la home, quindi non è un caso da verificare; dal 2026-12-23 l'albero in cache è ordinato e lei è la prima
+                if( $id === '' || empty( $page['path'][ $lingua ] ) || ! empty( $page['canonical'] ) && $page['canonical'] != $id ) {
                     continue;
                 }
 

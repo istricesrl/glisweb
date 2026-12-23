@@ -65,6 +65,11 @@
         // cache delle pagine
         if( $cf['contents']['cached'] === false ) {
 
+            // l'albero delle pagine si censura e si ordina qui, una volta sola, e non più a ogni richiesta in _pages.php ( che lo
+            // stacca da $ct prima di censurarlo, vedi lì ): in cache va già come lo vedono i template
+            array2censored( $cf['contents']['pages'] );
+            rksort( $cf['contents']['pages'] );
+
             // scrittura della cache; fino al 2026-12-21 l'esito non si guardava, e su utensilerialughese CONTENTS_PAGES_KEY
             // superava il MB di memcached: la scrittura falliva, il log diceva «scritta in cache» e ogni richiesta ricostruiva
             // l'albero. Ora cacheWrite() ripiega sul disco, e se fallisce anche lì CONTENTS_PAGES_CACHED non si scrive

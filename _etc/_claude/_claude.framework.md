@@ -444,6 +444,11 @@ il deploy ospita più siti — le chiavi sono seedate per sito e il default svuo
 prima di rispondere ricostruisce l'albero di ogni sito ( `/task/cache.rebuild` ): la prima richiesta lo trova pronto.
 Vale per tutto ciò che finisce nell'array delle pagine: `menu`, `auth.groups`, `template`, `macro`.
 
+L'albero si **censura e si ordina una volta sola**, in `_330.pages.php` prima di scriverlo in cache: dal 23/12/2026
+`_pages.php` lo stacca da `$ct` prima di `array2censored()` e `rksort()`, che a utensilerialughese ( 9.035 pagine ) costavano
+0,79 s su 1,59 a ogni richiesta. Quindi **niente dati sensibili nell'array delle pagine**: una chiave aggiunta a una pagina
+dopo la lettura della cache arriva ai template senza censura. La pagina corrente, `$ct['page']`, si censura sempre.
+
 ### Librerie (`_src/_lib/`)
 
 Convenzione di nome `_<nome>.<tipo>.php`:
