@@ -464,8 +464,13 @@
      * la risposta, che per il debug servono intere, senza lasciarci password e token in chiaro.
      * 
      * Una chiave contiene credenziali se nel nome ( senza distinzione fra maiuscole e minuscole, e dopo urldecode() )
-     * compare pass, pasw, pwd, secret, apikey o api_key, oppure se finisce per token: quindi password, client_secret,
-     * access_token, refreshToken e login[password] sì, token_type e expires_in no.
+     * compare pass, pasw, pwd, secret, apikey o api_key, oppure se finisce per token, o se è pw o tk o finisce per _pw o _tk:
+     * quindi password, client_secret, access_token, refreshToken, login[password], certificato_pw e tk sì, token_type,
+     * expires_in e __tk_ok__ no.
+     * 
+     * La stessa regola la applica logMaskSecrets() in _src/_config.php al log access, che viene scritto prima che le
+     * librerie siano caricate: le due funzioni vanno tenute allineate. Questa non chiama quella perché la libreria è
+     * di tipo tools e deve stare in piedi da sola ( il finto REST dei test, _usr/_test/_rest.mock.php, carica solo lei ).
      * 
      * I dati possono essere:
      * 
@@ -489,7 +494,7 @@
         // riconoscimento delle chiavi che contengono credenziali
         $secret = function( $k ) {
             $k = strtolower( urldecode( $k ) );
-            return preg_match( '/pass|pasw|pwd|secret|api_?key|token\]?$/', $k ) === 1;
+            return preg_match( '/pass|pasw|pwd|secret|api_?key|token\]?$|(^|[_\[])(pw|tk)\]?$/', $k ) === 1;
         };
 
         // array

@@ -244,6 +244,83 @@
     }
 
     /**
+     * maschera password, secret e token prima di scriverli nel log
+     * 
+     * Questa funzione restituisce una copia dei dati in cui i valori delle chiavi che contengono credenziali sono
+     * sostituiti da ***, e tutto il resto è lasciato com'è: serve ai log che devono riportare richieste e risposte
+     * intere ( access, rest ) senza lasciarci password e token in chiaro. Sta qui e non in _rest.tools.php perché il
+     * log access viene scritto prima che le librerie siano caricate; restMaskSecrets() la richiama.
+     * 
+     * Una chiave contiene credenziali se nel nome ( senza distinzione fra maiuscole e minuscole, e dopo urldecode() )
+     * compare pass, pasw, pwd, secret, apikey o api_key, oppure se finisce per token, o se è pw o tk o finisce per _pw
+     * o _tk: quindi password, client_secret, access_token, refreshToken, login[password], certificato_pw e tk sì,
+     * token_type, expires_in e __tk_ok__ no.
+     * 
+     * La stessa regola la applica restMaskSecrets() in _src/_lib/_rest.tools.php al log rest: le due funzioni vanno
+     * tenute allineate ( la libreria non chiama questa perché è di tipo tools e deve stare in piedi da sola ).
+     * 
+     * I dati possono essere:
+     * 
+     * tipo                         | trattamento
+     * -----------------------------|--------------------------------------------------------------
+     * array                        | le chiavi vengono controllate ricorsivamente
+     * stringa                      | vengono riconosciute le coppie chiave/valore in JSON ( "chiave": valore ), in
+     *                              | query string o corpo urlencoded ( chiave=valore ) e in XML ( <chiave>valore</chiave> )
+     * qualsiasi altro valore       | restituito com'è
+     * 
+     * Un valore vuoto resta vuoto, perché nel debug sapere che una credenziale non è stata inviata è utile quanto
+     * saperne il valore.
+     * 
+     * @param       mixed       $data           i dati da mascherare
+     * 
+     * @return      mixed                       i dati con i valori delle credenziali sostituiti da ***
+     * 
+     */
+    function logMaskSecrets( $data ) {
+
+        // riconoscimento delle chiavi che contengono credenziali
+        $secret = function( $k ) {
+            $k = strtolower( urldecode( $k ) );
+            return preg_match( '/pass|pasw|pwd|secret|api_?key|token\]?$|(^|[_\[])(pw|tk)\]?$/', $k ) === 1;
+        };
+
+        // array
+        if( is_array( $data ) ) {
+            foreach( $data as $k => $v ) {
+                if( $secret( $k ) && ! is_array( $v ) && $v !== '' && $v !== NULL ) {
+                    $data[ $k ] = '***';
+                } else {
+                    $data[ $k ] = logMaskSecrets( $v );
+                }
+            }
+            return $data;
+        }
+
+        // altri valori che non sono stringhe
+        if( ! is_string( $data ) ) {
+            return $data;
+        }
+
+        // JSON: "chiave": "valore" oppure "chiave": valore non stringa
+        $data = preg_replace_callback( '/("([^"\\\\]*)"\s*:\s*)("(?:[^"\\\\]|\\\\.)*"|[^\s,}\]"]+)/', function( $m ) use ( $secret ) {
+            return ( $secret( $m[2] ) && $m[3] !== '""' && $m[3] !== 'null' ) ? $m[1] . '"***"' : $m[0];
+        }, $data );
+
+        // query string e corpo urlencoded: chiave=valore
+        $data = preg_replace_callback( '/(^|[?&])([^=&?\s]+)=([^&\s]*)/', function( $m ) use ( $secret ) {
+            return ( $secret( $m[2] ) && $m[3] !== '' ) ? $m[1] . $m[2] . '=***' : $m[0];
+        }, $data );
+
+        // XML: <chiave>valore</chiave>
+        $data = preg_replace_callback( '/<([A-Za-z_][\w.:-]*)(\s[^>]*)?>([^<]+)<\/\1>/', function( $m ) use ( $secret ) {
+            return ( $secret( $m[1] ) ) ? '<' . $m[1] . $m[2] . '>***</' . $m[1] . '>' : $m[0];
+        }, $data );
+
+        return $data;
+
+    }
+
+    /**
      * questa funzione verifica che un hash non sia presente nell'elenco delle password banali
      * 
      * Questa funzione viene utilizzata per verificare se una password è presente nell'elenco delle password banali.
@@ -1288,7 +1365,7 @@
      */
 
     // registrazione dell'accesso al framework con PID di Apache
-    logger( 'PID: ' . getmypid() . ' da ' . $_SERVER['REMOTE_ADDR'] . ' ' . ( $_SERVER['REDIRECT_URL'] ?? $_SERVER['REQUEST_URI'] ) . ' -> ' . $_SERVER['REQUEST_URI'], 'access' );
+    logger( 'PID: ' . getmypid() . ' da ' . $_SERVER['REMOTE_ADDR'] . ' ' . logMaskSecrets( $_SERVER['REDIRECT_URL'] ?? $_SERVER['REQUEST_URI'] ) . ' -> ' . logMaskSecrets( $_SERVER['REQUEST_URI'] ), 'access' );
 
     /**
      * inizializzazione dell'array di configurazione principale
