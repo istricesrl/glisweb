@@ -117,4 +117,15 @@
 
         }
 
+        // l'esploratore della geografia non da' Notice ( col percorso del deploy ) e codifica i parametri che rimette nei link
+        public function geoParametriDaRichiesta( FrontendTester $I ) {
+
+            $status = $this->scarica( '/geo?s=' . urlencode( 'TEST-E2E-geo"s' ) . '&r=' . urlencode( 'TEST-E2E-geo"r' ), $raw );
+
+            $I->assertNotContains( $status, array( 0, 500 ), 'la geografia risponde ' . $status );
+            $I->assertStringNotContainsString( 'Notice', (string) $raw );
+            $I->assertStringNotContainsString( 'TEST-E2E-geo"', (string) $raw );
+
+        }
+
     }
