@@ -3,7 +3,8 @@
     /**
      * avvio dell'importazione degli iscritti
      *
-     * Crea il job `_importazione.iscritti.php`, che legge il file caricato in `var/contenuti/upload/`.
+     * Crea il job `_importazione.iscritti.php`, che legge il file caricato in `var/contenuti/upload/`. Con `lista`
+     * ( per nome o per id ) gli indirizzi vengono iscritti anche a quella lista, ed è facoltativa la colonna liste.
      *
      */
 
@@ -36,7 +37,8 @@
             array( 's' => 0 ),
             array( 's' => json_encode(
                 array(
-                    'file' => 'var/contenuti/upload/' . basename( $_REQUEST['file'] )
+                    'file' => 'var/contenuti/upload/' . basename( $_REQUEST['file'] ),
+                    'lista' => ( isset( $_REQUEST['lista'] ) ) ? $_REQUEST['lista'] : NULL
                 )
             ) )
         )

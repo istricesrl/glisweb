@@ -21,7 +21,9 @@ Una lista si riempie in quattro modi:
 - **a mano**, dalla linguetta *iscritti*, col pulsante di inserimento: si cerca l'indirizzo e lo si aggiunge;
 - **da una categoria di anagrafica**, dagli strumenti della lista ( *popola la lista da una categoria* ): si
   iscrivono gli indirizzi di tutte le anagrafiche della categoria; chi è già iscritto resta com'è;
-- **da un file**, dagli strumenti del mailing ( *importa CSV iscritti* o *importa iscritti da MailChimp* );
+- **da un file**, dagli strumenti del mailing ( *importa CSV iscritti* o *importa iscritti da MailChimp* ), dove
+  le liste si scrivono nel file, oppure dagli strumenti della lista ( *importa CSV iscritti nella lista* ), dove
+  gli indirizzi finiscono nella lista aperta e la colonna liste si può lasciare vuota;
 - **dal sito**, se il sito ha il modulo di iscrizione alla newsletter: chi si iscrive finisce da solo nelle
   liste previste.
 

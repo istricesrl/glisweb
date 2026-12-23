@@ -128,7 +128,9 @@ contatto e chiama la controller `_src/_inc/_controllers/_form/_newsletter.php`. 
 ### /_mod/_ML000.mailing/_src/_api/_job/_importazione.iscritti.php
 Job di importazione degli iscritti da CSV ( modello in `/_usr/_examples/_lib/_csv.tools/iscritti.import.csv` ): crea o
 ritrova anagrafica, indirizzo e liste, e iscrive l'indirizzo. Indirizzo, lista e iscrizione si cercano prima
-di inserirli, quindi reimportare lo stesso file non crea doppioni.
+di inserirli, quindi reimportare lo stesso file non crea doppioni. Con la `lista` nel workspace ( per nome o per id )
+ogni indirizzo viene iscritto anche a quella e la colonna liste diventa facoltativa: è l'importazione dagli strumenti
+della lista, con la lista aperta già impostata.
 
 ### /_mod/_ML000.mailing/_src/_api/_job/_importazione.iscritti.mailchimp.php
 Job di importazione dell'export degli iscritti di MailChimp ( colonna `Email Address` ) nella lista indicata,
@@ -147,7 +149,8 @@ toccare `mailing_mail`. Richiede `GESTIONE_COMUNICAZIONI`.
 
 ### /_mod/_ML000.mailing/_src/_api/_task/_importazione.iscritti.start.php
 ### /_mod/_ML000.mailing/_src/_api/_task/_importazione.iscritti.mailchimp.start.php
-Creano i job di importazione sul file caricato in `var/contenuti/upload/`. Richiedono `GESTIONE_IMPORT`.
+Creano i job di importazione sul file caricato in `var/contenuti/upload/`, con la lista indicata in `lista` (
+facoltativa per il primo ). Richiedono `GESTIONE_IMPORT`.
 
 ### /_mod/_ML000.mailing/_src/_api/_task/_lista.popola.categoria.php
 Iscrive alla lista `__lista__` gli indirizzi delle anagrafiche della categoria `__categoria__`, tranne quelli
