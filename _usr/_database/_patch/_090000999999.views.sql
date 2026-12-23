@@ -5181,6 +5181,15 @@ CREATE OR REPLACE VIEW `notizie_view` AS
 		notizie.id_diritto_altri,
 		notizie.id_account_inserimento,
 		notizie.id_account_aggiornamento,
+		( SELECT pp.id_tipologia FROM pubblicazioni AS pp WHERE pp.id_notizia = notizie.id ORDER BY pp.ordine IS NULL, pp.ordine, pp.id LIMIT 1 ) AS id_tipologia_pubblicazione,
+		( SELECT pp.timestamp_inizio FROM pubblicazioni AS pp WHERE pp.id_notizia = notizie.id ORDER BY pp.ordine IS NULL, pp.ordine, pp.id LIMIT 1 ) AS timestamp_inizio_pubblicazione,
+		( SELECT pp.timestamp_fine FROM pubblicazioni AS pp WHERE pp.id_notizia = notizie.id ORDER BY pp.ordine IS NULL, pp.ordine, pp.id LIMIT 1 ) AS timestamp_fine_pubblicazione,
+		EXISTS(
+			SELECT pp.id FROM pubblicazioni AS pp
+			WHERE pp.id_notizia = notizie.id
+				AND ( pp.timestamp_inizio IS NULL OR pp.timestamp_inizio < unix_timestamp() )
+				AND ( pp.timestamp_fine IS NULL OR pp.timestamp_fine > unix_timestamp() )
+		) AS se_pubblicata,
 		notizie.nome AS __label__
 	FROM notizie
 		LEFT JOIN tipologie_notizie ON tipologie_notizie.id = notizie.id_tipologia
