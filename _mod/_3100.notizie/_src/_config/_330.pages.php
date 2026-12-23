@@ -22,37 +22,25 @@
     // debug
     // print_r( $cf['contents']['pages'] );
 
-    // se è presente la connessione a memcache
-    if( ! empty( $cf['memcache']['connection'] ) ) {
+    // cache delle notizie, col motore della richiesta ( memcache, APCU o disco, vedi _src/_lib/_cache.utils.php ); questo file
+    // lo include anche /task/cache.rebuild dopo aver svuotato la cache, per riscrivere le chiavi delle notizie
+    if( $cf['contents']['cached'] === false ) {
 
-        // cache della timestamp di aggiornamento
-        // memcacheWrite( $cf['memcache']['connection'], CONTENTS_PAGES_UPDATED, $cf['contents']['updated'] );
+        // scrittura della cache
+        cacheWrite( NOTIZIE_PAGES_UPDATED, $cf['notizie']['updated'] );
+        cacheWrite( NOTIZIE_INDEX_KEY, $cf['notizie']['index'] );
+        cacheWrite( NOTIZIE_PAGES_CACHED, time() );
 
-        // cache delle pagine
-        if( $cf['contents']['cached'] === false ) {
+        // timer
+        timerCheck( $cf['speed'], '-> fine scrittura cache notizie' );
 
-            // scrittura della cache
-            memcacheWrite( $cf['memcache']['connection'], NOTIZIE_PAGES_UPDATED, $cf['notizie']['updated'] );
-            memcacheWrite( $cf['memcache']['connection'], NOTIZIE_INDEX_KEY, $cf['notizie']['index'] );
-            memcacheWrite( $cf['memcache']['connection'], NOTIZIE_PAGES_CACHED, time() );
-
-            // timer
-            timerCheck( $cf['speed'], '-> fine scrittura cache pagine' );
-
-            // log
-            logger( 'struttura delle pagine scritta in cache', 'speed', LOG_INFO );
-
-        } else {
-
-            // log
-            logger( 'pagine già presenti in cache, nessuna scrittura richiesta', 'speed' );
-
-        }
+        // log
+        logger( 'indice delle notizie scritto in cache', 'speed', LOG_INFO );
 
     } else {
 
         // log
-        logger( 'nessuna connessione a memcache, controlli sulla cache dei contenuti bypassati', 'speed' );
+        logger( 'notizie già presenti in cache, nessuna scrittura richiesta', 'speed' );
 
     }
 

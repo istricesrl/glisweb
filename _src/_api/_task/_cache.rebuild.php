@@ -27,7 +27,9 @@
      *    comprese le chiavi sfuggite all'indice CACHE_INDEX ( vedi memcacheGetKeyAge() ); nel frattempo chi visita il sito
      *    legge l'albero vecchio;
      * 2. si svuota la cache del sito, come faceva memcache.clean;
-     * 3. si riscrive l'albero ricostruito al punto 1, così la prima richiesta dopo la pulizia lo trova già pronto.
+     * 3. si riscrive l'albero ricostruito al punto 1, così la prima richiesta dopo la pulizia lo trova già pronto, e si
+     *    rifanno le scritture in cache dei moduli attivi includendo di nuovo i loro _330.pages.php ( p.es. l'indice delle
+     *    notizie di _3100.notizie: fino al 23/12/2026 restava fuori, e dopo ogni pulizia le notizie davano "pagina non trovata" ).
      *
      * Fra il 2 e il 3 passano pochi millesimi di secondo, in cui la cache è vuota: per questo durante il 2 e il 3 l'API tiene
      * il lock della ricostruzione ( CONTENTS_PAGES_LOCK, vedi _src/_config/_300.pages.php ), e chi arriva in quel momento
@@ -91,6 +93,13 @@
         && cacheWrite( CONTENTS_REVERSE_KEY, $cf['contents']['reverse'] )
         && cacheWrite( CONTENTS_SHORTCUTS_KEY, $cf['contents']['shortcuts'] )
         && cacheWrite( CONTENTS_PAGES_CACHED, time() );
+
+    // riscrittura delle chiavi dei moduli, che lo svuotamento ha tolto: i loro _330.pages.php scrivono perché, con
+    // MEMCACHE_REFRESH, $cf['contents']['cached'] è false
+    foreach( glob( DIR_MOD_ATTIVI . '_src/_config/_330.pages.php', GLOB_BRACE ) as $f ) {
+        require $f;
+        $status['moduli'][] = basename( dirname( $f, 3 ) );
+    }
 
     // tolgo il lock, se è mio
     if( $cf['contents']['lock'] ) {

@@ -109,7 +109,9 @@
                 // $(el).children('.media-left').first().html('<i class="fa fa-circle-notch fa-spin fa-fw">');
                 // el.children('.media-left').first().html('<i class="fa fa-circle-notch fa-spin fa-fw">');
         
-                e.find('.media-left').first().html('<i class="fa fa-circle-notch fa-spin">');
+                // fa-circle-o-notch per Font Awesome 4 ( _src/_templates/_athena ), fa-circle-notch per Font Awesome 6 ( _src/_tpl/_athena ):
+				// ogni versione ignora la classe che non conosce, con una sola delle due la rotella resta vuota nell'altra
+				e.find('.media-left').first().html('<i class="fa fa-circle-notch fa-circle-o-notch fa-spin">');
         
                 // getws( ws, null, function( d, el ) { console.log( d ); console.log( el ); } );
         
@@ -141,7 +143,7 @@
                 if( el == null ) {
                     el = this;
                     var icon = el.find('.media-left').first().html();
-                    el.find('.media-left').first().html('<i class="fa fa-circle-notch fa-spin">');
+                    el.find('.media-left').first().html('<i class="fa fa-circle-notch fa-circle-o-notch fa-spin">'); // le due classi: vedi metroWs
                 }
                 var request = new XMLHttpRequest();
                 request.open( 'GET', ws, true );
