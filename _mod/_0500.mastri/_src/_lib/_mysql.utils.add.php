@@ -21,6 +21,16 @@
      * 
      * 
      * 
+     * quali righe muovono la merce
+     * -----------------------------
+     * Carico e scarico sommano le righe che portano il mastro, tranne quelle il cui documento e' un
+     * impegno: ordine, offerta o pro forma, con la classe letta sulla radice della tipologia come fa
+     * tipologie_documenti_view. Una riga senza documento conta. Essere figlia di un'altra riga non
+     * decide niente: decide il documento. Fino al 23/12/2026 si sommavano tutte, e a bernispa un
+     * ordine coi mastri valorizzati scaricava la merce due volte, una con l'ordine e una con la riga
+     * che lo evade. Lo stesso filtro vale per updateReportMovimentiMagazzini().
+     * Lo controlla _mod/_0500.mastri/_usr/_test/_tests/unit/mastriUtilsCest.php.
+     *
      * NOTA IMPORTANTE
      * documentare bene questa funzione, aggiungendo tutti i ragionamenti passo passo, perché dovrebbe poi fare da
      * base per la scrittura di altre funzioni simili
@@ -194,9 +204,13 @@
                 $cf['mysql']['connection'],
                 'SELECT coalesce( sum( documenti_articoli.quantita ), 0 ) 
                 FROM documenti_articoli 
-                WHERE id_articolo = ? 
-                AND id_mastro_destinazione = ? '.((!empty($idMatricola))?'
-                AND id_matricola = '.$idMatricola:NULL).' 
+                    -- gli impegni ( ordini, offerte, pro forma ) non muovono la merce, e la classe viene dalla radice
+                    LEFT JOIN documenti ON documenti.id = documenti_articoli.id_documento
+                    LEFT JOIN tipologie_documenti AS radici ON radici.id = tipologie_documenti_path_find_ancestor( documenti.id_tipologia )
+                WHERE documenti_articoli.id_articolo = ? 
+                AND coalesce( radici.se_ordine, radici.se_offerta, radici.se_pro_forma, 0 ) = 0
+                AND documenti_articoli.id_mastro_destinazione = ? '.((!empty($idMatricola))?'
+                AND documenti_articoli.id_matricola = '.$idMatricola:NULL).' 
                 GROUP BY documenti_articoli.id_articolo, documenti_articoli.id_matricola',
                 array(
                     array( 's' => $idArticolo ),
@@ -213,9 +227,13 @@
                 $cf['mysql']['connection'],
                 'SELECT coalesce( sum( documenti_articoli.quantita ), 0 ) 
                 FROM documenti_articoli 
-                WHERE id_articolo = ? 
-                AND id_mastro_provenienza = ? '.((!empty($idMatricola))?'
-                AND id_matricola = '.$idMatricola:NULL).' 
+                    -- gli impegni ( ordini, offerte, pro forma ) non muovono la merce, e la classe viene dalla radice
+                    LEFT JOIN documenti ON documenti.id = documenti_articoli.id_documento
+                    LEFT JOIN tipologie_documenti AS radici ON radici.id = tipologie_documenti_path_find_ancestor( documenti.id_tipologia )
+                WHERE documenti_articoli.id_articolo = ? 
+                AND coalesce( radici.se_ordine, radici.se_offerta, radici.se_pro_forma, 0 ) = 0
+                AND documenti_articoli.id_mastro_provenienza = ? '.((!empty($idMatricola))?'
+                AND documenti_articoli.id_matricola = '.$idMatricola:NULL).' 
                 GROUP BY documenti_articoli.id_articolo, documenti_articoli.id_matricola',
                 array(
                     array( 's' => $idArticolo ),
@@ -348,20 +366,32 @@
 
         $riga = mysqlSelectRow(
             $cf['mysql']['connection'],
-            'SELECT id,
-                id_documento,
-                id_articolo,
-                id_matricola,
-                quantita,
-                id_mastro_provenienza,
-                id_mastro_destinazione,
-                timestamp_aggiornamento
+            'SELECT documenti_articoli.id,
+                documenti_articoli.id_documento,
+                documenti_articoli.id_articolo,
+                documenti_articoli.id_matricola,
+                documenti_articoli.quantita,
+                documenti_articoli.id_mastro_provenienza,
+                documenti_articoli.id_mastro_destinazione,
+                coalesce( radici.se_ordine, radici.se_offerta, radici.se_pro_forma, 0 ) AS se_impegno,
+                documenti_articoli.timestamp_aggiornamento
             FROM documenti_articoli
-            WHERE id = ?',
+                LEFT JOIN documenti ON documenti.id = documenti_articoli.id_documento
+                LEFT JOIN tipologie_documenti AS radici ON radici.id = tipologie_documenti_path_find_ancestor( documenti.id_tipologia )
+            WHERE documenti_articoli.id = ?',
             array(
                 array( 's' => $idRiga )
             )
         );
+
+        // una riga di un impegno ( ordine, offerta, pro forma ) non e' un movimento, anche se porta i mastri: la
+        // merce la muove la riga che lo evade, quindi qui non si scrive, e si toglie quella scritta prima del 23/12/2026
+        if( ! empty( $riga['se_impegno'] ) ) {
+            cleanReportMovimentiMagazzini( $riga['id'] );
+            return;
+        }
+
+        unset( $riga['se_impegno'] );
 
         if( empty( $riga['timestamp_aggiornamento'] ) ) {
 
@@ -977,7 +1007,8 @@
      *    maschera di prelievo legge da li' dove scaricare la merce;
      *  - LE RIGHE NASCONO SENZA MASTRI: su documenti_articoli i due mastri sono un movimento
      *    gia' avvenuto, non un'intenzione, e updateReportGiacenzaMagazzini() li somma senza
-     *    guardare tipologia o missione. Scriverli qui sposterebbe la merce sulla carta;
+     *    guardare missione o genitore, escluse solo le righe degli impegni ( ordini, offerte,
+     *    pro forma, dal 23/12/2026 ). Scriverli qui sposterebbe la merce sulla carta;
      *  - LA RELAZIONE DI RUOLO 4 E' L'ULTIMO PASSO: e' la condizione con cui si riconosce il
      *    lavoro gia' fatto, quindi se si muore prima, il giro successivo completa.
      *
