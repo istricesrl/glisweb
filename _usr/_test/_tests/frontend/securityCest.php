@@ -265,6 +265,9 @@
 
             try {
                 $I->assertEquals( 429, $this->scarica( '/', $raw ) );
+                // Apache serve la stringa dell'ErrorDocument con charset=iso-8859-1, quindi un carattere fuori dall'ASCII si vede storpiato
+                $I->assertDoesNotMatchRegularExpression( '/[^\x00-\x7F]/', (string) $raw, 'la pagina del 429 contiene caratteri fuori dall\'ASCII' );
+                $I->assertStringContainsString( 'accesso &egrave; sospeso', (string) $raw );
                 $I->assertEquals( 200, $this->scarica( '/sblocco-accesso.it-IT.html', $raw ) );
             } finally {
                 @unlink( DIR_VAR_SPOOL_SECURITY_BAN . $ip );

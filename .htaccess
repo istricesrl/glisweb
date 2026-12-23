@@ -20,7 +20,8 @@ Options -MultiViews
 # pagina dell'accesso sospeso per gli IP banditi dal firewall applicativo ( vedi sotto, BANDO DEL FIREWALL APPLICATIVO );
 # è una stringa e non una pagina, così un IP bandito non fa partire PHP a ogni richiesta; rimanda alla pagina di
 # sblocco ( security.sblocco, _src/_inc/_pages/_security.*.php )
-ErrorDocument 429 "<!doctype html><meta charset='utf-8'><title>accesso sospeso</title><p>Dal tuo indirizzo sono arrivate richieste che il sito considera un attacco, e l'accesso è sospeso per un po'. Se sei una persona, <a href='/sblocco-accesso.it-IT.html'>sblocca l'accesso</a>.</p><p>Requests from your address look like an attack, so access is suspended for a while. If you are a person, <a href='/unlock-access.en-GB.html'>unlock access</a>.</p>"
+# NOTA Apache serve la stringa con charset=iso-8859-1 nell'header, che vince sul meta: niente caratteri fuori dall'ASCII, solo entità ( &egrave; )
+ErrorDocument 429 "<!doctype html><meta charset='utf-8'><title>accesso sospeso</title><p>Dal tuo indirizzo sono arrivate richieste che il sito considera un attacco, e l'accesso &egrave; sospeso per un po'. Se sei una persona, <a href='/sblocco-accesso.it-IT.html'>sblocca l'accesso</a>.</p><p>Requests from your address look like an attack, so access is suspended for a while. If you are a person, <a href='/unlock-access.en-GB.html'>unlock access</a>.</p>"
 
 # le richieste che Apache respinge con un 403 prima di PHP ( ModSecurity, i blocchi qui sotto ) passano dal firewall
 # applicativo, che le vede attraverso REDIRECT_URL e REDIRECT_STATUS e dà i punti all'IP ( _src/_api/_security.403.php );
