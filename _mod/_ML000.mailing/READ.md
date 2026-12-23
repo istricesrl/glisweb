@@ -86,8 +86,9 @@ sola lettura anche i consensi registrati sui singoli indirizzi della persona.
 
 ## la disiscrizione
 
-Il link in fondo alle mail e l'URL dell'header `List-Unsubscribe` portano alla pagina `disiscrizione` con
-due parametri: `isc`, l'id della riga di `mail`, e `mtk`, l'md5 dell'id seguito dall'indirizzo. La pagina
+Il link in fondo alle mail e l'URL dell'header `List-Unsubscribe` portano alla pagina `disiscrizione`, che è
+**pubblica** ( niente `auth` ): chi ci arriva dalla mail di solito non ha un account, e fino al 23/12/2026 la
+pagina voleva il login e su Aurora dava una pagina bianca. Riceve due parametri: `isc`, l'id della riga di `mail`, e `mtk`, l'md5 dell'id seguito dall'indirizzo. La pagina
 controlla il token e:
 
 - con un **GET** chiede conferma con un bottone: i link delle mail li aprono anche i filtri antispam dei
@@ -100,6 +101,10 @@ semplice; le richieste che arrivano per posta vanno lavorate a mano.
 
 Se il testo del mailing contiene già `mtk=` il piede non si aggiunge: il testo può mettere il link dove
 vuole con `{{ row.disiscrizione }}`.
+
+Il test frontend `_usr/_test/_tests/frontend/disiscrizioneCest.php` apre il link da visitatore non loggato:
+con un token sbagliato non revoca niente, col token giusto chiede conferma senza revocare, e la conferma porta
+`se_prestato` a 0.
 
 ## il form pubblico di iscrizione
 
