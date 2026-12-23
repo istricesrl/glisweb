@@ -106,4 +106,15 @@ class mysqlToolsCest
         $I->see('preparata minuscolo: [{"x":"1"}]');
     }
 
+    // immaginiOrdinate() -> carousel, poi card, poi le altre per ordine e id; la priorità dei ruoli si cambia; colonna non id_* -> false
+    public function immaginiOrdinate(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_mysql.utils/_immaginiOrdinate.01.php');
+        $I->see('default: carousel card gallery-a gallery-b immagine');
+        $I->see('senza carousel: card gallery-a gallery-b immagine');
+        $I->see('solo card: card gallery-a gallery-b immagine carousel');
+        $I->see('nessuna: 0');
+        $I->see('maligna: false');
+    }
+
 }

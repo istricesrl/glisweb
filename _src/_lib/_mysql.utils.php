@@ -58,6 +58,7 @@
      * funzione                                 | descrizione
      * -----------------------------------------|---------------------------------------------------------------
      * aggiungiImmagini()                       | aggiunge a una pagina le immagini collegate a un oggetto
+     * immaginiOrdinate()                       | le immagini di un oggetto con la principale in testa, scelta per ruolo
      * aggiungiVideo()                          | aggiunge a una pagina i video collegati a un oggetto
      * aggiungiAudio()                          | aggiunge a una pagina gli audio collegati a un oggetto
      * aggiungiFile()                           | aggiunge a una pagina i file collegati a un oggetto
@@ -539,6 +540,51 @@
     {
 
         aggiungiDati($p, $id, $f, 'immagini', $r);
+    }
+
+    /**
+     * restituisce le immagini di un oggetto con la principale in testa, scelta per ruolo
+     *
+     * Questa funzione legge da immagini_view le immagini collegate all'oggetto tramite la colonna $f e le ordina mettendo
+     * prima quelle col primo ruolo di $r, poi quelle col secondo e così via, e in coda tutte le altre; a parità di ruolo
+     * decidono ordine e id. La prima riga è quindi l'immagine rappresentativa dell'oggetto: col default, la carousel se
+     * c'è, altrimenti la card, altrimenti la prima delle altre per ordine. È la regola con cui un elenco ( p.es. il
+     * carosello delle notizie in home ) sceglie l'immagine da mostrare con $immagini[0]['path']; prima del 23/12/2026 i
+     * deploy la scrivevano nelle loro macro, e senza ORDER BY la prima immagine era quella che capitava.
+     *
+     * Siccome $f finisce nella query, deve essere il nome di una colonna id_*: per qualunque altro valore la funzione
+     * restituisce false senza interrogare il database. Gli ID dei ruoli vengono convertiti in interi.
+     *
+     * @param       string      $id     l'ID dell'oggetto a cui sono collegate le immagini
+     * @param       string      $f      la colonna di immagini che punta all'oggetto ( es. id_notizia )
+     * @param       array       $r      gli ID dei ruoli in ordine di priorità ( default carousel, poi card )
+     *
+     * @return      array|bool          le righe di immagini_view ordinate, o false se $f non è una colonna id_*
+     *
+     */
+    function immaginiOrdinate($id, $f, $r = array(3, 4))
+    {
+
+        global $cf;
+
+        if (! is_string($f) || ! preg_match('/^id_[a-z_]+$/', $f)) {
+            return false;
+        }
+
+        $o = array();
+        foreach ((array) $r as $ruolo) {
+            $o[] = 'id_ruolo = ' . intval($ruolo) . ' DESC';
+        }
+        $o[] = 'ordine';
+        $o[] = 'id';
+
+        $i = mysqlQuery(
+            $cf['mysql']['connection'],
+            'SELECT * FROM immagini_view WHERE ' . $f . ' = ? ORDER BY ' . implode(', ', $o),
+            array(array('s' => $id))
+        );
+
+        return (is_array($i)) ? $i : array();
     }
 
     /**
