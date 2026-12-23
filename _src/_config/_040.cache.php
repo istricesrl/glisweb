@@ -162,6 +162,20 @@
     define( 'CONTENTS_PAGES_LOCK_TTL'           , 600 );
     define( 'CONTENTS_PAGES_LOCK_WAIT'          , 60 );
 
+    // chiavi che /task/cache.rebuild non cancella quando svuota la cache, perché il bootstrap le ha appena riscritte sopra
+    // quelle vecchie ( vedi _src/_api/_task/_cache.rebuild.php ); il lock c'è perché può tenerlo un'altra richiesta. I moduli
+    // che scrivono in cache una parte dell'albero aggiungono qui le loro chiavi nel proprio _040.cache.php ( p.es. _3100.notizie )
+    $cf['cache']['rebuild']['keys'] = array(
+        CONTENTS_PAGES_UPDATED,
+        CONTENTS_PAGES_CACHED,
+        CONTENTS_INDEX_KEY,
+        CONTENTS_REVERSE_KEY,
+        CONTENTS_TREE_KEY,
+        CONTENTS_PAGES_KEY,
+        CONTENTS_SHORTCUTS_KEY,
+        CONTENTS_PAGES_LOCK
+    );
+
     /**
      * sezione memcache
      * ================

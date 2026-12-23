@@ -125,6 +125,47 @@
 
         }
 
+        // dal 23/12/2026 cache.rebuild svuota la cache tenendo le chiavi dell'albero appena riscritte sopra le vecchie ( build-then-swap ):
+        // una chiave qualsiasi del sito sparisce, quelle dell'albero ( e dei moduli che le dichiarano ) ci sono e sono di questa pulizia
+        public function svuotaTenendoAlbero( BackendTester $I ) {
+
+            global $cf;
+
+            // la chiave da togliere si vede solo se il motore è memcache, perché l'APCU di Apache da riga di comando non si vede
+            $memcache = ( cacheEngine() === 'memcache' );
+            if( $memcache ) {
+                $I->assertTrue( cacheWrite( 'TEST-E2E-REBUILD', 'prova', 600 ) );
+                memcacheWriteIndex( $cf['memcache']['connection'] );
+            }
+
+            $inizio = time();
+
+            $I->amLoggedInAs( 'roots' );
+            $I->amOnPage( '/task/memcache.clean' );
+
+            $status = json_decode( $I->executeJS( 'return document.body.innerText;' ), true );
+            $I->assertTrue( $status['esito'], 'memcache.clean non riuscito: ' . json_encode( $status ) );
+
+            // le chiavi tenute sono quelle dell'albero, più quelle dei moduli attivi
+            $tenute = $status['siti'][ SITE_CURRENT ]['ricostruzione']['tenute'];
+            foreach( array( CONTENTS_PAGES_KEY, CONTENTS_TREE_KEY, CONTENTS_INDEX_KEY, CONTENTS_PAGES_CACHED, CONTENTS_PAGES_LOCK ) as $k ) {
+                $I->assertContains( $k, $tenute, 'cache.rebuild non tiene ' . $k );
+            }
+            if( defined( 'NOTIZIE_INDEX_KEY' ) ) {
+                $I->assertContains( NOTIZIE_INDEX_KEY, $tenute, 'cache.rebuild non tiene l\'indice delle notizie' );
+            }
+
+            if( $memcache ) {
+                $I->assertFalse( cacheRead( 'TEST-E2E-REBUILD' ), 'la pulizia non ha tolto una chiave del sito' );
+                $I->assertNotEmpty( cacheRead( CONTENTS_PAGES_KEY ), 'dopo la pulizia l\'albero delle pagine non è in cache' );
+                $I->assertGreaterThanOrEqual( $inizio, cacheRead( CONTENTS_PAGES_CACHED ), 'l\'albero in cache non è di questa ricostruzione' );
+                if( defined( 'NOTIZIE_INDEX_KEY' ) ) {
+                    $I->assertNotFalse( cacheRead( NOTIZIE_INDEX_KEY ), 'dopo la pulizia l\'indice delle notizie non è in cache' );
+                }
+            }
+
+        }
+
         /**
          * chiama un URL del sito senza sessione e ne restituisce lo status HTTP
          *

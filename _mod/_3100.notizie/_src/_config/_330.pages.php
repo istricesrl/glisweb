@@ -22,8 +22,9 @@
     // debug
     // print_r( $cf['contents']['pages'] );
 
-    // cache delle notizie, col motore della richiesta ( memcache, APCU o disco, vedi _src/_lib/_cache.utils.php ); questo file
-    // lo include anche /task/cache.rebuild dopo aver svuotato la cache, per riscrivere le chiavi delle notizie
+    // cache delle notizie, col motore della richiesta ( memcache, APCU o disco, vedi _src/_lib/_cache.utils.php ); con la
+    // ricostruzione forzata di /task/cache.rebuild le chiavi si scrivono sopra le vecchie, e lo svuotamento che segue le tiene
+    // ( vedi _040.cache.php )
     if( $cf['contents']['cached'] === false ) {
 
         // scrittura della cache

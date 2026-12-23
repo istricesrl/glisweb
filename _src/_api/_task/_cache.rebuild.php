@@ -4,8 +4,8 @@
      * ricostruzione della cache del sito corrente
      *
      * Questa API ricostruisce l'albero delle pagine e la sitemap del sito a cui appartiene l'host con cui è chiamata,
-     * svuota la cache chiave-valore del sito ( memcache, APCU e disco ) e riscrive subito l'albero appena ricostruito,
-     * poi risponde con un report in JSON. Non si chiama a mano: la chiama /task/memcache.clean, una volta per ogni sito
+     * scrivendoli in cache sopra quelli vecchi, poi svuota la cache chiave-valore del sito ( memcache, APCU e disco ) tranne le
+     * chiavi appena riscritte, e risponde con un report in JSON. Non si chiama a mano: la chiama /task/memcache.clean, una volta per ogni sito
      * da pulire, dopo aver controllato i privilegi di chi l'ha lanciato.
      *
      * perché è un'API a parte
@@ -21,24 +21,25 @@
      *
      * ordine delle operazioni
      * =======================
-     * La cache non resta mai vuota per il tempo della ricostruzione:
+     * La cache non resta mai vuota, nemmeno per un istante ( build-then-swap ):
      *
-     * 1. il bootstrap con MEMCACHE_REFRESH ricostruisce tutto e scrive l'albero **sopra** quello vecchio ( _330.pages.php ),
-     *    comprese le chiavi sfuggite all'indice CACHE_INDEX ( vedi memcacheGetKeyAge() ); nel frattempo chi visita il sito
-     *    legge l'albero vecchio;
-     * 2. si svuota la cache del sito, come faceva memcache.clean;
-     * 3. si riscrive l'albero ricostruito al punto 1, così la prima richiesta dopo la pulizia lo trova già pronto, e si
-     *    rifanno le scritture in cache dei moduli attivi includendo di nuovo i loro _330.pages.php ( p.es. l'indice delle
-     *    notizie di _3100.notizie: fino al 23/12/2026 restava fuori, e dopo ogni pulizia le notizie davano "pagina non trovata" ).
+     * 1. il bootstrap con MEMCACHE_REFRESH ricostruisce tutto e scrive l'albero **sopra** quello vecchio ( _330.pages.php del
+     *    core e dei moduli ), comprese le chiavi sfuggite all'indice CACHE_INDEX ( vedi memcacheGetKeyAge() ); nel frattempo
+     *    chi visita il sito legge l'albero vecchio, e le chiavi si sostituiscono una alla volta;
+     * 2. si svuota la cache del sito tranne le chiavi elencate in $cf['cache']['rebuild']['keys'] ( _src/_config/_040.cache.php,
+     *    a cui i moduli aggiungono le loro ), cioè proprio quelle appena riscritte, e il lock della ricostruzione.
      *
-     * Fra il 2 e il 3 passano pochi millesimi di secondo, in cui la cache è vuota: per questo durante il 2 e il 3 l'API tiene
-     * il lock della ricostruzione ( CONTENTS_PAGES_LOCK, vedi _src/_config/_300.pages.php ), e chi arriva in quel momento
-     * aspetta l'albero invece di ricostruirlo da sé.
+     * Fino al 23/12/2026 l'ordine era ricostruire, svuotare tutto e riscrivere: fra lo svuotamento e la riscrittura la cache
+     * restava vuota per qualche millesimo di secondo, e le chiavi dei moduli si perdevano se il task non le riscriveva
+     * ( l'indice delle notizie di _3100.notizie, con le notizie in "pagina non trovata" fino alla ricostruzione dopo ).
+     *
+     * Se la ricostruzione non riesce a scrivere l'albero ( CONTENTS_PAGES_CACHED non aggiornato ) la cache non si svuota: le
+     * chiavi vecchie valgono più di una cache vuota, e il report lo dice con l'esito negativo.
      *
      * report
      * ======
      * La risposta dice il sito, il motore di cache, il numero di pagine ricostruite, l'esito dello svuotamento di ciascun
-     * motore e della riscrittura, i tempi in secondi e un esito complessivo; se l'esito è negativo risponde con status 500.
+     * motore e della scrittura dell'albero, i tempi in secondi e un esito complessivo; se l'esito è negativo risponde con status 500.
      *
      */
 
@@ -75,36 +76,16 @@
     // tempo della ricostruzione
     $status['tempi']['ricostruzione'] = round( microtime( true ) - $inizio, 3 );
 
-    // il lock della ricostruzione ( vedi _300.pages.php ) l'ha tolto _330.pages.php alla fine del bootstrap: lo riprendo, così
-    // chi arriva mentre la cache è vuota, fra lo svuotamento e la riscrittura, aspetta invece di ricostruire da sé
-    $cf['contents']['lock'] = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
+    // l'albero l'ha scritto _330.pages.php durante il bootstrap, e CONTENTS_PAGES_CACHED si aggiorna solo se tutte le
+    // scritture sono riuscite: se non è di questa richiesta, la cache vecchia resta com'è
+    $status['scrittura'] = cacheRead( CONTENTS_PAGES_CACHED ) >= (int) $inizio;
 
-    // svuotamento della cache del sito, in tutti i motori, tranne il lock ( che memcacheFlush() non tocca comunque, perché
-    // non sta nell'indice )
-    $status['memcache'] = memcacheFlush( $cf['memcache']['connection'], $cf['sites']['1']['domains'][ SITE_STATUS ] );
-    $status['apcu'] = ( function_exists( 'apcu_enabled' ) && apcu_enabled() ) ? apcuFlush( $cf['site']['fqdn'], array( CONTENTS_PAGES_LOCK ) ) : null;
-    $status['disk'] = diskFlush( $cf['site']['fqdn'], array( CONTENTS_PAGES_LOCK ) );
-
-    // riscrittura dell'albero ricostruito, con le stesse chiavi di _330.pages.php
-    $status['scrittura'] = cacheWrite( CONTENTS_PAGES_UPDATED, $cf['contents']['updated'] )
-        && cacheWrite( CONTENTS_PAGES_KEY, $cf['contents']['pages'] )
-        && cacheWrite( CONTENTS_TREE_KEY, $cf['contents']['tree'] )
-        && cacheWrite( CONTENTS_INDEX_KEY, $cf['contents']['index'] )
-        && cacheWrite( CONTENTS_REVERSE_KEY, $cf['contents']['reverse'] )
-        && cacheWrite( CONTENTS_SHORTCUTS_KEY, $cf['contents']['shortcuts'] )
-        && cacheWrite( CONTENTS_PAGES_CACHED, time() );
-
-    // riscrittura delle chiavi dei moduli, che lo svuotamento ha tolto: i loro _330.pages.php scrivono perché, con
-    // MEMCACHE_REFRESH, $cf['contents']['cached'] è false
-    foreach( glob( DIR_MOD_ATTIVI . '_src/_config/_330.pages.php', GLOB_BRACE ) as $f ) {
-        require $f;
-        $status['moduli'][] = basename( dirname( $f, 3 ) );
-    }
-
-    // tolgo il lock, se è mio
-    if( $cf['contents']['lock'] ) {
-        cacheDelete( CONTENTS_PAGES_LOCK );
-        $cf['contents']['lock'] = false;
+    // svuotamento della cache del sito, in tutti i motori, tranne le chiavi appena riscritte ( vedi _040.cache.php )
+    $status['tenute'] = $cf['cache']['rebuild']['keys'];
+    if( $status['scrittura'] ) {
+        $status['memcache'] = memcacheFlush( $cf['memcache']['connection'], $cf['sites']['1']['domains'][ SITE_STATUS ], $cf['cache']['rebuild']['keys'] );
+        $status['apcu'] = ( function_exists( 'apcu_enabled' ) && apcu_enabled() ) ? apcuFlush( $cf['site']['fqdn'], $cf['cache']['rebuild']['keys'] ) : null;
+        $status['disk'] = diskFlush( $cf['site']['fqdn'], $cf['cache']['rebuild']['keys'] );
     }
 
     // tempo totale
@@ -112,10 +93,10 @@
 
     // esito complessivo; memcacheFlush() senza memcache non ha niente da svuotare
     $status['esito'] = $status['pagine'] > 0
+        && $status['scrittura']
         && ( $status['memcache'] !== false || ! is_object( $cf['memcache']['connection'] ) )
         && $status['apcu'] !== false
-        && $status['disk'] !== false
-        && $status['scrittura'];
+        && $status['disk'] !== false;
 
     // log
     logWrite( 'ricostruzione della cache di ' . $status['sito'] . ': ' . $status['pagine'] . ' pagine in ' . $status['tempi']['totale'] . ' s', 'memcache', ( $status['esito'] ) ? LOG_INFO : LOG_ERR );

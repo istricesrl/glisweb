@@ -161,6 +161,19 @@ class cacheUtilsCest
         $I->seeInSource("int(0)\nint(1)\nint(100)");
     }
 
+    // memcacheFlush() -> svuota le chiavi del sito tranne quelle da tenere, che restano anche nell'indice CACHE_INDEX
+    public function memcacheFlushTieni(UnitTester $I)
+    {
+        if( ! class_exists( 'Memcached' ) ) {
+            $I->markTestSkipped( 'Memcached non installato' );
+        }
+        $I->amOnPage('/_usr/_examples/_lib/_memcache.tools/_memcacheFlush.01.php');
+        if( strpos( $I->grabPageSource(), 'memcache non disponibile' ) !== false ) {
+            $I->markTestSkipped( 'memcache non configurato su questo deploy' );
+        }
+        $I->seeInSource("bool(true)\nbool(true)\nbool(true)\nbool(false)\nstring(12) \"TEST CONTENT\"\nbool(true)");
+    }
+
     // settaggi post test
     public function _after(UnitTester $I)
     {

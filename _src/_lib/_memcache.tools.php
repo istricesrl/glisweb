@@ -442,6 +442,10 @@
      * legge è comunque quello del sito corrente ( per i dettagli e per la pulizia di tutti i siti del deploy si vedano i
      * commenti al file _src/_api/_task/_memcache.clean.php ).
      *
+     * Le chiavi elencate in $tieni, senza il seme, non si cancellano e restano nell'indice, come per apcuFlush() e
+     * diskFlush(): /task/cache.rebuild le usa per svuotare la cache tenendo l'albero delle pagine appena riscritto sopra
+     * quello vecchio ( vedi $cf['cache']['rebuild']['keys'] in _src/_config/_040.cache.php ).
+     *
      * La funzione restituisce false se la connessione non è valida, se MEMCACHE_UNIQUE_SEED non è definita o è vuota, se la
      * lettura dell'indice solleva un'eccezione, o se almeno una cancellazione o la riscrittura dell'indice falliscono; un
      * indice vuoto, o senza chiavi che passano il filtro, restituisce true.
@@ -451,11 +455,12 @@
      *
      * @param       object      $conn       la connessione a Memcached
      * @param       bool        $allSites   true per non filtrare le chiavi sul seme del sito corrente ( default false )
+     * @param       array       $tieni      le chiavi da non cancellare, senza il seme ( p.es. il lock CONTENTS_PAGES_LOCK )
      *
      * @return      bool                    true se tutte le chiavi sono state cancellate o erano già assenti, false altrimenti
      *
      */
-    function memcacheFlush($conn, $allSites = false)
+    function memcacheFlush($conn, $allSites = false, $tieni = array())
     {
 
         // validazione connessione
@@ -494,8 +499,17 @@
             return true;
         }
 
+        // le chiavi da tenere, col seme come stanno nell'indice
+        $salve = array();
+        foreach ($tieni as $s) {
+            $salve[] = memcacheUniqueKey($s);
+        }
+
         $toDelete = [];
         foreach ($keys as $key) {
+            if (in_array($key, $salve)) {
+                continue;
+            }
             if ($allSites || strpos($key, MEMCACHE_UNIQUE_SEED) === 0) {
                 $toDelete[] = $key;
             }
