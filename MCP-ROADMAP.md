@@ -20,6 +20,13 @@ Il 28/10/2026, con Fabio:
 | token a lunga durata | **autorizzati**, come deroga consapevole rispetto ai meccanismi esistenti ( JWT giornaliero e API key di un'ora ) |
 | privilegio nuovo | **autorizzato**: `ACCESSO_MCP` |
 
+Il 28/12/2026, con Fabio, chiudendo la fase 1:
+
+| domanda | decisione |
+|---|---|
+| entità esposte di default | **solo tabelle di riferimento senza dati personali** ( comuni, provincie, regioni, stati, continenti, valute, lingue, iva, udm ); il progetto aggiunge le sue in `mcp.entita`, che si sommano |
+| versione del protocollo | il server conosce 2025-11-25, 2025-06-18 e 2025-03-26 ( `MCP_VERSIONI` ): **ripete quella del client se la conosce, altrimenti risponde con la più recente** |
+
 ## il punto di partenza
 
 Nel framework non c'è niente di MCP, ma quasi tutto quello che serve c'è già: la parte da scrivere davvero
@@ -140,8 +147,3 @@ Dare il CRUD di un gestionale a un modello linguistico ha rischi suoi, che il re
 
 - dove si generano i token nell'interfaccia: nel profilo dell'utente, nella gestione account, o tutt'e due;
 - se il token debba poter restringere i tool rispetto ai permessi dell'utente ( uno scope ) già in fase 2;
-- ~~se l'elenco delle entità esposte parta vuoto o pieno~~: nella fase 1 parte con le sole tabelle di
-  riferimento senza dati personali ( comuni, provincie, regioni, stati, continenti, valute, lingue, iva,
-  udm ), e il progetto aggiunge le sue in `mcp.entita`; da confermare;
-- ~~quale versione della specifica dichiarare~~: il server conosce 2025-11-25, 2025-06-18 e 2025-03-26
-  ( `MCP_VERSIONI` ); ripete quella del client se la conosce, altrimenti risponde con la più recente.
