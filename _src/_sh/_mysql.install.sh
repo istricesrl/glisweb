@@ -93,7 +93,16 @@ CONF=$( PHP_ROOT_OK=1 php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERV
         $r = array();
         $j = ( is_readable( $base . '.json' ) ) ? json_decode( file_get_contents( $base . '.json' ), true ) : NULL;
         if( is_array( $j ) ) { $r = array_replace_recursive( $r, $j ); }
-        $y = ( is_readable( $base . '.yaml' ) && function_exists( 'yaml_parse_file' ) ) ? yaml_parse_file( $base . '.yaml' ) : NULL;
+        $y = NULL;
+        if( is_readable( $base . '.yaml' ) ) {
+            // senza l'estensione yaml il file si saltava in silenzio, e un deploy configurato in YAML
+            // risultava senza server ( "nessun server dichiarato" ), che non dice la causa
+            if( ! function_exists( 'yaml_parse_file' ) ) {
+                echo 'ERRORE: c\'e\' src/' . basename( $base ) . '.yaml ma PHP non ha l\'estensione yaml per leggerlo, lanciare _lamp.setup.sh' . PHP_EOL;
+                exit( 1 );
+            }
+            $y = yaml_parse_file( $base . '.yaml' );
+        }
         if( is_array( $y ) ) { $r = array_replace_recursive( $r, $y ); }
         return $r;
     }
