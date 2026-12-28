@@ -138,7 +138,15 @@ Dare il CRUD di un gestionale a un modello linguistico ha rischi suoi, che il re
 2. **token e privilegio** — tabella e patch, generazione e revoca da interfaccia, riconoscimento in
    `_210.auth.php`, `ACCESSO_MCP`.
 3. **scrittura e task** — tool di scrittura attivabili per entità, task esponibili, mascheramento dei
-   campi, log di scrittura.
+   campi, log di scrittura. Requisiti venuti da un prototipo di progetto ( 28/12/2026 ), da valutare qui:
+   - scrittura ( crea e modifica, mai cancellazione ) accesa **solo in `DEV`**;
+   - due tempi: senza `applica` il tool restituisce una prova, campo per campo prima e dopo, e non
+     scrive; con `applica` salva prima la riga di prima in `var/log/mcp.scritture.jsonl` e, se quel
+     salvataggio non riesce, non scrive ( fail-closed );
+   - elenco chiuso delle entità scrivibili, per partire quelle del CMS: pagine, contenuti, menu,
+     immagini, file, video, audio, notizie, categorie delle notizie, risorse, categorie delle risorse;
+   - censura dei campi il cui nome contiene `pass`, `token`, `secret`, `hash`, `salt`, `chiave`, `key`,
+     in lettura come in scrittura.
 4. **estensione** — tool dichiarati dai moduli e dai progetti, capitolo del manuale sviluppatore e
    quickstart "collegare Claude alla propria applicazione".
 5. **facoltative** — trasporto stdio da CLI, OAuth 2.1 come da specifica MCP al posto del token statico.
