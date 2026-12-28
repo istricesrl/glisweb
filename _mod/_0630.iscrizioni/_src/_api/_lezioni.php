@@ -2,6 +2,9 @@
 
 	require '../../../../_src/_config.php';
 
+    // accesso riservato a chi ha il privilegio
+    checkTaskPrivilege( 'GESTIONE_CORSI' );
+
     $status = array( 'status' => 'KO' );
 
     if( isset( $_REQUEST['id_corso'] ) ) {

@@ -49,6 +49,62 @@
 
         }
 
+        // anche i report e le API dei moduli sono raggiungibili da HTTP ( /report/<nome>, /api/<modulo>/<nome>, /print/<modulo>/<nome> ),
+        // e .htaccess guarda solo se il file esiste: chi carica il framework deve avere una guardia, salvo le API pubbliche per scelta
+        public function apiConGuardia( UnitTester $I ) {
+
+            $api = array_merge(
+                (array) glob( DIR_BASE . '_src/_api/_report/*.php' ),
+                (array) glob( DIR_BASE . '_mod/*/_src/_api/*.php' ),
+                (array) glob( DIR_BASE . '_mod/*/_src/_api/_report/*.php' ),
+                (array) glob( DIR_BASE . '_mod/*/_src/_api/_print/*.php' )
+            );
+
+            $I->assertNotEmpty( $api, 'nessuna API trovata: il test non prova niente' );
+
+            // pubbliche per scelta: il clic sui banner, gli ordini e le catture di PayPal del checkout, i cookie di chi chiede
+            $pubbliche = array(
+                '_mod/_3300.banner/_src/_api/_click.php',
+                '_mod/_4170.ecommerce/_src/_api/_paypal.advanced.capture.php',
+                '_mod/_4170.ecommerce/_src/_api/_paypal.advanced.order.php',
+                '_mod/_F030.pagamenti/_src/_api/_paypal.advanced.capture.php',
+                '_src/_api/_report/_cookie.php'
+            );
+
+            $senzaGuardia = array();
+
+            foreach( $api as $file ) {
+
+                $nome = str_replace( DIR_BASE, '', $file );
+                $codice = file_get_contents( $file );
+
+                // un frammento che non carica il framework non risponde da solo: lo include chi ha gia' la sua guardia
+                if( in_array( $nome, $pubbliche ) || ! preg_match( '/require(_once)?\s+\'[.\/]*_(src\/_)?config\.php\'/', $codice ) ) {
+                    continue;
+                }
+
+                // i file inclusi con DIR_BASE ( p.es. _documento.default.php delle stampe ) portano la loro guardia
+                if( preg_match_all( '/require(_once)?\s+DIR_BASE\s*\.\s*\'([^\']+)\'/', $codice, $m ) ) {
+                    foreach( $m[2] as $incluso ) {
+                        if( is_file( DIR_BASE . $incluso ) ) {
+                            $codice .= file_get_contents( DIR_BASE . $incluso );
+                        }
+                    }
+                }
+
+                // il blocco che carica il framework solo fuori dal cron non e' una guardia
+                $codice = preg_replace( '/if\(\s*!\s*defined\(\s*\'CRON_RUNNING\'\s*\)\s*\)\s*\{\s*require[^;]*;\s*\}/', '', $codice );
+
+                if( ! preg_match( '/checkTaskPrivilege|CRON_RUNNING|getPrivilege|\$_SESSION\[\'account\'\]|http_response_code\(\s*40[13]/', $codice ) ) {
+                    $senzaGuardia[] = $nome;
+                }
+
+            }
+
+            $I->assertEmpty( $senzaGuardia, 'API senza guardia: ' . implode( ', ', $senzaGuardia ) );
+
+        }
+
         // il cron verifica la connessione MySQL prima di ogni iterazione di un task e di un job e prima di ogni UPDATE di
         // chiusura: un'iterazione, o anche solo il suo log, piu' lunga del wait_timeout la fa cadere, e il break per durata
         // massima porta alla chiusura senza passare dall'iterazione ( bernispa, 24 e 25/11/2026 )

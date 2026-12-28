@@ -5,6 +5,9 @@
 	    require '../../../../_src/_config.php';
 	}
 
+    // accesso riservato a chi ha il privilegio
+    checkTaskPrivilege( 'GESTIONE_DOCUMENTI' );
+
     // ...
     // TODO bisogna proprio specificare il nome dell'API così esplicito? come facciamo negli altri posti?
     if( isset( $_REQUEST['__id__'] ) ) {
