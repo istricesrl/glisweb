@@ -158,7 +158,8 @@
                 'GESTIONE_PIANIFICAZIONI',
                 'GESTIONE_COMUNICAZIONI',
                 'GESTIONE_CATALOGO',
-                'GESTIONE_ECOMMERCE'
+                'GESTIONE_ECOMMERCE',
+                'ACCESSO_MCP'
             )
         ),
         'staff' => array(
@@ -290,6 +291,11 @@
         'GESTIONE_ECOMMERCE' => array(
             'id' => NULL,
             'nome' => 'eseguire i task su carrelli e coupon'
+        ),
+        // solo roots nello standard: a staff o ad altri gruppi lo assegna il progetto in configurazione
+        'ACCESSO_MCP' => array(
+            'id' => NULL,
+            'nome' => 'usare il server MCP ( api/mcp )'
         )
     );
 

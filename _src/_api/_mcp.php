@@ -16,6 +16,7 @@
      * 200      | risposta JSON-RPC, anche di errore ( gli errori di protocollo viaggiano nel corpo )
      * 202      | notifica accettata, corpo vuoto
      * 401      | nessun account: manca il token, o non è valido
+     * 403      | l'account non ha il privilegio ACCESSO_MCP
      * 404      | server spento per l'ambiente corrente ( mcp.profiles.<ambiente>.attivo, _src/_config/_500.mcp.php )
      * 405      | metodo diverso da POST: senza SSE non c'è niente da dare a una GET
      *
@@ -24,6 +25,10 @@
      * L'account lo stabilisce _src/_config/_210.auth.php, come per le API REST: header Authorization: Bearer con un
      * token JWT, oppure header gliswebAuthKey con la chiave rilasciata da api/login. I tool lavorano con i permessi di
      * quell'account.
+     *
+     * Per entrare l'account deve avere il privilegio ACCESSO_MCP ( _src/_config/_200.auth.php ), che nello standard ha
+     * solo roots. Per un client che lavora da solo il token adatto è quello del badge ( _src/_config/_210.auth.php ):
+     * dura quanto il suo exp, vale solo per gli account con se_badge_login e il cambio della password lo revoca.
      *
      * log
      * ===
@@ -71,6 +76,13 @@
         logger( 'richiesta senza account valido da ' . $_SERVER['REMOTE_ADDR'], 'mcp', LOG_WARNING );
         http_response_code( 401 );
         header( 'WWW-Authenticate: Bearer realm="mcp"' );
+
+    // account senza il privilegio
+    // NOTA anche qui prima del metodo: chi non può usare il server non ne vede nemmeno la stretta di mano
+    } elseif( ! getPrivilege( 'ACCESSO_MCP' ) ) {
+
+        logger( 'richiesta senza privilegio ACCESSO_MCP da ' . $mcpUtente, 'mcp', LOG_WARNING );
+        http_response_code( 403 );
 
     // solo POST
     } elseif( $_SERVER['REQUEST_METHOD'] != METHOD_POST ) {

@@ -76,7 +76,12 @@ Un client MCP si configura una volta e deve funzionare per settimane; il JWT sca
 `date( 'Y-m-d' )` ) e la API key dopo un'ora. Serve quindi un token per account, che l'utente genera
 dall'interfaccia e incolla nella configurazione del client.
 
-Proposta, da confermare in fase 2:
+**Decisione del 28/12/2026: per ora il token è quello del badge**, che `_210.auth.php` accetta già via
+`Authorization: Bearer`: firmato con `auth.jwt.key` senza salt, con `exp` facoltativo, valido solo per gli
+account con `se_badge_login` e revocato dal cambio della password. La tabella qui sotto resta la proposta
+per quando servirà revocare i token uno per uno senza toccare la password dell'account.
+
+Proposta, rimandata:
 
 - **tabella** nuova nel canone, con la sua patch in `_usr/_database/_patch/`: account proprietario, nome
   parlante ( "Claude Code sul portatile" ), **hash** del token e mai il token in chiaro, eventuale
@@ -95,8 +100,10 @@ Proposta, da confermare in fase 2:
 
 ## il privilegio `ACCESSO_MCP`
 
-Si dichiara in `_200.auth.php` accanto agli altri, e lo controlla `_src/_api/_mcp.php` prima di qualsiasi
-metodo che non sia `initialize` o `ping`. Va a `roots`; per `staff` lo decide il progetto. Avere il
+Si dichiara in `_200.auth.php` accanto agli altri, e lo controlla `_src/_api/_mcp.php` subito dopo l'account:
+chi non lo ha prende un 403 a qualunque richiesta, stretta di mano compresa ( come l'anonimo col 401, non
+vede nemmeno il server ). Va solo a `roots`; per `staff` o altri gruppi lo decide il progetto in
+configurazione ( decisione del 28/12/2026 ). Avere il
 privilegio non dà accesso a niente di più: ogni tool resta soggetto ai permessi dell'utente.
 
 ## i tool
@@ -135,8 +142,9 @@ Dare il CRUD di un gestionale a un modello linguistico ha rischi suoi, che il re
    esistente, che basta per provare con Claude Code; coppia `_500`/`_505` col server spento per default.
    **Fatta il 18/12/2026** su `feature/mcp-server`: la documentazione è il capitolo
    `_usr/_docs/_read/185.mcp.md`, i tool sono `entita`, `elenco` e `record`.
-2. **token e privilegio** — tabella e patch, generazione e revoca da interfaccia, riconoscimento in
-   `_210.auth.php`, `ACCESSO_MCP`.
+2. **token e privilegio** — `ACCESSO_MCP` e token del badge. **Fatta il 28/12/2026**: il privilegio lo
+   controlla `_mcp.php` ( 403 ), il token a lunga durata è il JWT del badge già esistente; la tabella dei
+   token revocabili uno per uno è rimandata a quando servirà.
 3. **scrittura e task** — tool di scrittura attivabili per entità, task esponibili, mascheramento dei
    campi, log di scrittura. Requisiti venuti da un prototipo di progetto ( 28/12/2026 ), da valutare qui:
    - scrittura ( crea e modifica, mai cancellazione ) accesa **solo in `DEV`**;
@@ -153,5 +161,6 @@ Dare il CRUD di un gestionale a un modello linguistico ha rischi suoi, che il re
 
 ## le domande ancora aperte
 
-- dove si generano i token nell'interfaccia: nel profilo dell'utente, nella gestione account, o tutt'e due;
-- se il token debba poter restringere i tool rispetto ai permessi dell'utente ( uno scope ) già in fase 2;
+- dove si generano i token nell'interfaccia, e se debbano avere uno scope: sospese col rinvio della tabella
+  dei token ( 28/12/2026 ); per restringere quello che vede un client oggi si usa un account suo in un
+  gruppo che vede solo quello che gli serve;

@@ -3,7 +3,7 @@
     /**
      * test del server MCP del nucleo
      *
-     * verifica _src/_api/_mcp.php ( api/mcp ): un anonimo non entra, una GET non è accettata, la stretta di mano e
+     * verifica _src/_api/_mcp.php ( api/mcp ): un anonimo non entra, un account senza ACCESSO_MCP nemmeno, una GET non è accettata, la stretta di mano e
      * l'elenco dei tool rispondono, i tool di lettura leggono le entità esposte e rifiutano le altre, un nome di campo
      * ostile non arriva alla query, le risorse sono i capitoli del manuale e non altro
      *
@@ -55,12 +55,16 @@
 
         }
 
-        // chiama un tool col JWT di roots e restituisce il risultato del tool
-        private function tool( BackendTester $I, $nome, $argomenti ) {
+        // chiama un tool col JWT di roots e restituisce il risultato del tool; con $ostile un 403 vale come rifiuto,
+        // perché dove c'è il Core Rule Set ModSecurity ferma il payload prima dell'endpoint ( come in htaccessCest )
+        private function tool( BackendTester $I, $nome, $argomenti, $ostile = false ) {
 
             $jwt = $I->grabTestAccount( 'roots' )['jwt'];
 
             $status = $this->chiama( $jwt, $raw, array( 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => array( 'name' => $nome, 'arguments' => $argomenti ) ) );
+            if( $ostile && $status == 403 ) {
+                return array( 'isError' => true, 'content' => array( array( 'text' => 'fermato prima dell\'endpoint' ) ) );
+            }
             $I->assertEquals( 200, $status, 'tools/call ' . $nome . ' risponde ' . $status );
             $I->assertDoesNotMatchRegularExpression( '/SQL syntax|mysqli?_|You have an error|Warning:|Fatal error|Stack trace/i', (string) $raw, 'tools/call ' . $nome . ' fa uscire un errore interno: ' . substr( (string) $raw, 0, 200 ) );
 
@@ -71,7 +75,7 @@
 
         }
 
-        // mcp: un anonimo prende 401, una GET 405, una notifica 202 senza corpo
+        // mcp: un anonimo prende 401, un account senza privilegio 403, una GET 405, una notifica 202 senza corpo
         public function accessoEMetodi( BackendTester $I ) {
 
             $jwt = $I->grabTestAccount( 'roots' )['jwt'];
@@ -79,6 +83,11 @@
             $status = $this->chiama( NULL, $raw, array( 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list' ) );
             $I->assertEquals( 401, $status, 'un anonimo risponde ' . $status );
             $I->assertStringNotContainsString( 'elenco', (string) $raw, 'un anonimo vede i tool' );
+
+            $senza = $I->grabTestAccount( 'users' )['jwt'];
+            $status = $this->chiama( $senza, $raw, array( 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize' ) );
+            $I->assertEquals( 403, $status, 'un account senza ACCESSO_MCP risponde ' . $status );
+            $I->assertStringNotContainsString( 'glisweb', (string) $raw, 'un account senza ACCESSO_MCP vede la stretta di mano' );
 
             $status = $this->chiama( $jwt, $raw, NULL, METHOD_GET );
             $I->assertEquals( 405, $status, 'una GET risponde ' . $status );
@@ -140,9 +149,9 @@
 
             $ostili = array( 'id = 1 OR 1', 'id`', "nome' OR '1'='1", 'comuni.id; DROP TABLE comuni' );
             foreach( $ostili as $campo ) {
-                $r = $this->tool( $I, 'elenco', array( 'entita' => 'comuni', 'filtri' => array( $campo => 1 ) ) );
+                $r = $this->tool( $I, 'elenco', array( 'entita' => 'comuni', 'filtri' => array( $campo => 1 ) ), true );
                 $I->assertTrue( $r['isError'], 'il filtro sul campo ' . $campo . ' passa' );
-                $r = $this->tool( $I, 'elenco', array( 'entita' => 'comuni', 'ordina' => $campo ) );
+                $r = $this->tool( $I, 'elenco', array( 'entita' => 'comuni', 'ordina' => $campo ), true );
                 $I->assertTrue( $r['isError'], 'l\'ordinamento sul campo ' . $campo . ' passa' );
             }
 
@@ -162,8 +171,12 @@
             $I->assertEquals( 200, $status, 'resources/read risponde ' . $status );
             $I->assertStringContainsString( 'MCP', json_decode( $raw, true )['result']['contents'][0]['text'], 'il capitolo letto non parla di MCP' );
 
+            // NOTA il '../' lo può fermare ModSecurity ( 930110 ) prima dell'endpoint: anche quel 403 è un rifiuto
             $status = $this->chiama( $jwt, $raw, array( 'jsonrpc' => '2.0', 'id' => 3, 'method' => 'resources/read', 'params' => array( 'uri' => 'glisweb://manuale/../../../src/shadow' ) ) );
-            $I->assertEquals( -32002, json_decode( $raw, true )['error']['code'], 'un uri fuori elenco non da\' -32002' );
+            if( $status != 403 ) {
+                $I->assertEquals( -32002, json_decode( $raw, true )['error']['code'], 'un uri fuori elenco non da\' -32002' );
+            }
+            $I->assertStringNotContainsString( 'password', (string) $raw, 'un uri fuori elenco legge lo shadow' );
 
         }
 
