@@ -827,10 +827,21 @@
                         // log
                         logger( 'login effettuato correttamente via database per ' . $_REQUEST['__login__']['user'], 'auth', LOG_DEBUG );
 
-                    } elseif( isset( $_SESSION['account']['se_attivo'] ) && $_SESSION['account']['se_attivo'] != true ) {
+                    } elseif( ! empty( $_SESSION['account']['id'] ) ) {
+
+                        // l'account c'e' e la password combacia ( altrimenti qui sopra e' stato svuotato ), ma
+                        // se_attivo e' 0 o NULL: fino al 28/12/2026 il NULL, che e' quello che scrive mysqlInsertRow()
+                        // per uno 0, finiva fra le password errate, e lo diceva il log
 
                         // status
                         $cf['auth']['status'] = LOGIN_ERR_INACTIVE;
+
+                        // l'account letto si svuota, come per la password errata: la riga di account_view ha i gruppi
+                        // in stringa ( li trasforma in array solo il login riuscito, qui sopra ), e lasciata in sessione
+                        // faceva morire _420.pages.php in array_intersect() su PHP 8, con la pagina bianca per tutta la
+                        // sessione; non succedeva quando l'indice multisito aveva gia' sessioni per lo username, perche'
+                        // allora _220.auth.php fa logout e la svuota per un'altra strada
+                        $_SESSION['account'] = array();
 
                         // log
                         logger( 'UTENTE INATTIVO, impossibile effettuare il login via database per ' . $_REQUEST['__login__']['user'], 'auth', LOG_WARNING );
@@ -839,6 +850,9 @@
 
                         // status
                         $cf['auth']['status'] = LOGIN_ERR_WRONG_PW;
+
+                        // nessuna riga da tenere: un utente che non esiste lascia qui il risultato vuoto della query
+                        $_SESSION['account'] = array();
 
                         // log
                         logger( 'PASSWORD ERRATA, impossibile effettuare il login via database per ' . $_REQUEST['__login__']['user'], 'auth', LOG_WARNING );

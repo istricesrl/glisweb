@@ -4,7 +4,7 @@
      * test dell'autenticazione del nucleo
      *
      * verifica le strade con cui si entra nel back-end e quelle con cui non si deve entrare: il form di login con
-     * credenziali giuste e sbagliate, l'account disattivato, il logout, la rigenerazione dell'id di sessione, il
+     * credenziali giuste e sbagliate, l'account disattivato ( anche mai entrato ), il logout, la rigenerazione dell'id di sessione, il
      * token JWT, il badge, gli header HTTP Basic e Bearer, l'API key, il diniego per gruppo e il giro di reimpostazione della password
      *
      * il login dal form si puo' provare perche' per la durata della suite il reCAPTCHA e' spento ( vedi l'helper
@@ -70,6 +70,45 @@
                 $I->seeElement( '#formLogin' );
             } finally {
                 $I->updateInDatabase( 'account', array( 'id' => $account['id'], 'se_attivo' => 1 ) );
+            }
+
+        }
+
+        // un account disattivato che non e' mai entrato non entra, con se_attivo a 0 o a NULL, e la pagina torna col form
+        //
+        // NOTA fino al 28/12/2026 il rifiuto lasciava in sessione la riga letta, coi gruppi ancora in stringa: su PHP 8
+        // _420.pages.php moriva in array_intersect() e la pagina tornava bianca, lei e tutte le successive della stessa
+        // sessione; accountInattivo() non lo vedeva sempre, perche' quando l'indice multisito ha gia' sessioni per lo
+        // username ( _220.auth.php ) la sessione si svuota per un'altra strada, mentre un account appena creato non ne
+        // ha mai; col NULL, poi, il rifiuto finiva fra le password errate
+        public function accountInattivoMaiEntrato( BackendTester $I ) {
+
+            foreach( array( 0, NULL ) as $attivo ) {
+
+                $username = $I->grabTestName( 'inattivo' );
+                $password = bin2hex( random_bytes( 16 ) );
+
+                $id = $I->haveInDatabase( 'account', array(
+                    'username'              => $username,
+                    'password'              => passwordHash( $password ),
+                    'timestamp_inserimento' => time()
+                ) );
+                $I->updateInDatabase( 'account', array( 'id' => $id, 'se_attivo' => $attivo ) );
+                $I->haveInDatabase( 'account_gruppi', array(
+                    'id_account'            => $id,
+                    'id_gruppo'             => $I->grabFromDatabase( 'SELECT id FROM gruppi WHERE nome = ?', array( 'roots' ) ),
+                    'timestamp_inserimento' => time()
+                ) );
+
+                // ogni giro parte da una sessione nuova, come un visitatore
+                $I->amOnPageId( 'dashboard' );
+                $I->resetCookie( 'PHPSESSID' );
+                $this->loginForm( $I, $username, $password );
+                $I->seeElement( '#formLogin' );
+
+                $I->amOnPageId( 'dashboard' );
+                $I->seeElement( '#formLogin' );
+
             }
 
         }
@@ -380,6 +419,7 @@
             $I->updateInDatabase( 'account', array( 'id' => $account['id'], 'id_mail' => NULL, 'token' => NULL ) );
             $I->deleteTestRecords( 'mail_out', 'destinatari', true );
             $I->deleteTestRecords( 'mail', 'indirizzo' );
+            $I->deleteTestRecords( 'account', 'username' );
 
             $badge = $I->grabTestAccount( 'roots' );
 
