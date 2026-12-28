@@ -937,6 +937,15 @@
                             // die( 'destinatario_id_anagrafica vuoto' . PHP_EOL );
                         }
 
+                        // la quantità è un numero intero di pezzi: carrelli_articoli.quantita è int, e il prezzo
+                        // va calcolato sullo stesso numero che si scrive nella riga, altrimenti 0.5 pezzi
+                        // costano metà e a database diventano un pezzo intero
+                        $quantitaRichiesta = $dati['quantita'] ?? 0;
+                        $dati['quantita'] = max( 0, (int) floor( (float) string2num( $quantitaRichiesta, true ) ) );
+                        if( (string) $dati['quantita'] !== (string) $quantitaRichiesta && ! empty( $quantitaRichiesta ) ) {
+                            logWrite( 'quantità ' . $quantitaRichiesta . ' dell\'articolo ' . $dati['id_articolo'] . ' ricondotta a ' . $dati['quantita'], 'cart', LOG_WARNING );
+                        }
+
                         // eliminazione articolo dal carrello
                         if( empty( $dati['quantita'] ) && ! empty( $dati['id_articolo'] ) ) {
 

@@ -207,6 +207,11 @@ if( carrelloForm.checkValidity() ) {
   lordo potevano non corrispondere. Le correzioni vengono dal progetto berni; *qta_max* prima non si leggeva, e da allora una quantità
   oltre l'ultima fascia con *qta_max* torna al prezzo senza fascia.
 
+  La quantità di una riga è un numero intero di pezzi, come la colonna *carrelli_articoli.quantita*: lo step 5 della controller
+  riconduce la quantità richiesta all'intero inferiore ( e a zero se è negativa ) prima di calcolare il prezzo, e lo scrive nel log
+  cart; sotto il pezzo intero la riga non entra a carrello, o ne esce. Fino al 2026-12-28 il prezzo si calcolava sulla quantità
+  richiesta e il database la arrotondava, quindi prezzo e quantità della riga potevano non corrispondere.
+
   calcolo dei coupon
   ------------------
   Il cliente digita il codice del coupon nel campo *codice_coupon* del carrello. Nello step 6 di _src/_config/_750.controller.php
