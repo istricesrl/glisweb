@@ -126,6 +126,10 @@ AddType image/webp .webp
     # anche var/TEST-E2E-<qualcosa>.csv e ogni altro file di var/ il cui nome comincia per test
     RewriteRule ^var/test/ - [F,L,NC]
 
+    # sotto var/ ci sono solo dati, cache e contenuti caricati: nessuno script vi si esegue, comprese le cartelle
+    # di cache servite direttamente piu' sotto
+    RewriteRule ^var/.+\.(php[0-9]?|phtml|phar|pht|phps)$ - [F,L,NC]
+
     # macro, controller, definizioni di pagina e contenuti inclusi ( _src/_inc/, src/inc/ e i loro
     # corrispettivi nei moduli ) si includono da PHP e non si chiamano mai via HTTP: chiamati
     # direttamente girano senza il framework e rispondono 200 vuoto o 500 ( 04/10/2026 )
