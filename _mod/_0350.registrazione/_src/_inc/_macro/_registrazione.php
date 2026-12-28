@@ -27,6 +27,8 @@
 	}
 
 	// se è presente un carrello, lo salvo fra i dati di registrazione
+	// NOTA il carrello si prende solo dalla sessione, mai dalla richiesta
+	unset( $_REQUEST['__signup__']['carrello'] );
 	if( isset( $_SESSION['carrello']['id'] ) ) {
 		$_REQUEST['__signup__']['carrello'] = $_SESSION['carrello']['id'];
 	}
@@ -237,7 +239,7 @@
 				if( isset( $dati['carrello'] ) && ! empty( $dati['carrello'] ) ) {
 
 					// riassocio il carrello
-					$_SESSION['carrello'] = mysqlSelectRow( $cf['mysql']['connection'], 'SELECT * FROM carrelli WHERE id = ? AND timestamp_checkout IS NULL',
+					$_SESSION['carrello'] = mysqlSelectRow( $cf['mysql']['connection'], 'SELECT * FROM carrelli WHERE id = ? AND timestamp_checkout IS NULL AND intestazione_id_account IS NULL',
 						array(
 							array( 's' => $dati['carrello'] )
 						)
