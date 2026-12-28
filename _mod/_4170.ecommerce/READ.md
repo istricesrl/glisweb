@@ -39,6 +39,16 @@
   lo adotta ( step 1.3, caricato come il recupero dei carrelli abbandonati in _710.session.php ) e prosegue allo step 3,
   invece di cancellarlo e crearne uno nuovo; coi tocchi ripetuti dall'app i carrelli non si rincorrono più.
 
+  il recupero dei carrelli abbandonati
+  ====================================
+  La scheda del carrello nel back end e il riepilogo del carrello espongono un link che riapre il carrello sul sito che
+  l'ha generato: porta l'id del carrello, il suo timestamp di inserimento e una firma HMAC dei due ( parametri rc, ti
+  e rf, configurabili in $cf['ecommerce']['recovery']['parameters'] ), calcolata da carrelloFirmaRecupero() con la
+  chiave $cf['auth']['jwt']['key']. Il runlevel 710 ( _710.session.php ) riapre in sessione il carrello solo se la firma
+  corrisponde e se non è ancora stato pagato, e lo rende di nuovo modificabile azzerandone timestamp_checkout. Senza
+  auth.jwt.secret nello shadow il link non si compone e il recupero è spento. Test:
+  _usr/_test/_tests/frontend/carrelloRecuperoCest.php.
+
   il flusso di acquisto
   =====================
   Il caso più comune di flusso di acquisto è quello che prevede l'aggiunta di prodotti al carrello, la conferma dei dati, la chiusura del carrello;

@@ -252,7 +252,10 @@
      * La scheda del carrello nel backend espone un link che consente di riaprire quel carrello sul sito
      * che lo ha generato: il link punta alla pagina del carrello e porta in querystring l'ID del carrello
      * e il suo timestamp di inserimento, che al runlevel 710 vengono usati per riprendere in sessione il
-     * carrello abbandonato.
+     * carrello abbandonato, più una firma HMAC dei due ( carrelloFirmaRecupero() ) calcolata con la chiave
+     * $cf['auth']['jwt']['key']: il runlevel 710 riapre il carrello solo se la firma corrisponde e se il
+     * carrello non è ancora stato pagato. Senza auth.jwt.secret nello shadow il link non viene esposto e
+     * il recupero non è attivo.
      *
      * L'URL della pagina viene risolto in cascata:
      *
@@ -278,7 +281,8 @@
     // nomi dei parametri di querystring letti al runlevel 710
     $cf['ecommerce']['recovery']['parameters']  = array(
         'cart'                                  => 'rc',
-        'timestamp'                             => 'ti'
+        'timestamp'                             => 'ti',
+        'signature'                             => 'rf'
     );
 
     // campi di base del carrello
