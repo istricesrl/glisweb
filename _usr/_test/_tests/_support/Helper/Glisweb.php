@@ -89,8 +89,13 @@
 
         /**
          * configurazione di default
+         *
+         * NOTA non si ridichiara $config: Codeception 5 la dichiara protected array, e una ridichiarazione senza
+         * tipo e' un errore fatale ( "Type of Helper\Glisweb::$config must be array" ), che fa morire con codice
+         * 255 e senza messaggi gia' il codecept build; dichiararla array invece romperebbe Codeception 4, l'unico
+         * che si installa su PHP 7.3. I default si fondono quindi nel costruttore, che non ha vincoli di firma
          */
-        protected $config = array(
+        const CONFIG_DEFAULT = array(
             'gruppi'    => array(),
             'recaptcha' => false,
             'anagrafica'    => false,
@@ -101,6 +106,17 @@
          * account creati per questo giro, per gruppo
          */
         protected $accounts = array();
+
+        /**
+         * costruttore: la configurazione della suite vince sui default
+         *
+         * @param       object      $moduleContainer    il contenitore dei moduli di Codeception
+         * @param       array       $config             la configurazione del modulo nel .suite.yml
+         *
+         */
+        public function __construct( $moduleContainer, $config = NULL ) {
+            parent::__construct( $moduleContainer, array_replace( self::CONFIG_DEFAULT, (array) $config ) );
+        }
 
         /**
          * preparazione della suite
