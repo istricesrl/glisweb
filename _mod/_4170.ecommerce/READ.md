@@ -181,7 +181,9 @@ if( carrelloForm.checkValidity() ) {
   coupon delle righe ( *id_coupon*, *coupon_percentuale*, *coupon_valore* ) quando chi la manda non ha il privilegio GESTIONE_ECOMMERCE,
   e lo scrive nel log cart. I listini che il sito può scegliere apposta ( per esempio un selettore privati / aziende ) si elencano, per
   codice o id, in `$cf['ecommerce']['listini']['dal_sito']`. Il codice coupon del carrello ( *codice_coupon* ) resta aperto a tutti:
-  lo verifica verificaValiditaCoupon(). Fino al 2026-10-01 questi campi si accettavano da chiunque.
+  lo verifica verificaValiditaCoupon(). Fino al 2026-10-01 questi campi si accettavano da chiunque. L'id del coupon del carrello
+  ( *id_coupon* a livello di carrello ) invece si toglie sempre a chi non ha il privilegio: il coupon del carrello si applica solo
+  col codice, che la controller traduce in *coupon.id*. Fino al 2026-12-28 l'id si accettava dalla richiesta.
 
   Allo stesso modo si tolgono *id* e *session* del carrello, che decide la controller. *carrelli.session* è chiave unica e
   mysqlInsertRow() fa INSERT ... ON DUPLICATE KEY UPDATE: un carrello nuovo che nascesse con la session o l'id di un altro

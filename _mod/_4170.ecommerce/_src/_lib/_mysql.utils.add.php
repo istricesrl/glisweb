@@ -420,7 +420,8 @@
      * campi si accettavano da chiunque: sconto_valore di riga, per esempio, restava quello inviato se lo sconto percentuale
      * era zero, e id_coupon di riga usava il residuo di qualunque coupon. Allo stesso modo si tolgono id e session del
      * carrello, che decide la controller: fino al 2026-10-12 chi li passava poteva far riscrivere un carrello altrui o già
-     * pagato dalla ON DUPLICATE di mysqlInsertRow().
+     * pagato dalla ON DUPLICATE di mysqlInsertRow(). Dal 2026-12-28 si toglie anche l'id del coupon del carrello: il
+     * coupon del carrello si applica col codice ( codice_coupon ), che la controller traduce nell'id.
      *
      * @param  array   $r  la richiesta del carrello, $_REQUEST['__carrello__'], modificata sul posto
      *
@@ -460,6 +461,13 @@
                 $tolti[] = $campo . '=' . ( is_scalar( $r[ $campo ] ) ? $r[ $campo ] : '...' );
                 unset( $r[ $campo ] );
             }
+        }
+
+        // coupon del carrello: il cliente digita il codice ( codice_coupon ) e l'id lo ricava la controller; un id
+        // dalla richiesta applicherebbe il coupon di un altro a chi ne indovina il numero, senza conoscerne il codice
+        if( array_key_exists( 'id_coupon', $r ) ) {
+            $tolti[] = 'id_coupon=' . ( is_scalar( $r['id_coupon'] ) ? $r['id_coupon'] : '...' );
+            unset( $r['id_coupon'] );
         }
 
         // listino del carrello
