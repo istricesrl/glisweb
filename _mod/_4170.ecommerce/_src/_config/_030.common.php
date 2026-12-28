@@ -151,8 +151,9 @@
                 'id'            => 'paypal',                                                            // ID del provider per le tendine
                 'available'     => true,                                                                // disponibilità del provider
                 'modalita'      => 24,                                                                  // ID della modalità di pagamento (per l'emissione dei documenti)
-                'business'      => NULL,                                                                // 
+                'business'      => NULL,                                                                // conto PayPal che riceve i pagamenti ( senza, il listener rifiuta ogni notifica )
                 'action_url'    => 'https://www.sandbox.paypal.com/cgi-bin/webscr',                     // pagina per l'action del form di riepilogo
+                'ipn_url'       => NULL,                                                                // verifica delle notifiche IPN ( NULL: si ricava da action_url, vedi paypalUrlVerifica() )
                 'method'        => 'post',                                                              // metodo per il form di riepilogo
                 'autosubmit'    => false,                                                               // autosubmit del modulo di riepilogo
                 'return'        => 'carrello.esito',                                                    // pagina di ritorno in caso di pagamento completato con successo o fallito
@@ -165,7 +166,7 @@
                 'available'     => true,                                                                // disponibilità del provider
                 'modalita'      => 24,                                                                  // ID della modalità di pagamento (per l'emissione dei documenti)
                 'advanced'      => false,                                                               // impostare a true per consentire il pagamento con carta dal sito
-                'business'      => NULL,                                                                // 
+                'business'      => NULL,                                                                // conto PayPal che riceve i pagamenti ( senza, il listener rifiuta ogni notifica )
                 'client_id'     => NULL,                                                                // 
                 'client_secret' => NULL,                                                                // 
                 'auth_api'      => 'https://api-m.sandbox.paypal.com/v1/oauth2/token',                  // API alla quale richiedere l'Access Token

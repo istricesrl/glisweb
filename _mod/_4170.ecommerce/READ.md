@@ -278,6 +278,15 @@ if( carrelloForm.checkValidity() ) {
   Il lavoro del framework relativamente a questa forma di pagamento si riassume quindi nella compilazione del form con i dati corretti (compito svolto
   dalla pagina di riepilogo del carrello), al suo invio a PayPal, e alla gestione delle informazioni di ritorno tramite l'API vista sopra.
 
+  Verifica delle notifiche ( dal 28/12/2026 ). Il listener legge solo i campi in POST e, prima di toccare il carrello, rimanda la notifica a
+  PayPal con cmd=_notify-validate: registra qualcosa solo se PayPal risponde VERIFIED. L'indirizzo della verifica lo ricava paypalUrlVerifica()
+  da action_url ( www.sandbox.paypal.com diventa ipnpb.sandbox.paypal.com, www.paypal.com diventa ipnpb.paypal.com ), oppure lo si indica in
+  ipn_url. Poi paypalControllaNotifica() ( _src/_lib/_ecommerce.tools.php ) controlla che il destinatario sia il conto configurato in
+  business e, per i pagamenti completati, che valuta ed importo tornino con importoOrdineCarrello(); una notifica per un carrello già pagato
+  riceve 200 e non scrive niente, così PayPal non la ritenta. Le notifiche rifiutate ricevono 403 e finiscono nel log paypal. Senza business
+  configurato il listener rifiuta ogni notifica: chi usa PayPal Payments Standard deve impostarlo in src/config.json. Il test è
+  _usr/_test/_tests/frontend/paypalListenerCest.php del modulo; durante i test il postback va al finto REST ( _src/_config/_590.rest.php ).
+
   pagamento tramite PayPal Advanced Checkout
   ------------------------------------------
   Il pagamento tramite PayPal Advanced Checkout avviene tramite alcuni passaggi, più complessi rispetto a quanto visto per PayPal Payments Standard;
