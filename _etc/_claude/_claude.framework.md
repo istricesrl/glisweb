@@ -420,6 +420,7 @@ I file dei moduli vengono caricati dopo quelli base ad ogni passata di runlevel.
 | `_download.php` | download file |
 | `_upload.php` | upload file |
 | `_rest.php` | risposte REST |
+| `_mcp.php` | server MCP ( `/api/mcp` ), spento per default — `_usr/_docs/_read/185.mcp.md` |
 | `_cron.php` | esecuzione cron job |
 | `_job.php` | job in background |
 | `_user.php` | azioni account utente |
