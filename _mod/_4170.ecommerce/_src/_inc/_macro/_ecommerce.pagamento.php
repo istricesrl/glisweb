@@ -5,8 +5,8 @@
 // die( print_r( $_REQUEST, true ) );
 // print_r( $_REQUEST );
 
-error_reporting(E_ALL);
-ini_set("display_errors", 1);
+// error_reporting(E_ALL);
+// ini_set("display_errors", 1);
 
 // checkout carrello
 if (isset($_REQUEST['ck_carrello']) && ! empty($_REQUEST['ck_carrello'])) {
