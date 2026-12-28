@@ -4,8 +4,8 @@
      * test dei permessi di lettura per gli anonimi
      *
      * verifica $cf['auth']['guests'] di _src/_config/_250.auth.php e il ramo corrispondente di getAclPermission():
-     * chi non e' connesso legge dalle API le tabelle di lookup dell'elenco ( le tendine dei form pubblici, p.es. i
-     * comuni ), e riceve 401 su tutte le altre e su qualunque scrittura
+     * chi non e' connesso legge dalle API solo le tabelle dell'elenco, e riceve 401 su tutte le altre e su qualunque
+     * scrittura; dal 28/12/2026 l'elenco dello standard e' vuoto, quindi anche le tabelle di lookup sono chiuse
      *
      * gli status HTTP il browser non li espone, quindi le richieste passano da restCall() senza cookie di sessione
      *
@@ -13,11 +13,16 @@
 
     class aclGuestsCest {
 
-        // una tabella dell'elenco si legge senza login
-        public function letturaConsentita( FrontendTester $I ) {
+        // nello standard l'elenco e' vuoto: nemmeno le tabelle di lookup si leggono senza login
+        public function elencoVuoto( FrontendTester $I ) {
 
-            $I->assertEquals( 200, $this->chiama( '/api/comuni?__info__[comuni][__search__]=roma', METHOD_GET, $raw ) );
-            $I->assertEquals( 200, $this->chiama( '/api/stati', METHOD_GET, $raw ) );
+            global $cf;
+
+            $I->assertSame( array(), $cf['auth']['guests'], 'lo standard apre delle tabelle agli anonimi' );
+
+            foreach( array( 'comuni', 'provincie', 'regioni', 'stati' ) as $t ) {
+                $I->assertEquals( 401, $this->chiama( '/api/' . $t, METHOD_GET, $raw ), 'api/' . $t . ' si legge senza login' );
+            }
 
         }
 
