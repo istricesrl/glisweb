@@ -150,6 +150,7 @@ if( carrelloForm.checkValidity() ) {
 
   [...] macro _mod/_4170.ecommerce/_src/_inc/_macro/_carrello.checkout.php
 
+  [...] chiude solo i carrelli con un metodo di pagamento offline disponibile ( action carrello.checkout ) e non ancora pagati
   [...] imposta la timestamp_checkout
   [...] chiama le macro di successo
   [...] scrive sul log del carrello
@@ -253,6 +254,9 @@ if( carrelloForm.checkValidity() ) {
   Nel caso di pagamenti online quali PayPal, Nexi, eccetera, la timestamp_checkout è valorizzata nei rispettivi listener collocati nella cartella
   _src/_api/ del modulo e-commerce e, per maggiore sicurezza, nelle macro di pagina _src/_inc/_macro/_carrello.esito.php;
   nel caso invece dei pagamenti offline, la valorizzazione della timestamp_checkout è effettuata nella macro di pagina _src/_inc/_macro/_carrello.checkout.php.
+  Dal 28/12/2026 quella macro legge dal database il metodo di pagamento del carrello e lo chiude solo se nel profilo il provider
+  è disponibile e ha come action la pagina carrello.checkout, e se il carrello non risulta già pagato; negli altri casi scrive un
+  warning nel log ecommerce e non chiama le controller post checkout. Un carrello da pagare online si chiude solo dal listener.
   Il motivo per cui nel caso dei pagamenti online la timestamp_checkout viene valorizzata nella macro di pagina oltre che nel listener è che può verificarsi
   un'apprezzabile latenza fra la chiusura dell'ordine, con relativo ritorno dell'utente al sito, e la chiamata in background al listener da parte del provider
   di pagamento. Per evitare che in questa finestra di tempo l'utente possa volontariamente o accidentalmente modificare il carrello, la timestamp_checkout

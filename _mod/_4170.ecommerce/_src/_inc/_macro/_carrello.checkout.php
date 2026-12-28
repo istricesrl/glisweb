@@ -5,11 +5,35 @@
      * - gestire il checkout diretto (contrassegno e bonifico eccetera)
      */
 
-error_reporting(E_ALL);
-ini_set("display_errors", 1);
+// error_reporting(E_ALL);
+// ini_set("display_errors", 1);
 
-    // se esiste un carrello in sessione
-    if( isset( $_SESSION['carrello']['id'] ) ) {
+    // stato del carrello in sessione, letto dal database
+    $statoCheckout = ( isset( $_SESSION['carrello']['id'] ) ) ? mysqlSelectRow(
+        $cf['mysql']['connection'],
+        'SELECT provider_pagamento, timestamp_pagamento FROM carrelli WHERE id = ?',
+        array( array( 's' => $_SESSION['carrello']['id'] ) )
+    ) : NULL;
+
+    // provider di pagamento scelto per il carrello
+    $providerCheckout = ( ! empty( $statoCheckout['provider_pagamento'] ) && isset( $cf['ecommerce']['profile']['provider'][ $statoCheckout['provider_pagamento'] ] ) )
+        ? $cf['ecommerce']['profile']['provider'][ $statoCheckout['provider_pagamento'] ] : NULL;
+
+    // questa pagina chiude solo i carrelli da pagare offline ( contanti, bonifico, ... ): quelli pagati online li
+    // chiude il listener del provider, a pagamento confermato, e un carrello già pagato non si chiude due volte
+    if( empty( $statoCheckout ) ) {
+
+        logWrite( 'nessun carrello trovato al checkout', 'carrelli', LOG_WARNING );
+
+    } elseif( empty( $providerCheckout['available'] ) || ! isset( $providerCheckout['action'] ) || $providerCheckout['action'] != 'carrello.checkout' ) {
+
+        logWrite( 'checkout rifiutato per il carrello ' . $_SESSION['carrello']['id'] . ': il metodo di pagamento non si chiude da questa pagina', 'ecommerce', LOG_WARNING );
+
+    } elseif( ! empty( $statoCheckout['timestamp_pagamento'] ) ) {
+
+        logWrite( 'checkout rifiutato per il carrello ' . $_SESSION['carrello']['id'] . ': carrello già pagato', 'ecommerce', LOG_WARNING );
+
+    } else {
 
 		// normalizzazione ID carrello
 		$idCarrello = $_SESSION['carrello']['id'];
@@ -53,9 +77,5 @@ ini_set("display_errors", 1);
 
         // log
         logWrite( 'checkout effettuato con successo per il carrello ' . $_SESSION['carrello']['id'], 'ecommerce', LOG_INFO );
-
-    } else {
-
-        logWrite("nessun ID carrello trovato al checkout", "carrelli", LOG_WARNING);
 
     }
