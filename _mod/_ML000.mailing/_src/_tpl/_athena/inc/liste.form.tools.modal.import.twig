@@ -1,0 +1,41 @@
+{% import '_lib/_form.twig' as frm %}
+
+<script>
+    function importa_iscritti_lista() {
+        var file = $( '#__upload_lista_____iscritti__' ).val();
+        getws( '/task/ML000.mailing/importazione.iscritti.start?file=' + encodeURIComponent( file ) + '&lista={{ request[ form.table ].id }}', [], function( data ) {
+            console.log( data );
+            bootstrap.Modal.getOrCreateInstance( document.getElementById( 'importa_iscritti_lista' ) ).hide();
+            location.reload();
+        });
+    }
+</script>
+
+<div class="modal" tabindex="-1" role="dialog" id="importa_iscritti_lista">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">importa CSV iscritti nella lista</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="container-fluid">
+                    <div class="form-row">
+                        <div class="col">
+                            {{ frm.uploader({ 'field': { 'name': '__iscritti__' }, 'form': { 'table': '__upload_lista__' }, 'destination': { 'folder': 'var/contenuti/upload/' }, 'page': page, 'pages': pages, 'site': site }) }}
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col">
+                            scarica il <a href="/_usr/_examples/_lib/_csv.tools/iscritti.import.csv">modello CSV da compilare</a>; le colonne del file sono nome, cognome, denominazione, codice, codice_fiscale, sesso, mail, categorie e liste; ogni indirizzo viene iscritto a questa lista, e la colonna liste si può lasciare vuota o usare per iscriverlo anche ad altre; chi è già iscritto resta com'è
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="importa_iscritti_lista();">importa</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">annulla</button>
+            </div>
+        </div>
+    </div>
+</div>

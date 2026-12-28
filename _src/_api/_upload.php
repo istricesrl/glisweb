@@ -31,14 +31,64 @@
     // accorcio il path
     shortPath( $_SERVER['HTTP_X_TARGET_FOLDER'] );
 
+    /**
+     * confinamento della cartella di destinazione
+     * ===========================================
+     *
+     * Si scrive solo sotto tmp/ e var/contenuti/, e il controllo e' doppio come in _download.php. Il primo e'
+     * sul percorso cosi' com'e' scritto: comincia con uno dei due prefissi e non ha segmenti vuoti, '.' o '..',
+     * ne' backslash o byte nulli, quindi non puo' risalire da solo. Il secondo e' sul percorso risolto da
+     * realpath(), dopo checkFolder(): un collegamento simbolico che porta fuori dalle due cartelle si rifiuta.
+     *
+     * Il nome del file non puo' cominciare col punto e non puo' avere, in nessun segmento, un'estensione che
+     * il server web esegue o legge come configurazione: e' lo stesso elenco del FilesMatch del .htaccess.
+     */
+
+    // controllo sul percorso scritto
+    $segmentiUpload = explode( '/', preg_replace( '#/$#', '', $_SERVER['HTTP_X_TARGET_FOLDER'] ) );
+    $percorsoValido = str_starts_with_array( $_SERVER['HTTP_X_TARGET_FOLDER'], array( 'tmp/', 'var/contenuti/' ) )
+        && strpbrk( $_SERVER['HTTP_X_TARGET_FOLDER'], "\\\0" ) === false
+        && count( array_intersect( $segmentiUpload, array( '', '.', '..' ) ) ) === 0;
+
     // verifico che il path sia consentito
-    if( str_starts_with_array( $_SERVER['HTTP_X_TARGET_FOLDER'], array( 'tmp/', 'var/contenuti/' ) ) ) {
+    if( $percorsoValido ) {
+
+    // dati ricevuti dagli header della richiesta ajax ( il nome senza percorso: S-001 del censimento )
+    $fileName    = basename( $_SERVER['HTTP_X_FILE_NAME'] );
+    $targetFolder = $_SERVER['HTTP_X_TARGET_FOLDER'];
+
+    // controllo il percorso
+    checkFolder( $targetFolder );
+
+    // controllo sul percorso risolto
+    $cartellaReale = realpath( DIR_BASE . $targetFolder );
+    $cartelleConsentite = array( realpath( DIR_BASE . 'tmp' ), realpath( DIR_BASE . 'var/contenuti' ) );
+    $cartellaValida = false;
+    foreach( $cartelleConsentite as $cartella ) {
+        if( $cartellaReale !== false && $cartella !== false && ( $cartellaReale === $cartella || strpos( $cartellaReale, $cartella . '/' ) === 0 ) ) {
+            $cartellaValida = true;
+        }
+    }
+
+    // controllo sul nome del file
+    $nomeValido = strlen( $fileName ) > 0
+        && substr( $fileName, 0, 1 ) !== '.'
+        && strpbrk( $fileName, "\\\0" ) === false
+        && ! preg_match( '/\.(php[0-9]?|phtml|phar|pht|phps|shtml|cgi|pl|py|sh|asp|aspx|jsp|htaccess|htpasswd)(\.|$)/i', $fileName );
+
+    // esito dei controlli
+    if( ! $cartellaValida ) {
+        logger( 'upload negato fuori dalle cartelle consentite: ' . $targetFolder, 'security', LOG_WARNING );
+        $reply['error'][] = 'percorso non consentito: ' . $targetFolder;
+    } elseif( ! $nomeValido ) {
+        logger( 'upload negato per il nome del file: ' . $fileName, 'security', LOG_WARNING );
+        $reply['error'][] = 'nome del file non consentito: ' . $fileName;
+    }
 
     // TODO verifico che l'utente possa caricare il file in quella cartella
-    if( true ) {
+    if( $cartellaValida && $nomeValido ) {
 
-        // dati ricevuti dagli header della richiesta ajax ( il nome senza percorso: S-001 del censimento )
-        $fileName    = basename( $_SERVER['HTTP_X_FILE_NAME'] );
+        // dati ricevuti dagli header della richiesta ajax
         $fileSize    = $_SERVER['HTTP_X_FILE_SIZE'];
         $chunkNumber    = $_SERVER['HTTP_X_CHUNK_NUMBER'];
         $totalChunks    = $_SERVER['HTTP_X_CHUNK_TOTAL'];
@@ -48,11 +98,7 @@
 
         // nome del file scritto
         $collisionCounter = time();
-        $targetFolder = ( isset( $_SERVER['HTTP_X_TARGET_FOLDER'] ) ) ? $_SERVER['HTTP_X_TARGET_FOLDER'] : 'tmp/';
         $targetRelativePath = DIR_BASE . $targetFolder;
-
-        // controllo il percorso
-        checkFolder( $targetFolder );
 
         // gestione delle collisioni
         do {

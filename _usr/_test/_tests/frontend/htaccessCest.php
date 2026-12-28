@@ -6,6 +6,9 @@
      * verifica le due difese di Apache che stanno davanti a PHP: le cartelle interne ad accesso vietato con le
      * RewriteRule [F] ( S-006 ) e il FilesMatch che nega i file con le estensioni pericolose o riservate e le copie di backup dei sorgenti ( S-007 )
      *
+     * la via del mailing ( mailing/<id>[/<dst>]/var/... ) va direttamente a _src/_api/_download.php senza passare dalle
+     * RewriteRule [F]: le stesse cartelle le nega lo script, e un percorso negato non registra l'apertura in attivita
+     *
      * le richieste partono da restCall() senza login. Per S-006 basta il percorso, la regola [F] scatta anche se il
      * file non esiste; per S-007 servono file veri, che si creano in var/ ( la document root non e' scrivibile da chi lancia i test ) con nome TEST-E2E-<id>.<ext>
      * e contenuto innocuo, e si tolgono in _before() e _after(): il FilesMatch e' ancorato alla fine del nome e va
@@ -101,6 +104,28 @@
             foreach( $cartelle as $percorso ) {
                 $I->assertEquals( 403, $this->scarica( $percorso, $raw ), 'il percorso ' . $percorso . ' non risponde 403' );
             }
+
+        }
+
+        // S-006 _download.php: la via del mailing non serve le cartelle interne, e il rifiuto non scrive in attivita
+        public function cartelleInterneVietateMailing( FrontendTester $I ) {
+
+            $cartelle = array(
+                '/mailing/1/var/log/x',
+                '/mailing/1/var/session/x',
+                '/mailing/1/var/spool/security/ban/x',
+                '/mailing/1/2/var/work/x',
+                '/mailing/1/var/test/x',
+                '/mailing/1/var/contenuti/upload/x',
+            );
+
+            $aperture = (int) $I->grabFromDatabase( 'SELECT count( * ) FROM attivita WHERE id_tipologia = 35' );
+
+            foreach( $cartelle as $percorso ) {
+                $I->assertEquals( 403, $this->scarica( $percorso, $raw ), 'il percorso ' . $percorso . ' non risponde 403' );
+            }
+
+            $I->assertEquals( $aperture, (int) $I->grabFromDatabase( 'SELECT count( * ) FROM attivita WHERE id_tipologia = 35' ), 'un percorso negato ha registrato un\'apertura del mailing' );
 
         }
 

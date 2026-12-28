@@ -220,26 +220,71 @@ function deploy-invalidate-caches() {
 
         echo "svuoto la cache dei contenuti: $CACHE_URL"
 
+        # dal 16/12/2026 si legge il codice HTTP invece di -f: un 401/403 deve dire quale dei due
+        # e' stato, perche' le cause sono diverse ( credenziali sbagliate o privilegio mancante )
+        local CACHE_CODE
         if [ -n "$VIA" ]; then
-            printf 'user = "%s:%s"\n' "$DST_AUTH_USER" "$DST_AUTH_PASS" | $VIA "curl -s -f -o /dev/null --max-time 600 -K - '$CACHE_URL'"
+            CACHE_CODE=$( printf 'user = "%s:%s"\n' "$DST_AUTH_USER" "$DST_AUTH_PASS" | $VIA "curl -s -o /dev/null -w '%{http_code}' --max-time 600 -K - '$CACHE_URL'" )
         else
-            printf 'user = "%s:%s"\n' "$DST_AUTH_USER" "$DST_AUTH_PASS" | curl -s -f -o /dev/null --max-time 600 -K - "$CACHE_URL"
+            CACHE_CODE=$( printf 'user = "%s:%s"\n' "$DST_AUTH_USER" "$DST_AUTH_PASS" | curl -s -o /dev/null -w '%{http_code}' --max-time 600 -K - "$CACHE_URL" )
         fi
 
-        if [ $? -eq 0 ]; then
-            echo "cache dei contenuti svuotata"
-        else
-            echo "ATTENZIONE: chiamata a $CACHE_URL fallita, lanciarla a mano"
-            echo "            un 403 vuol dire che l'account DST_AUTH_USER non ha il privilegio GESTIONE_CACHE"
-        fi
+        case "$CACHE_CODE" in
+            2??)
+                echo "cache dei contenuti svuotata"
+                ;;
+            401|403)
+                echo "ERRORE: $CACHE_URL ha risposto HTTP $CACHE_CODE, la cache dei contenuti NON e' stata svuotata"
+                echo "        401: DST_AUTH_USER o DST_AUTH_PASS sbagliati; 403: l'account non ha il privilegio GESTIONE_CACHE"
+                return 1
+                ;;
+            *)
+                echo "ERRORE: chiamata a $CACHE_URL fallita (HTTP ${CACHE_CODE:-nessuna risposta}), la cache dei contenuti NON e' stata svuotata"
+                return 1
+                ;;
+        esac
+
+    elif [ "$DST_SKIP_CACHE" = "1" ]; then
+
+        echo "DST_SKIP_CACHE=1 nel file properties: la cache dei contenuti in memcache non si svuota"
 
     else
 
-        echo "ATTENZIONE: DST_URL, DST_AUTH_USER o DST_AUTH_PASS non indicati nel file properties:"
-        echo "            la cache dei contenuti in memcache NON e' stata svuotata"
-        echo "            lanciare a mano /task/memcache.clean?deploy=1 sul sito di destinazione"
+        echo "ERRORE: DST_URL, DST_AUTH_USER o DST_AUTH_PASS non indicati nel file properties:"
+        echo "        la cache dei contenuti in memcache NON e' stata svuotata"
+        echo "        lanciare a mano /task/memcache.clean?deploy=1 sul sito di destinazione"
+        return 1
 
     fi
+
+}
+#
+# Controlla, PRIMA di copiare qualunque file, che il deploy sia in grado di svuotare la cache.
+#
+# Fix 2026-12-16: senza DST_URL, DST_AUTH_USER e DST_AUTH_PASS il deploy copiava tutto, stampava
+# un'ATTENZIONE in mezzo a cento righe e finiva "completato", con la cache dei contenuti ancora
+# piena della versione precedente. A quel punto i file sono gia' sul target, e l'unico rimedio e'
+# ricordarsi di lanciare il task a mano. Fermarsi prima costa una riga nel properties; chi non
+# vuole o non puo' svuotare la cache lo dichiara con DST_SKIP_CACHE=1.
+#
+# Restituisce 0 se si puo' procedere, 1 se il deploy si deve fermare.
+#
+function deploy-check-cache-credentials() {
+
+    if [ -n "$DST_URL" ] && [ -n "$DST_AUTH_USER" ] && [ -n "$DST_AUTH_PASS" ]; then
+        return 0
+    fi
+
+    if [ "$DST_SKIP_CACHE" = "1" ]; then
+        echo "DST_SKIP_CACHE=1: questo deploy non svuotera' la cache dei contenuti"
+        return 0
+    fi
+
+    echo "ERRORE: il file properties non dichiara DST_URL, DST_AUTH_USER e DST_AUTH_PASS,"
+    echo "        senza i quali il deploy non puo' svuotare la cache dei contenuti ( /task/memcache.clean )"
+    echo "        e il sito continuerebbe a servire la versione precedente: aggiungerli, oppure"
+    echo "        dichiarare DST_SKIP_CACHE=1 se la cache va lasciata com'e'"
+    return 1
 
 }
 ## layout degli archivi in /var/www/<progetto>/
@@ -343,6 +388,12 @@ function disallineamenti-manifest() {
     fi
 
     mv -f "$DISALLINEAMENTI_MANIFEST.tmp" "$DISALLINEAMENTI_MANIFEST"
+
+    # l'aggiornamento gira come root e il manifest si scrive dopo _lamp.permissions.secure.sh, quindi il file nuovo
+    # resterebbe di root e il controllo notturno, che non gira come root, non lo leggerebbe ( fabiomosti, 21/12/2026 ):
+    # gli si danno proprietario e permessi della cartella var/, come agli altri file
+    chown --reference=./var "$DISALLINEAMENTI_MANIFEST" 2>/dev/null
+    chmod 640 "$DISALLINEAMENTI_MANIFEST"
 
     echo "manifest dei disallineamenti scritto in $DISALLINEAMENTI_MANIFEST ( $( wc -l < "$DISALLINEAMENTI_MANIFEST" ) file )"
 
@@ -617,6 +668,58 @@ function deploy-check() {
 }
 
 #
+# Controlla che un URL del sito risponda dopo un aggiornamento, aspettando la ricostruzione della cache.
+#
+# Dopo l'aggiornamento la cache delle pagine e' vuota, e la prima richiesta ricostruisce l'albero: fino
+# al 21/12/2026 _gw.upgrade.sh aspettava 60 secondi, e su utensilerialughese, dove la ricostruzione dura
+# di piu', il controllo prendeva HTTP 000 e annullava proprio l'aggiornamento che la correggeva. Ora si
+# aspetta quanto il lock della ricostruzione ( CONTENTS_PAGES_LOCK_TTL, 600 s, come deploy-task-http ),
+# e un 503 ( la ricostruzione la sta facendo un'altra richiesta, vedi _300.pages.php ) o nessuna
+# risposta si riprovano fino a tre volte, a CONTROLLO_PAUSA secondi l'uno dall'altro ( default 30 ).
+# Un 404 o un redirect al login non sono un guasto.
+#
+# Il codice non basta: un die() di _src/_config.php ( requisiti dell'ambiente, p.es. "la cartella di
+# installazione e' scrivibile" ) risponde 200 con un centinaio di byte, e il 21/12/2026 www.fabiomosti.it
+# e' rimasto cosi' 55 minuti senza che il controllo se ne accorgesse. Un 200 in text/html senza </html>
+# e' una pagina che non c'e', e si annulla subito: non e' una ricostruzione, riprovare non serve.
+#
+# $1 l'URL da controllare
+#
+# restituisce 0 se il sito risponde, 1 se all'ultimo tentativo risponde 5xx o non risponde, o se risponde
+# 200 con una pagina HTML troncata
+#
+function gw-controllo-sito() {
+
+    local URL="$1"
+    local CODE
+    local TIPO
+    local TENTATIVO
+    local CORPO="$( mktemp )"
+
+    for TENTATIVO in 1 2 3; do
+        read -r CODE TIPO < <( curl -s -o "$CORPO" -w '%{http_code} %{content_type}\n' --max-time 600 "$URL" )
+        echo "controllo di $URL ( tentativo $TENTATIVO ): HTTP $CODE"
+        case "$CODE" in
+            503|000) [ "$TENTATIVO" -lt 3 ] && sleep "${CONTROLLO_PAUSA:-30}" ;;
+            *) break ;;
+        esac
+    done
+
+    # un 200 in HTML senza la chiusura della pagina e' un die() o un errore fatale a meta' pagina
+    if [ "$CODE" = "200" ] && [[ "$TIPO" == text/html* ]] && ! grep -qi '</html>' "$CORPO"; then
+        echo "controllo di $URL: HTTP 200 ma pagina senza </html> ( $( wc -c < "$CORPO" ) byte ): $( head -c 200 "$CORPO" )"
+        CODE="KO"
+    fi
+    rm -f "$CORPO"
+
+    case "$CODE" in
+        5??|000|KO) return 1 ;;
+        *) return 0 ;;
+    esac
+
+}
+
+#
 # Porta al canone del framework appena installato un database rimasto alla linea di release precedente.
 #
 # A ogni release minore o maggiore le patch datate della linea vecchia vengono assorbite nei file base
@@ -647,7 +750,9 @@ function gw-gradino() {
     local STATO="$1"
     local REPO="$2"
     local PROVA="$3"
-    local LIVELLO CANONE TAG ZIP CARTELLA FILE
+    local LIVELLO CANONE TAG ZIP CARTELLA FILE PRECEDENTE
+    # un livello sopra la document root, come i dump di _mysql.upgrade.sh: dentro la document root i tag scaricati,
+    # con la configurazione copiata, sarebbero serviti da Apache; per questo va tolto anche dopo un errore
     local LAVORO="$( dirname "$( pwd )" )/var/$( date '+%Y%m%d%H%M%S' )-gradino"
     local CATENA=()
     local CANONI="./_etc/_current.schema"
@@ -668,12 +773,14 @@ function gw-gradino() {
 
         TAG=$( sed -n 2p "$CANONI" | tr -d '[:space:]' )
         if [ -z "$TAG" ]; then
-            echo "ERRORE: il database e' al livello $LIVELLO, sotto il canone $CANONE, e il canone non dice da che release passare: va ricostruito"
+            echo "ERRORE: il database e' al livello $LIVELLO, sotto il canone $CANONE, e nessuna release lo porta al canone: va ricostruito o migrato a mano"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
 
         if [ ${#CATENA[@]} -ge 5 ]; then
             echo "ERRORE: piu' di cinque gradini per arrivare al canone, il database va ricostruito"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
 
@@ -684,17 +791,35 @@ function gw-gradino() {
         ZIP="$LAVORO/$TAG.zip"
         if ! wget -q -O "$ZIP" "https://github.com/istricesrl/$REPO/archive/refs/tags/$TAG.zip" || [ ! -s "$ZIP" ]; then
             echo "ERRORE: scaricamento della release $TAG fallito"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
         if ! unzip -qq -o "$ZIP" -d "$LAVORO" || [ ! -f "$LAVORO/$REPO-$TAG/_src/_config.php" ]; then
             echo "ERRORE: la release $TAG scaricata non sembra una distribuzione del framework"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
         rm -f "$ZIP"
 
         CARTELLA="$LAVORO/$REPO-$TAG"
-        CATENA=( "$CARTELLA" "${CATENA[@]}" )
+
+        # il canone del gradino: le release fino alla 2.0 lo scrivono in _current.canon
         CANONI="$CARTELLA/_etc/_current.schema"
+        if [ ! -f "$CANONI" ]; then
+            CANONI="$CARTELLA/_etc/_current.canon"
+        fi
+
+        # un gradino che ha lo stesso canone non porta da nessuna parte: il suo _mysql.upgrade.sh rifiuterebbe il
+        # database come quello di adesso ( 21/12/2026, la 2.0.1 indicata come gradino del canone 202610033952, che e'
+        # anche il suo )
+        PRECEDENTE=$( sed -n 1p "$CANONI" 2> /dev/null | tr -d '[:space:]' )
+        if [ -n "$PRECEDENTE" ] && [[ ! "$PRECEDENTE" < "$CANONE" ]]; then
+            echo "ERRORE: la release $TAG ha il canone $PRECEDENTE, non anteriore a $CANONE, e non fa da gradino: il database va ricostruito o migrato a mano"
+            gw-gradino-pulizia "$LAVORO"
+            return 1
+        fi
+
+        CATENA=( "$CARTELLA" "${CATENA[@]}" )
 
     done
 
@@ -717,18 +842,35 @@ function gw-gradino() {
             "$CARTELLA/_src/_sh/_mysql.upgrade.sh" $STATO
         elif ! "$CARTELLA/_src/_sh/_mysql.upgrade.sh" $STATO --si; then
             echo "ERRORE: gradino $( basename "$CARTELLA" ) non riuscito, il dump e' in $LAVORO/backups/"
+            gw-gradino-pulizia "$LAVORO"
             return 1
         fi
 
     done
 
-    # tolgo i tag scaricati, che contengono anche la configurazione copiata; i dump restano
-    for CARTELLA in "${CATENA[@]}"; do
-        rm -rf "$CARTELLA"
-    done
-    rmdir "$LAVORO" 2> /dev/null
+    gw-gradino-pulizia "$LAVORO"
 
     echo "gradino completato, il database e' pronto per le patch della linea nuova"
+    return 0
+
+}
+
+#
+# Toglie la cartella di lavoro di gw-gradino(), andato bene o no.
+#
+# I tag scaricati contengono anche la configurazione copiata dal deploy, quindi non devono restare: fino al
+# 21/12/2026 un gradino fallito li lasciava ( 66 MB di root:root su www.fabiomosti.it ). I dump dei gradini, in
+# backups/, restano: sono la strada per tornare indietro.
+#
+# $1 la cartella di lavoro
+#
+function gw-gradino-pulizia() {
+
+    local LAVORO="$1"
+
+    [ -n "$LAVORO" ] && [ -d "$LAVORO" ] || return 0
+    find "$LAVORO" -mindepth 1 -maxdepth 1 ! -name backups -exec rm -rf {} +
+    rmdir "$LAVORO" 2> /dev/null
     return 0
 
 }

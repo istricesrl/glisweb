@@ -33,11 +33,15 @@
         'cols' => array(
             'id' => '#',
             '__label__' => 'notizia',
+            'timestamp_inizio_pubblicazione' => 'inizio pubblicazione',
+            'timestamp_fine_pubblicazione' => 'fine pubblicazione',
             NULL => 'azioni'
         ),
         'class' => array(
             'id' => 'd-none',
             '__label__' => 'no-wrap text-start',
+            'timestamp_inizio_pubblicazione' => 'no-wrap',
+            'timestamp_fine_pubblicazione' => 'no-wrap',
             NULL => 'no-wrap'
         ),
         'onclick' => array(
@@ -60,7 +64,8 @@
      * 
      */
 
-    // $ct['etc']['include']['filters'] = 'inc/contenuti.notizie.view.filters.twig';
+    // filtri della vista ( sito, pubblicate / non pubblicate, parola chiave )
+    $ct['etc']['include']['filters'] = 'inc/contenuti.notizie.view.filters.twig';
 
     /**
      * dati delle tendine
@@ -105,6 +110,13 @@
                     $row['id_sito'] = 'sito non definito';
             } else {
                 $row['id_sito'] = 'nessun sito';
+            }
+
+            // finestra di pubblicazione, dalla prima pubblicazione della notizia; gli estremi NULL di una
+            // pubblicazione che c'e' vogliono dire da sempre / per sempre, senza pubblicazione si lascia vuoto
+            if( ! empty( $row['id_tipologia_pubblicazione'] ) || ! empty( $row['timestamp_inizio_pubblicazione'] ) || ! empty( $row['timestamp_fine_pubblicazione'] ) ) {
+                $row['timestamp_inizio_pubblicazione'] = ( ! empty( $row['timestamp_inizio_pubblicazione'] ) ) ? date( 'Y-m-d H:i', $row['timestamp_inizio_pubblicazione'] ) : 'da sempre';
+                $row['timestamp_fine_pubblicazione'] = ( ! empty( $row['timestamp_fine_pubblicazione'] ) ) ? date( 'Y-m-d H:i', $row['timestamp_fine_pubblicazione'] ) : 'per sempre';
             }
 
             $buttons = [];

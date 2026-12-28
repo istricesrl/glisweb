@@ -11,6 +11,16 @@
 
     // TODO gestire il recaptcha in arrivo (vedi ad es. form login)
 
+    // recupero spento per il sito o per il deploy ( $cf['auth']['password']['recupero']['attivo'], _200.auth.php ):
+    // si scarta la richiesta, compreso il token, prima che arrivi ai rami qui sotto
+    if( empty( $cf['auth']['password']['recupero']['attivo'] ) ) {
+        unset( $_REQUEST['__pwreset__'], $_REQUEST['tk'] );
+        $_REQUEST['__pwreset__']['__err__']['testo'] = array(
+            'it-IT' => 'il recupero della password non è attivo',
+            'en-GB' => 'password recovery is not enabled'
+        );
+    }
+
     // ho ricevuto l'indirizzo e-mail
     if( isset( $_REQUEST['__pwreset__']['email'] ) ) {
 
@@ -24,8 +34,8 @@
         // se è tutto ok, invio la mail
         if( ! empty( $account ) ) {
 
-            // creo il token
-            $tk = md5( $account['id'] . $_REQUEST['__pwreset__']['email'] . rand( 0, rand( 10000, 99999 ) ) . microtime() );
+            // creo il token: all'utente va il token, sul database passwordResetTokenStored() ( _cryptography.tools.php )
+            $tk = passwordResetTokenCreate();
 
             // se non è settata una pagina di ritorno, la imposto a default
             $pg = ( isset( $_REQUEST['pg'] ) ) ? $_REQUEST['pg'] : 'password.reset';
@@ -37,7 +47,7 @@
             mysqlQuery(
                 $cf['mysql']['connection'],
                 'UPDATE account SET token = ? WHERE id = ?',
-                array( array( 's' => $tk ), array( 's' => $account['id'] ) )
+                array( array( 's' => passwordResetTokenStored( $tk ) ), array( 's' => $account['id'] ) )
             );
 
             // invio la mail con il link e il token
@@ -79,7 +89,7 @@
         $account = mysqlSelectRow(
             $cf['mysql']['connection'],
             'SELECT account.* FROM account WHERE account.token = ?',
-            array( array( 's' => $_REQUEST['tk'] ) )
+            array( array( 's' => passwordResetTokenStored( $_REQUEST['tk'] ) ) )
         );
 
         // se il token è valido
@@ -107,7 +117,7 @@
         $account = mysqlSelectRow(
             $cf['mysql']['connection'],
             'SELECT account.* FROM account WHERE account.token = ?',
-            array( array( 's' => $_REQUEST['tk'] ) )
+            array( array( 's' => passwordResetTokenStored( $_REQUEST['tk'] ) ) )
         );
 
         // se il token è valido
@@ -116,7 +126,7 @@
             // aggiorno la password sul database
             mysqlQuery(
                 $cf['mysql']['connection'],
-                'UPDATE account SET password = ?, token = NULL WHERE id = ?',
+                'UPDATE account SET password = ?, token = NULL, timestamp_cambio_password = unix_timestamp() WHERE id = ?',
                 array( array( 's' => passwordHash( $_REQUEST['__pwreset__']['password'] ) ), array( 's' => $account['id'] ) )
             );
 

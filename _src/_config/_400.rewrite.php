@@ -128,7 +128,8 @@
         if( ! empty( $cf['contents']['pages'] ) && array_key_exists( $_REQUEST['p'], $cf['contents']['pages'] ) ) {
             $_REQUEST['__pg__'] = $_REQUEST['p'];
         } else {
-            logger( 'pagina ' . $_REQUEST['p'] . ' non trovata, parametro p ignorato', 'rewrite', LOG_NOTICE );
+            // il valore non si scrive: p è anche il nome di parametri che non sono pagine, p.es. password nei link legacy
+            logger( 'pagina non trovata, parametro p ignorato', 'rewrite', LOG_NOTICE );
         }
     }
 

@@ -65,20 +65,20 @@
 
     // prefisso del codice
     if( $codice !== '' ) {
-        $criteri[] = 'codice LIKE ?';
+        $criteri[] = 'colli.codice LIKE ?';
         $parametri[] = array( 's' => $codice . '%' );
         $descrizione[] = 'con codice che inizia per ' . $codice;
     }
 
     // estremo iniziale dell'intervallo
     if( $dal !== '' ) {
-        $criteri[] = 'codice >= ?';
+        $criteri[] = 'colli.codice >= ?';
         $parametri[] = array( 's' => $dal );
     }
 
     // estremo finale dell'intervallo
     if( $al !== '' ) {
-        $criteri[] = 'codice <= ?';
+        $criteri[] = 'colli.codice <= ?';
         $parametri[] = array( 's' => $al );
     }
 
@@ -102,7 +102,7 @@
             $cf['mysql']['connection'],
             'SELECT colli.*, tipologie_colli.nome AS tipologia FROM colli LEFT JOIN tipologie_colli ON tipologie_colli.id = colli.id_tipologia'
                 . ' WHERE ' . implode( ' AND ', $criteri )
-                . ' ORDER BY codice LIMIT ' . ( $massimo + 1 ),
+                . ' ORDER BY colli.codice LIMIT ' . ( $massimo + 1 ),
             $parametri
         );
 

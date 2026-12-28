@@ -119,8 +119,31 @@
 		// controllo campi obbligatori
 		$missingFields = array_diff( array( 'paymentid', 'result', 'auth', 'ref', 'tranid', 'trackid', 'responsecode' ), array_keys( $_REQUEST ) );
 
+		// verifica dell'autenticità della notifica: il securitytoken deve essere uno di quelli che il gateway ha restituito
+		// all'avvio del pagamento; senza, chiunque conosca l'URL del listener può segnare pagato un carrello
+		$autentica = false;
+		if( isset( $_REQUEST['ref'] ) && is_string( $_REQUEST['ref'] ) && $_REQUEST['ref'] !== '' ) {
+			$tokens = readFromFile( DIR_VAR_SPOOL_PAYMENT . 'monetaweb/' . sprintf( '%08d', $idCarrello ) . '.token', FILE_READ_AS_ARRAY );
+			foreach( (array) $tokens as $token ) {
+				if( is_string( $token ) && $token !== '' && hash_equals( $token, $_REQUEST['ref'] ) ) {
+					$autentica = true;
+				}
+			}
+		}
+
+		// se la notifica non è autentica la rifiuto senza toccare il carrello, e senza dare al gateway la pagina di ritorno
+		if( count( $missingFields ) === 0 && $autentica !== true ) {
+
+			// log
+			logWrite( 'notifica rifiutata per il carrello ' . $idCarrello . ': securitytoken non valido', 'monetaweb', LOG_WARNING );
+			appendToFile( 'notifica rifiutata: securitytoken non valido' . PHP_EOL, $fileRicevuta );
+
+			// risposta
+			http_response_code( 403 );
+			die();
+
 		// se i campi necessari sono tutti presenti...
-		if( count( $missingFields ) === 0 ) {
+		} elseif( count( $missingFields ) === 0 ) {
 
 			// comportamento secondo l'esito
 			switch( $_REQUEST['responsecode'] ) {
@@ -203,7 +226,7 @@
 					}
 
 					// log
-					logWrite( 'pagamento non completato per il carrello ' . $_REQUEST['codTrans'], 'monetaweb', LOG_WARNING );
+					logWrite( 'pagamento non completato per il carrello ' . $idCarrello, 'monetaweb', LOG_WARNING );
 					appendToFile( 'pagamento non completato' . PHP_EOL, $fileRicevuta );
 
                 break;

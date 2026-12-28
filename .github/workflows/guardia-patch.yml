@@ -3,7 +3,8 @@
 # regola di Fabio del 04/11/2026: un commit che cambia lo schema nei file base porta la sua patch datata, o
 # dichiara perche' non la porta con una riga "Senza-patch: <motivo>" nel messaggio. In locale lo controlla
 # l'hook .githooks/commit-msg; questo workflow e' il controllo che non si aggira da locale ( --no-verify,
-# hook non installato, clone nuovo ): ripassa ogni commit arrivato con un push o con una pull request e, se
+# hook non installato, clone nuovo ); dal 18/12/2026 controlla anche che un blocco nuovo non abbia un id piu' vecchio
+# dell'ultima patch ( deroga "Senza-ordine: <motivo>" ). Ripassa ogni commit arrivato con un push o con una pull request e, se
 # uno e' fuori regola, il run fallisce e lo nomina
 #
 # la logica e' una sola, quella di _src/_sh/_patch.guardia.sh: qui si sceglie solo quali commit guardare
@@ -37,7 +38,12 @@ jobs:
 
           FUORI=0
           for h in $ELENCO; do
-            if ! TOCCATI="$( bash _src/_sh/_patch.guardia.sh --commit "$h" )"; then
+            ESITO=0
+            TOCCATI="$( bash _src/_sh/_patch.guardia.sh --commit "$h" )" || ESITO=$?
+            if [ $ESITO -eq 3 ]; then
+              FUORI=$(( FUORI + 1 ))
+              echo "::error title=blocchi fuori ordine::$( git log -1 --format='%h %s' "$h" ) — $( echo $TOCCATI )"
+            elif [ $ESITO -ne 0 ]; then
               FUORI=$(( FUORI + 1 ))
               echo "::error title=commit senza patch::$( git log -1 --format='%h %s' "$h" ) — tocca $( echo $TOCCATI )"
             fi
@@ -45,6 +51,6 @@ jobs:
 
           echo "commit guardati: $( echo $ELENCO | wc -w ), fuori regola: $FUORI"
           if [ $FUORI -gt 0 ]; then
-            echo "aggiungi la patch datata o dichiara 'Senza-patch: <motivo>' nel messaggio ( _usr/_docs/_read/300.database.md )"
+            echo "aggiungi la patch datata o dichiara 'Senza-patch: <motivo>', e dai ai blocchi nuovi un id piu' recente dell'ultima patch o dichiara 'Senza-ordine: <motivo>' ( _usr/_docs/_read/300.database.md )"
             exit 1
           fi

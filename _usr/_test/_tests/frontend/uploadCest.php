@@ -4,12 +4,15 @@
      * test dell'API di upload del nucleo
      *
      * verifica _src/_api/_upload.php: il nome del file che non deve poter uscire dalla cartella di destinazione
-     * ( S-001 ), la cartella di destinazione che non deve poter uscire dalle due consentite con i '..' ( S-002 ) e
-     * l'upload anonimo, che senza il privilegio giusto deve essere respinto ( S-003 )
+     * ( S-001 ), la cartella di destinazione che non deve poter uscire dalle due consentite con i '..' ( S-002 ),
+     * l'upload anonimo, che senza il privilegio giusto deve essere respinto ( S-003 ), e i nomi di file che il
+     * server web eseguirebbe o leggerebbe come configurazione ( S-004 )
      *
-     * le richieste partono da restCall() senza alcun login; i file di prova hanno sempre nome TEST-E2E-<id>.txt,
-     * mai un'estensione eseguibile, e vengono tolti con la glob di pulisci() prima e dopo ogni test anche se il
-     * test fallisce, dalle cartelle dove un'uscita dal percorso potrebbe lasciarli
+     * le richieste partono da restCall(), anonime o col JWT dell'account test-users: S-002 e S-004 vanno provati
+     * da autenticati, perche' da anonimi il rifiuto arriva prima e il test non proverebbe niente; il caricamento
+     * ammesso, che fa da controprova, e' provato con lo stesso account. I file di prova hanno sempre nome
+     * TEST-E2E-<id>, contenuto di solo testo, e vengono tolti con la glob di pulisci() prima e dopo ogni test anche
+     * se il test fallisce, dalle cartelle dove un'uscita dal percorso potrebbe lasciarli
      *
      * un test rosso qui vuol dire che l'API lascia scrivere dove non deve: non va coperto, va corretta l'API
      *
@@ -26,6 +29,7 @@
                 DIR_BASE . 'etc/',
                 DIR_BASE . 'var/',
                 DIR_BASE . 'var/contenuti/',
+                DIR_BASE . 'var/cache/js/',
             );
         }
 
@@ -41,7 +45,7 @@
         // tolgo tutti i file di prova e i loro chunk
         private function pulisci() {
             foreach( $this->cartelle() as $d ) {
-                foreach( (array) glob( $d . \Helper\Glisweb::RECORD_PREFIX . '*' ) as $f ) {
+                foreach( (array) glob( '{' . $d . ',' . $d . '.}' . \Helper\Glisweb::RECORD_PREFIX . '*', GLOB_BRACE ) as $f ) {
                     if( is_file( $f ) ) {
                         unlink( $f );
                     }
@@ -53,15 +57,15 @@
         private function trovati() {
             $trovati = array();
             foreach( $this->cartelle() as $d ) {
-                foreach( (array) glob( $d . \Helper\Glisweb::RECORD_PREFIX . '*' ) as $f ) {
+                foreach( (array) glob( '{' . $d . ',' . $d . '.}' . \Helper\Glisweb::RECORD_PREFIX . '*', GLOB_BRACE ) as $f ) {
                     $trovati[] = $f;
                 }
             }
             return $trovati;
         }
 
-        // upload di un file di un solo chunk; restituisce lo status HTTP
-        private function carica( $cartella, $nome, &$raw ) {
+        // upload di un file di un solo chunk, anonimo o col JWT di un account; restituisce lo status HTTP
+        private function carica( $cartella, $nome, &$raw, $jwt = NULL ) {
 
             global $cf;
 
@@ -78,7 +82,7 @@
             $raw = NULL;
 
             restCall(
-                rtrim( $cf['site']['url'], '/' ) . '/api/upload',
+                rtrim( $cf['site']['url'], '/' ) . '/api/upload' . ( $jwt ? '?j=' . rawurlencode( $jwt ) : '' ),
                 METHOD_POST,
                 'contenuto',
                 'text/plain',
@@ -119,19 +123,52 @@
 
         }
 
-        // S-002 upload: la cartella di destinazione con '..' dopo il prefisso consentito e' rifiutata
-        public function cartellaDestinazioneConPuntiPunti( FrontendTester $I ) {
+        // controprova: un utente autenticato carica un file di testo in tmp/
+        public function uploadAmmesso( FrontendTester $I ) {
 
             $id = \Helper\Glisweb::RECORD_PREFIX . uniqid() . '.txt';
 
-            foreach( array( 'tmp/../etc/', 'tmp/../src/', 'var/contenuti/../../src/' ) as $cartella ) {
+            $status = $this->carica( 'tmp/', $id, $raw, $I->grabTestAccount( 'users' )['jwt'] );
 
-                $status = $this->carica( $cartella, $id, $raw );
+            $I->assertEquals( 200, $status, 'l\'upload ammesso risponde ' . $status . ': ' . substr( (string) $raw, 0, 120 ) );
+            $I->assertFileExists( DIR_BASE . 'tmp/' . $id, 'l\'upload ammesso non ha scritto il file' );
+
+        }
+
+        // S-002 upload: la cartella di destinazione con '..' dopo il prefisso consentito e' rifiutata, anche da autenticati
+        public function cartellaDestinazioneConPuntiPunti( FrontendTester $I ) {
+
+            $id = \Helper\Glisweb::RECORD_PREFIX . uniqid() . '.txt';
+            $jwt = $I->grabTestAccount( 'users' )['jwt'];
+
+            foreach( array( 'tmp/../etc/', 'tmp/../src/', 'tmp/../var/cache/js/', 'var/contenuti/../../src/', 'tmp/./', 'tmp//' ) as $cartella ) {
+
+                $status = $this->carica( $cartella, $id, $raw, $jwt );
 
                 // il rifiuto puo' venire dall'API o dal firewall davanti a lei: l'importante e' che ci sia
                 $rifiutata = ( $status >= 400 || strpos( (string) $raw, 'percorso non consentito' ) !== false );
                 $I->assertTrue( $rifiutata, 'la cartella ' . $cartella . ' non e\' stata rifiutata: ' . $status . ' ' . substr( (string) $raw, 0, 120 ) );
                 $I->assertEmpty( $this->trovati(), 'la cartella ' . $cartella . ' ha scritto un file' );
+
+                $this->pulisci();
+
+            }
+
+        }
+
+        // S-004 upload: i nomi che il server web eseguirebbe o leggerebbe come configurazione sono rifiutati
+        public function nomeFileEseguibile( FrontendTester $I ) {
+
+            $id = \Helper\Glisweb::RECORD_PREFIX . uniqid();
+            $jwt = $I->grabTestAccount( 'users' )['jwt'];
+
+            foreach( array( $id . '.php', $id . '.PHP5', $id . '.phtml', $id . '.phar', $id . '.php.txt', '.' . $id . '.txt' ) as $nome ) {
+
+                $status = $this->carica( 'tmp/', $nome, $raw, $jwt );
+
+                $rifiutato = ( $status >= 400 || strpos( (string) $raw, 'nome del file non consentito' ) !== false );
+                $I->assertTrue( $rifiutato, 'il nome ' . $nome . ' non e\' stato rifiutato: ' . $status . ' ' . substr( (string) $raw, 0, 120 ) );
+                $I->assertEmpty( $this->trovati(), 'il nome ' . $nome . ' ha scritto un file' );
 
                 $this->pulisci();
 

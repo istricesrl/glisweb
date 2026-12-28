@@ -14,6 +14,9 @@
     // inclusione del framework
 	require '../../../../../_src/_config.php';
 
+    // accesso riservato a chi ha il privilegio
+    checkTaskPrivilege( 'GESTIONE_ATTIVITA' );
+
     // impostazioni del timer
 	$t = 'report todo per progetto';
 

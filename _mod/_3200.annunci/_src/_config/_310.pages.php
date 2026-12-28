@@ -48,6 +48,11 @@
 		timerCheck( $cf['speed'], ' -> fine recupero categorie annunci dal database' );
 
 	    // se ci sono pagine trovate le inserisco nell'array principale
+		// una query fallita non è un elenco vuoto: la cache non si scrive ( vedi _src/_config/_330.pages.php )
+		if( $pgs === false ) {
+		    $cf['contents']['errors'][] = '_3200.annunci/_310.pages.php riga ' . __LINE__;
+		}
+
 		if( is_array( $pgs ) ) {
 
 		    // ciclo principale
@@ -173,6 +178,11 @@
 		timerCheck( $cf['speed'], ' -> fine recupero annunci dal database' );
 
 	    // se ci sono pagine trovate le inserisco nell'array principale
+		// una query fallita non è un elenco vuoto: la cache non si scrive ( vedi _src/_config/_330.pages.php )
+		if( $pgs === false ) {
+		    $cf['contents']['errors'][] = '_3200.annunci/_310.pages.php riga ' . __LINE__;
+		}
+
 		if( is_array( $pgs ) ) {
 
             // ciclo principale

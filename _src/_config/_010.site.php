@@ -77,6 +77,57 @@
      * La dichiarazione della pagina home è fondamentale in quanto consente al framework di erogare una pagina
      * quando nessuna pagina viene specificata. Si può dire che la home page sia la pagina di default del sito.
      *
+     * struttura della configurazione
+     * ------------------------------
+     * Ogni sito è un ramo di sites con l'ID come chiave; le chiavi per stato sono indicizzate per stato del deploy
+     * ( DEV, TEST, PROD ), e il sito corrente si riconosce al runlevel 015 confrontando l'host della richiesta con
+     * host, dominio e alias di ogni stato ( site2regexp() in _src/_lib/_string.tools.php ):
+     *
+     * chiave                                | dettagli
+     * --------------------------------------|----------------------------------------------------------------------
+     * sites.<id>.__label__                  | etichetta del sito
+     * sites.<id>.name.<ietf>                | titolo del sito in ogni lingua; le chiavi sono le lingue del sito
+     * sites.<id>.protocols.<stato>          | protocollo dello stato ( http o https ), da cui l'URL del sito
+     * sites.<id>.hosts.<stato>              | host dello stato ( www, dev, crm... )
+     * sites.<id>.domains.<stato>            | dominio dello stato; uno stato senza dominio non risponde a
+     *                                       | nessun host
+     * sites.<id>.alias.hosts.<stato>        | array di host alternativi per lo stato
+     * sites.<id>.alias.domains.<stato>      | array di domini alternativi per lo stato
+     * sites.<id>.folders.<stato>            | sottocartella in cui è installato il framework, vuota per la radice
+     * sites.<id>.homes.<stato>              | ID della pagina home del sito
+     *
+     * Lo standard dichiara un solo sito senza dominio, che va ridefinito nella configurazione del progetto, ad
+     * esempio in src/config.yaml:
+     *
+     * sites:
+     *   "1":
+     *     __label__: "esempio"
+     *     name:
+     *       it-IT: "Esempio"
+     *       en-GB: "Example"
+     *     protocols:
+     *       DEV: "https"
+     *       PROD: "https"
+     *     hosts:
+     *       DEV: "dev"
+     *       PROD: "www"
+     *     domains:
+     *       DEV: "esempio.it"
+     *       PROD: "esempio.it"
+     *     alias:
+     *       domains:
+     *         PROD:
+     *           - "esempio.com"
+     *     homes:
+     *       DEV: "index"
+     *       PROD: "index"
+     *
+     * NOTA il nome dello stato non è vincolato a DEV, TEST e PROD: un deploy con due facce di produzione può dichiarare
+     * PRODSITO e PRODWMS, e SITE_STATUS prende il nome dello stato riconosciuto ( i test considerano di produzione ogni
+     * stato che comincia con PROD ). Le chiavi id e regexp e le scorciatoie di $cf['site'] ( url, root, home... ) sono
+     * calcolate ai runlevel 015 e 025 e non si configurano; le configurazioni specifiche per sito elencate sopra
+     * stanno nello stesso ramo, accanto a queste chiavi.
+     *
      */
 
     // debug

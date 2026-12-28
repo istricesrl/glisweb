@@ -53,6 +53,11 @@ if( $cf['contents']['cached'] === false ) {
     timerCheck( $cf['speed'], ' -> fine recupero prodotti dal database' );
 
     // se ci sono pagine trovate le inserisco nell'array principale
+    // una query fallita non è un elenco vuoto: la cache non si scrive ( vedi _src/_config/_330.pages.php )
+    if( $pgs === false ) {
+        $cf['contents']['errors'][] = '_4100.prodotti/_310.pages.php riga ' . __LINE__;
+    }
+
     if( is_array( $pgs ) ) {
 
         // canonical
@@ -258,6 +263,11 @@ if( $cf['contents']['cached'] === false ) {
 
         // timer
         timerCheck( $cf['speed'], ' -> fine recupero articoli dal database' );
+
+        // una query fallita non è un elenco vuoto: la cache non si scrive ( vedi _src/_config/_330.pages.php )
+        if( $art === false ) {
+            $cf['contents']['errors'][] = '_4100.prodotti/_310.pages.php riga ' . __LINE__;
+        }
 
         if( is_array( $art ) ) {
 

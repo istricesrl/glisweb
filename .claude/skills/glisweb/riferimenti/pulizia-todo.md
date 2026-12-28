@@ -12,10 +12,14 @@ precede il triage e i quattro difetti di forma che il triage per voce non vede.*
 ## Prima del triage: la diagnosi, in tre chiamate
 
 Il triage è una sessione a sé, che dura ore. Prima di cominciarlo, oppure quando l'utente chiede
-soltanto "come sono messe le todo?", si fa la **diagnosi**: costa tre chiamate e dice se il triage
-serve e da dove partire.
+soltanto "come sono messe le todo?", si fa la **diagnosi**: costa poche chiamate e dice se il
+triage serve e da dove partire. Si parte da **`bin/valida-todo.py`** ( dal 17/12/2026 ), che conta
+in una volta i difetti di forma che i conteggi non perdonano e quelli della sezione qui sotto che
+si riconoscono da uno script ( contenitori, segreti ), più le voci senza definizione di fatto:
 
 ```bash
+valida-todo.py -v                           # la forma: marcatori, flag, [=], scadenze, segreti, cartelle
+                                            # ( solo i rimandi var/AAAAMMGG-… e todo/…, cercati anche in dev/var e /var/www/*/var )
 todo.py -c                                  # voci per area: si guarda se le "aree" sono aree davvero
 todo.py | grep -oE '\] [-!]{3}' | sort | uniq -c                      # distribuzione delle terne
 grep -E '^- \[ \]' TODO.md | grep -c 'declassata'                     # urgenze già scadute e ancora aperte
@@ -52,10 +56,10 @@ nel report vanno in una sezione loro.
 
 | difetto | come si riconosce | cosa si fa |
 |---|---|---|
-| **sezione contenitore** | un'intestazione `##` che non è un'area: una data, un evento o un canale ( *«⚠ Arrivato dal giro WhatsApp del 06/10»*, *«DA CHIUDERE OGGI, 01/10»*, *«2026-10-13 06:30 DOCUMENTAZIONE»* ), oppure *«da classificare»* | ogni voce va nella sua area, e l'intestazione vuota si toglie: le aree restano, i contenitori no. Finché ci sono, `todo.py -c` **mente** ( su polmasi 60 voci su 221 stavano in contenitori, 46 in uno solo ) |
+| **sezione contenitore** | un'intestazione `##` che non è un'area: una data, un evento o un canale ( *«⚠ Arrivato dal giro WhatsApp del 06/10»*, *«DA CHIUDERE OGGI, 01/10»*, *«2026-10-13 06:30 DOCUMENTAZIONE»* ), oppure *«da classificare»*. Data e parola chiave contano **fuori dalle parentesi** ( *«mail e template ( dal 2026-10-01 )»* è un'area ), e *«mail»* fa contenitore solo con *arrivata* o *da* | ogni voce va nella sua area, e l'intestazione vuota si toglie: le aree restano, i contenitori no. Finché ci sono, `todo.py -c` **mente** ( su polmasi 60 voci su 221 stavano in contenitori, 46 in uno solo ) |
 | **nota promossa a voce** | una `- [ ]` che **descrive o diagnostica** invece di chiedere un gesto, quasi sempre subito sotto la voce madre e spesso in maiuscolo: *«LA CAUSA VERA, trovata da…»*, *«IL RIMEDIO HA DUE TEMPI»*, *«ZERILLO ANNA — si scrive con una R sola»* | si riattacca alla madre come riga `--`: non si chiude e non si scarta, perché è un pezzo della diagnosi di una voce viva. Se non ha più una madre aperta, va nel `DONE.md` col capitolo della madre |
 | **comunicazione travestita** | il gesto è dire qualcosa a qualcuno: *«RISPONDERLE»*, *«mai risposto»*, *«da far provare a lei»*, *«da far guardare sul suo telefono»* | va nel `CHAT.md`, in *Da dirgli* o *Da chiedergli* della persona giusta. La voce si scarta con la nota che lo dice, oppure resta, se dopo la risposta c'è del lavoro da fare |
-| **segreto in chiaro** | una password, un token, un `utente : password` scritto per una prova | va nel §2 del `READ.md`, e nella voce resta *«account di prova nel READ §2»*. È l'unico difetto che si corregge **subito**, senza aspettare il via sul report |
+| **segreto in chiaro** | una password, un token, un `utente : password` scritto per una prova. `NULL` e le parole semplici ( senza cifre né simboli ) non contano | va nel §2 del `READ.md`, e nella voce resta *«account di prova nel READ §2»*. È l'unico difetto che si corregge **subito**, senza aspettare il via sul report |
 
 ⚠ **Il difetto di forma si trova a colpo d'occhio, ma la correzione va verificata come una
 chiusura.** Una nota ha l'aria di essere orfana e invece la madre sta tre righe più su. Una
@@ -101,8 +105,14 @@ un agente **`model: "sonnet"`, in sola lettura**, che scrive un **TSV** nella sc
 ( `riga \t esito \t prova o motivo` ) e restituisce solo i conteggi. Fra gli esiti possibili ci
 sono anche i tre difetti di forma ( `contenitore → <area>`, `nota di <riga madre>`,
 `comunicazione → <persona>` ): l'agente vede la riga sopra e l'intestazione della sezione, e li
-riconosce se il prompt gli dice di cercarli. Conviene dividere i blocchi **per sezione**, non per
-numero di riga, così un agente vede un contenitore intero. Gli agenti leggono la voce con
+riconosce se il prompt gli dice di cercarli. ⚠ Per ogni voce che resta aperta l'agente controlla
+anche la **definizione di fatto** ( `cinque-file.md`, *"Quando è fatta"* ): se la voce non ha la
+nota `-- fatto quando:` e il testo non basta a dire quando è chiusa, l'esito porta in più
+`fatto quando → <proposta>`, una riga verificabile ricavata dalla voce e dalle sue note. La
+proposta va nel report come le altre, e si scrive solo dopo il via ( azione `nota` di
+`applica-triage.py` ): la definizione la conferma chi conosce il lavoro, come i flag. Conviene
+dividere i blocchi **per sezione**, non per numero di riga, così un agente vede un contenitore
+intero. Gli agenti leggono la voce con
 `todo.py -v N`, cercano nel `DONE.md` e nel `CHAT.md` con `grep`, guardano codice e dati quando serve.
 Nel prompt: le credenziali del DB stanno in `dev/src/shadow.json`, niente query pesanti in produzione,
 niente scritture, nel dubbio l'esito è "resta aperta".
@@ -110,9 +120,15 @@ niente scritture, nel dubbio l'esito è "resta aperta".
 **3. Riverifica delle chiusure, con prova concreta.** Il primo giro è generoso: su polmasi un quarto
 delle voci date per chiuse non lo era. Le candidate alla chiusura vanno a un **secondo** giro di
 agenti, che deve trovare la prova **che copre tutta la voce** ( non una parte, non solo dev se la voce
-dice anche stable ) e rispondere `CONFERMATA`, `SCARTATA` o `NO`. Solo `CONFERMATA` e `SCARTATA` si
-applicano; `NO` resta aperta. Diffidare delle note generiche ( "prova nel DONE.md" senza riga ): una
-nota che non dice dove sta la prova non è una prova, e nel `DONE.md` finisce così.
+dice anche stable ) e rispondere `CONFERMATA`, `SCARTATA` o `NO`. Il metro è la **definizione di
+fatto**: la nota `-- fatto quando:` se c'è, altrimenti il testo della voce letto alla lettera. Solo
+`CONFERMATA` e `SCARTATA` si applicano; `NO` resta aperta. Diffidare delle note generiche
+( "prova nel DONE.md" senza riga ): una nota che non dice dove sta la prova non è una prova, e
+nel `DONE.md` finisce così.
+Per ogni `CONFERMATA` l'agente dà anche la riga `-- READ: …` della chiusura ( `cinque-file.md`, i
+gesti della chiusura ): se il fatto stabile che la voce ha prodotto è già nel `READ.md`, quale voce;
+se non lo riguarda, `niente da cambiare`; se manca, la proposta di aggiornamento va nel report, e
+il `READ.md` si aggiorna dopo il via, prima di applicare la chiusura.
 
 **4. Doppioni, uno a uno.** Il primo giro trova gruppi di voci simili; **simili non vuol dire uguali**.
 Ogni gruppo si confronta voce per voce e prende uno di tre verdetti:
@@ -154,6 +170,9 @@ stato chiuso e perché.
 **7. L'applicazione, con `bin/applica-triage.py`.** Mai a mano: ogni chiusura toglie righe e sposta
 tutte quelle sotto. Si costruisce un TSV `riga \t azione \t atteso \t nota`, con `atteso` preso **dal
 `TODO.md` del momento** ( 30-40 caratteri dopo i flag ), e:
+nella colonna `riga`, per una voce che ha la cartella in `var/todo/`, si può scrivere `@<id>` ( il
+nome della cartella, con o senza data ): lo script trova la voce sul file del momento, e il verdetto non
+dipende più dalle righe che si spostano.
 
 ```bash
 applica-triage.py verdetti.tsv              # prova a secco: controlla che ogni riga sia ancora la voce attesa

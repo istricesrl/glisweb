@@ -1,7 +1,7 @@
 <?php
 
-    error_reporting(E_ALL);
-ini_set("display_errors", 1);
+// error_reporting(E_ALL);
+// ini_set("display_errors", 1);
 
     $ct['etc']['id_provincia'] = mysqlCachedQuery(
         $cf['memcache']['connection'],
@@ -112,11 +112,15 @@ ini_set("display_errors", 1);
                 $cf['ecommerce']['recovery']['pages'][ $recCarrello['id_sito'] ];
         }
 
-        if( ! empty( $recTs ) && ! empty( $recPagina ) ) {
+        // senza la chiave di firma il link non si compone, perche' il runlevel 710 lo rifiuterebbe
+        $recFirma = carrelloFirmaRecupero( $_SESSION['carrello']['id'], $recTs, ( isset( $cf['auth']['jwt']['key'] ) ) ? $cf['auth']['jwt']['key'] : NULL );
+
+        if( ! empty( $recTs ) && ! empty( $recPagina ) && ! empty( $recFirma ) ) {
             $ct['etc']['recupero']['url'] =
                 $recPagina . ( ( strpos( $recPagina, '?' ) === false ) ? '?' : '&' ) .
                 $cf['ecommerce']['recovery']['parameters']['cart'] . '=' . rawurlencode( $_SESSION['carrello']['id'] ) . '&' .
-                $cf['ecommerce']['recovery']['parameters']['timestamp'] . '=' . rawurlencode( $recTs );
+                $cf['ecommerce']['recovery']['parameters']['timestamp'] . '=' . rawurlencode( $recTs ) . '&' .
+                $cf['ecommerce']['recovery']['parameters']['signature'] . '=' . $recFirma;
         }
     }
 

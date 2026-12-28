@@ -151,8 +151,9 @@
                 'id'            => 'paypal',                                                            // ID del provider per le tendine
                 'available'     => true,                                                                // disponibilità del provider
                 'modalita'      => 24,                                                                  // ID della modalità di pagamento (per l'emissione dei documenti)
-                'business'      => NULL,                                                                // 
+                'business'      => NULL,                                                                // conto PayPal che riceve i pagamenti ( senza, il listener rifiuta ogni notifica )
                 'action_url'    => 'https://www.sandbox.paypal.com/cgi-bin/webscr',                     // pagina per l'action del form di riepilogo
+                'ipn_url'       => NULL,                                                                // verifica delle notifiche IPN ( NULL: si ricava da action_url, vedi paypalUrlVerifica() )
                 'method'        => 'post',                                                              // metodo per il form di riepilogo
                 'autosubmit'    => false,                                                               // autosubmit del modulo di riepilogo
                 'return'        => 'carrello.esito',                                                    // pagina di ritorno in caso di pagamento completato con successo o fallito
@@ -165,7 +166,7 @@
                 'available'     => true,                                                                // disponibilità del provider
                 'modalita'      => 24,                                                                  // ID della modalità di pagamento (per l'emissione dei documenti)
                 'advanced'      => false,                                                               // impostare a true per consentire il pagamento con carta dal sito
-                'business'      => NULL,                                                                // 
+                'business'      => NULL,                                                                // conto PayPal che riceve i pagamenti ( senza, il listener rifiuta ogni notifica )
                 'client_id'     => NULL,                                                                // 
                 'client_secret' => NULL,                                                                // 
                 'auth_api'      => 'https://api-m.sandbox.paypal.com/v1/oauth2/token',                  // API alla quale richiedere l'Access Token
@@ -252,7 +253,10 @@
      * La scheda del carrello nel backend espone un link che consente di riaprire quel carrello sul sito
      * che lo ha generato: il link punta alla pagina del carrello e porta in querystring l'ID del carrello
      * e il suo timestamp di inserimento, che al runlevel 710 vengono usati per riprendere in sessione il
-     * carrello abbandonato.
+     * carrello abbandonato, più una firma HMAC dei due ( carrelloFirmaRecupero() ) calcolata con la chiave
+     * $cf['auth']['jwt']['key']: il runlevel 710 riapre il carrello solo se la firma corrisponde e se il
+     * carrello non è ancora stato pagato. Senza auth.jwt.secret nello shadow il link non viene esposto e
+     * il recupero non è attivo.
      *
      * L'URL della pagina viene risolto in cascata:
      *
@@ -278,7 +282,8 @@
     // nomi dei parametri di querystring letti al runlevel 710
     $cf['ecommerce']['recovery']['parameters']  = array(
         'cart'                                  => 'rc',
-        'timestamp'                             => 'ti'
+        'timestamp'                             => 'ti',
+        'signature'                             => 'rf'
     );
 
     // campi di base del carrello

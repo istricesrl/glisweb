@@ -35,4 +35,13 @@ class menuUtilsCest
         $I->see('orfana sola: catalogo.marchi.form');
     }
 
+    // buildMenu() -> una voce senza etichetta nel percorso attivo da' il warning 'voce vuota', se non ha priority AUTO
+    public function buildMenu(UnitTester $I)
+    {
+        $I->amOnPage('/_usr/_examples/_lib/_menu.utils/_buildMenu.01.php');
+        $I->see('voci: 2');
+        $I->see('esempio.auto: nessun warning');
+        $I->see('esempio.vuota: warning');
+    }
+
 }

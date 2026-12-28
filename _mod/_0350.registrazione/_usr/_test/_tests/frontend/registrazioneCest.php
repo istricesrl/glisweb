@@ -9,7 +9,8 @@
      * poteva far eseguire codice al server dal form pubblico
      *
      * la registrazione non crea l'account, che nasce solo alla conferma: scrive la mail in mail_out e i dati in
-     * var/spool/signup/, e il test toglie le une e gli altri
+     * var/spool/signup/, e il test toglie le une e gli altri; un altro test verifica che il carrello salvato coi dati
+     * di registrazione venga solo dalla sessione
      *
      */
 
@@ -66,6 +67,32 @@
             ) ) );
 
             $I->dontSeeInSource( '<i>TEST-E2E-flag</i>' );
+
+        }
+
+        // il carrello della registrazione viene dalla sessione, non dalla richiesta
+        public function carrelloDaRichiesta( FrontendTester $I ) {
+
+            $nome = $I->grabTestName( 'registrazione' );
+            $mail = strtolower( $nome ) . '@example.com';
+
+            $I->amOnPageId( 'registrazione', array( '__signup__' => array(
+                'nome'      => $nome,
+                'cognome'   => 'test',
+                'email'     => $mail,
+                'carrello'  => '999999'
+            ) ) );
+
+            // i dati di registrazione sono stati scritti, senza il carrello della richiesta
+            $trovati = 0;
+            foreach( glob( DIR_VAR_SPOOL . 'signup/*.txt' ) as $file ) {
+                $dati = unserialize( file_get_contents( $file ) );
+                if( isset( $dati['email'] ) && $dati['email'] == $mail ) {
+                    $trovati++;
+                    $I->assertArrayNotHasKey( 'carrello', $dati );
+                }
+            }
+            $I->assertEquals( 1, $trovati, 'i dati di registrazione non sono stati scritti' );
 
         }
 

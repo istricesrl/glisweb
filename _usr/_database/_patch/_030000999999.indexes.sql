@@ -644,6 +644,26 @@ ALTER TABLE `banner_zone`
 -- tipologia: tabella gestita
 ALTER TABLE `banner_zone` MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
 
+-- | 030000002650
+
+-- barcode
+-- tipologia: tabella gestita
+ALTER TABLE `barcode`
+	ADD PRIMARY KEY (`id`), 
+	ADD UNIQUE KEY `barcode` (`barcode`), 
+	ADD KEY `id_articolo` (`id_articolo`),
+	ADD KEY `id_prodotto` (`id_prodotto`),
+	ADD KEY `id_udm` (`id_udm`),
+	ADD KEY `id_account_inserimento` (`id_account_inserimento`),
+	ADD KEY `id_account_aggiornamento` (`id_account_aggiornamento`),
+	ADD KEY `indice` (`id`,`id_articolo`,`id_prodotto`,`barcode`,`id_udm`,`quantita`);
+
+-- | 030000002651
+
+-- barcode
+-- tipologia: tabella gestita
+ALTER TABLE `barcode` MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+
 -- | 030000002700
 
 -- campagne
@@ -1103,6 +1123,7 @@ ALTER TABLE `colli`
 	ADD KEY `id_genitore` (`id_genitore`),
 	ADD KEY `id_tipologia` (`id_tipologia`),
 	ADD KEY `codice` (`codice`),
+	ADD KEY `sscc` (`sscc`),
 	ADD KEY `id_anagrafica` (`id_anagrafica`),
 	ADD KEY `id_documento` (`id_documento`),
 	ADD KEY `id_mittente` (`id_mittente`),
@@ -1926,6 +1947,7 @@ ALTER TABLE `file`
 	ADD UNIQUE KEY `unica_vano` (`id_vano`,`id_ruolo`,`id_lingua`,`path`),
 	ADD UNIQUE KEY `unica_mailing` (`id_mailing`,`id_ruolo`,`id_lingua`,`path`),
 	ADD UNIQUE KEY `unica_documento` (`id_documento`,`id_ruolo`,`id_lingua`,`path`),
+	ADD UNIQUE KEY `unica_documenti_articoli` (`id_documenti_articoli`,`id_ruolo`,`id_lingua`,`path`),
 	ADD UNIQUE KEY `unica_pagina` (`id_pagina`,`id_ruolo`,`id_lingua`,`path`),
 	ADD UNIQUE KEY `unica_categoria_prodotti` (`id_categoria_prodotti`,`id_ruolo`,`id_lingua`,`path`),
 	ADD UNIQUE KEY `unica_marchio` (`id_marchio`,`id_ruolo`,`id_lingua`,`path`),
@@ -2383,6 +2405,7 @@ ALTER TABLE `lotti`
 	ADD PRIMARY KEY (`id`),
 	ADD UNIQUE KEY `unica` (`id_articolo`,`codice`),
 	ADD KEY `codice` (`codice`),
+	ADD KEY `dds` (`dds`),
 	ADD KEY `nome` (`nome`),
 	ADD KEY `id_articolo` (`id_articolo`),
 	ADD KEY `id_produttore` (`id_produttore`),

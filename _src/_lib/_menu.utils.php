@@ -216,7 +216,7 @@ foreach( $pages[ $k ]['menu'][ $menu ] as $ak => $mv ) {
                             $key = ( $mv['priority'] ?? 0 ) . '|' . $k . '|' . $ak;
 
                         // log
-                            if( empty( $mv['label'] ) ) {
+                            if( empty( $mv['label'] ) && ( $mv['priority'] ?? NULL ) !== 'AUTO' ) {
                             logWrite( 'voce vuota: ' . $k . ' -> ' . $menu . ': ' . $key, 'menu', LOG_WARNING );
                             }
 

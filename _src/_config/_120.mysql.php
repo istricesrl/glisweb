@@ -23,10 +23,13 @@
      * chiave           | dettagli
      * -----------------|-----------------------------------------------------------------------
      * address          | l'indirizzo (nome host o IP) del server
-     * port             | la porta del server (default 3306)
+     * port             | la porta del server; facoltativa, se manca il client usa la sua ( di solito 3306 )
      * username         | il nome utente per la connessione
      * password         | la password per la connessione
      * db               | il database da utilizzare sul server
+     *
+     * La chiave version non si configura: la scrive _src/_config/_125.mysql.php dopo la connessione, con la
+     * versione dichiarata dal server.
      *
      * array di configurazione dei profili
      * -----------------------------------
@@ -43,16 +46,38 @@
      *
      * array di configurazione delle connessioni
      * -----------------------------------------
-     * 
-     * 
-     * 
-     * 
+     * L'array $cf['mysql']['connections'] non si configura: lo popola _src/_config/_125.mysql.php con una
+     * connessione per ogni server del profilo corrente che risponde, e la prima diventa la connessione di
+     * default $cf['mysql']['connection'], con $cf['mysql']['server'] che punta al suo server.
      *
+     * struttura dei profili
+     * =====================
+     * Ad esempio in src/config.yaml:
      *
+     * mysql:
+     *   servers:
+     *     default:
+     *       address: "localhost"
+     *       port: "3306"
+     *       db: "nome_database"
+     *   profiles:
+     *     TEST:
+     *       servers:
+     *         - "default"
+     *     PROD:
+     *       servers:
+     *         - "default"
      *
+     * e le credenziali in src/shadow.yaml:
      *
+     * mysql:
+     *   servers:
+     *     default:
+     *       username: "utente"
+     *       password: "password"
      *
-     *
+     * NOTA username e password stanno solo nello shadow, che non si versiona; le due parti si fondono
+     * col resto della configurazione in _src/_config/_125.mysql.php.
      *
      * TODO implementare bilanciamento del carico
      * 

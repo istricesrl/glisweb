@@ -3,7 +3,8 @@
     /**
      * connessioni MySQL
      *
-     * In questo file vengono effettuate le connessioni ai server MySQL configurati.
+     * In questo file vengono effettuate le connessioni ai server MySQL configurati; la struttura della chiave
+     * mysql è descritta nei commenti a _src/_config/_120.mysql.php.
      *
      *
      *

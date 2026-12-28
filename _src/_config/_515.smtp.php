@@ -3,15 +3,9 @@
     /**
      * server e profili SMTP
      *
-     *
-     *
-     *
-     *
-     *
-     *
-     *
-     * TODO documentare
-     *
+     * In questo file la configurazione SMTP viene integrata con quella dei file JSON/YAML e con il ramo smtp del sito
+     * corrente, e vengono collegate le scorciatoie al profilo e al server correnti; le chiavi che si possono
+     * configurare sono descritte in _src/_config/_510.smtp.php.
      *
      */
 

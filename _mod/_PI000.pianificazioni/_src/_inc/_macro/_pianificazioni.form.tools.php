@@ -7,9 +7,10 @@
      * subito gli oggetti scaduti ( il task pianificazioni.populate con l'id, come il pulsante "esegui il task" di
      * _mod/_0030.strumenti/_src/_inc/_macro/_task.form.tools.php ) e fermarla a una data, con o senza la cancellazione
      * degli oggetti successivi ( il task pianificazioni.stop, dal modal ferma della fase a modelli di
-     * _0100.pianificazioni ) e ripianificarla da una data secondo i parametri attuali ( il task
+     * _0100.pianificazioni ), pulirla cancellando gli oggetti creati fra due date ed eventualmente eliminarla ( il task
+     * pianificazioni.clean, dal modal pulisci ) e ripianificarla da una data secondo i parametri attuali ( il task
      * pianificazioni.ripianifica, dal modal ripianifica della fase precedente ). I comandi compaiono solo a chi ha il
-     * privilegio GESTIONE_PIANIFICAZIONI, che è quello richiesto dai tre task.
+     * privilegio GESTIONE_PIANIFICAZIONI, che è quello richiesto dai quattro task.
      *
      * -# tabella gestita
      * -# gruppi di controlli
@@ -50,6 +51,15 @@
             'fa' => 'fa-calendar-xmark',
             'title' => 'ferma la pianificazione',
             'text' => 'imposta la data di fine ed eventualmente cancella gli oggetti successivi'
+        );
+
+        // pulizia
+        $ct['page']['contents']['metro']['03.elaborazioni'][] = array(
+            'modal' => array( 'id' => 'pulisci_pianificazione', 'include' => 'inc/pianificazioni.form.tools.modal.pulisci.twig' ),
+            'icon' => NULL,
+            'fa' => 'fa-eraser',
+            'title' => 'pulisci la pianificazione',
+            'text' => 'cancella gli oggetti creati fra due date ( mai i documenti ) ed eventualmente la pianificazione'
         );
 
         // ripianificazione

@@ -506,9 +506,11 @@
                 // die( $ruolo );
 
                 // preparo l'oggetto
+                // NOTA nel database il percorso va relativo a DIR_BASE, come lo salva il form delle immagini: un percorso
+                // assoluto vale solo sulla macchina che l'ha scritto ( corretto il 23/12/2026, segnalato da bernispa )
                 $riga = array(
                     'id_ruolo' => $ruolo,
-                    'path' => $dst,
+                    'path' => getShortPath( $dst ),
                     'timestamp_inserimento' => time()
                 );
 

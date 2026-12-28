@@ -190,7 +190,7 @@ chmod 640 var/test/rest.mock var/test/log.remoti
 # che e' quello che legge il libssh2 di Debian 10. Senza sshd, ssh-keygen o l'estensione ssh2 i test SFTP si saltano
 rm -rf var/test/sftp.mock.d
 rm -f var/test/sftp.mock
-if [ -x /usr/sbin/sshd ] && command -v ssh-keygen > /dev/null && php -m | grep -qx ssh2; then
+if [ -x /usr/sbin/sshd ] && command -v ssh-keygen > /dev/null && PHP_ROOT_OK=1 php -m | grep -qx ssh2; then
     if [ "$(id -u)" = "0" ]; then UTENTE_SFTP=www-data; else UTENTE_SFTP=$(id -un); fi
     SFTP_DIR=$(pwd)/var/test/sftp.mock.d
     mkdir -p $SFTP_DIR/home
@@ -368,7 +368,7 @@ SALTATI=$(awk '
     echo "| suite | test | superati | falliti | saltati | tempo |"
     echo "|---|---|---|---|---|---|"
     for s in $SUITE; do
-        php -r '
+        PHP_ROOT_OK=1 php -r '
             $x = @simplexml_load_file( $argv[1] );
             if( ! $x ) { exit( 1 ); }
             $t = ( $x->getName() == "testsuites" ) ? $x->testsuite[0] : $x;
@@ -386,7 +386,7 @@ SALTATI=$(awk '
         echo "## fallimenti"
         echo
         for s in $SUITE; do
-            php -r '
+            PHP_ROOT_OK=1 php -r '
                 $x = @simplexml_load_file( $argv[1] );
                 if( ! $x ) { exit( 1 ); }
                 $c = $x->xpath( "//testcase[failure or error]" );

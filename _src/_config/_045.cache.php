@@ -3,6 +3,9 @@
     /**
      * applicazione della configurazione delle cache
      *
+     * In questo file il framework si collega ai server di cache del profilo corrente; la struttura della chiave memcache
+     * è descritta nei commenti a _src/_config/_040.cache.php.
+     *
      *
      *
      * TODO confrontare la struttura di questo file con _125.mysql.php

@@ -1,6 +1,7 @@
 {% import '_bin/_form.html' as frm %}
 {% import 'bin/default.html' as def %}
 {% import 'bin/default.form.pubblicazioni.sub.html' as sub %}
+{% import 'bin/articoli.form.barcode.sub.html' as bc %}
 
 {% extends "ext/main.html" %}
 
@@ -127,6 +128,11 @@
             </div>  
 
 		</fieldset>
+
+        {# SUBFORM BARCODE #}
+        {% if etc.barcode %}
+        {{ bc.barcode( table, 'barcode', 'barcode', 'id_prodotto', site, page, pages, localization.language.ietf, etc, request, session ) }}
+        {% endif %}
 
         {# BOTTONI E COMANDI DEL MODULO #}
 	    <fieldset class="form-controls mt-auto">

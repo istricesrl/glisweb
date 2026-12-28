@@ -1,26 +1,27 @@
 <?php
 
     /**
+     * sblocco delle code del cron
      *
-     *
-     *
-     *
-     * @todo commentare
+     * Rimette in moto i job rimasti fermi: dà un riferimento temporale a quelli che non l'hanno ancora, toglie il token
+     * a quelli fermi da più di dieci minuti e riporta in background quelli abbandonati in foreground. Sono le stesse
+     * operazioni che _src/_api/_cron.php fa a ogni giro, quindi il task serve a lanciarle a mano; richiede
+     * GESTIONE_SISTEMA e restituisce in JSON l'esito delle due UPDATE di sblocco.
      *
      * @file
      *
      */
 
     // inclusione del framework
-	if( ! defined( 'CRON_RUNNING' ) ) {
-	    require '../../_config.php';
-	}
+    if( ! defined( 'CRON_RUNNING' ) ) {
+        require '../../_config.php';
+    }
 
     // verifica dei privilegi
     checkTaskPrivilege( 'GESTIONE_SISTEMA' );
 
     // inizializzo l'array del risultato
-	$status = array();
+    $status = array();
 
     // do un riferimento temporale ai job che non ne hanno ancora uno
     //
@@ -46,15 +47,6 @@
         )
     );
 
-    // sblocco i cron
-    $status['cron'] = mysqlSelectRow(
-        $cf['mysql']['connection'],
-        'UPDATE cron SET token = NULL WHERE token IS NOT NULL AND timestamp_completamento IS NULL AND timestamp_esecuzione < ?',
-        array(
-            array( 's' => strtotime( '-10 minutes' ) )
-        )
-    );
-
     // sblocco i job
     $status['job']['background'] = mysqlSelectRow(
         $cf['mysql']['connection'],
@@ -74,6 +66,6 @@
     );
 
     // output
-	if( ! defined( 'CRON_RUNNING' ) ) {
-	    buildJson( $status );
-	}
+    if( ! defined( 'CRON_RUNNING' ) ) {
+        buildJson( $status );
+    }

@@ -125,7 +125,10 @@
 
         switch( cacheEngine() ) {
             case 'memcache':
-                return memcacheGetKeyAge( $cf['memcache']['connection'], $key );
+                // prima il disco: la copia su disco c'è solo se memcache ha rifiutato l'ultima scrittura ( vedi cacheWrite() ),
+                // e in memcache può essere rimasta la chiave _AGE della scrittura prima
+                $r = diskGetKeyAge( $key );
+                return ( $r !== false ) ? $r : memcacheGetKeyAge( $cf['memcache']['connection'], $key );
             case 'apcu':
                 $r = apcuGetKeyAge( $key );
                 return ( $r !== false ) ? $r : diskGetKeyAge( $key );
@@ -142,8 +145,11 @@
     /**
      * scrive un dato in cache
      *
-     * Questa funzione scrive un dato in cache con il motore della richiesta corrente; con il motore apcu, se la scrittura
-     * fallisce ( p.es. perché la memoria è piena ) il dato va su disco.
+     * Questa funzione scrive un dato in cache con il motore della richiesta corrente; con i motori memcache e apcu, se la
+     * scrittura fallisce il dato va su disco: per l'APCU perché la memoria è piena, per memcache perché il dato supera la
+     * dimensione massima di un oggetto ( l'opzione -I di memcached, 1 MB di default ). Fino al 2026-12-21 con memcache il
+     * fallimento restituiva false e basta: su utensilerialughese l'albero delle pagine superava il MB, nessuno guardava
+     * l'esito e ogni richiesta lo ricostruiva.
      *
      * @param       string      $key        la chiave con cui scrivere il dato, senza il seme
      * @param       mixed       $data       il dato da scrivere
@@ -159,7 +165,13 @@
         switch( cacheEngine() ) {
 
             case 'memcache':
-                return memcacheWrite( $cf['memcache']['connection'], $key, $data, ( ( $ttl === null ) ? MEMCACHE_DEFAULT_TTL : $ttl ) );
+                if( memcacheWrite( $cf['memcache']['connection'], $key, $data, ( ( $ttl === null ) ? MEMCACHE_DEFAULT_TTL : $ttl ) ) ) {
+                    diskDelete( $key );
+                    return true;
+                }
+                memcacheDelete( $cf['memcache']['connection'], $key );
+                logger( 'scrittura memcache fallita per la chiave ' . $key . ', scrivo su disco', 'cache', LOG_WARNING );
+                return diskWrite( $key, $data, ( ( $ttl === null ) ? DISK_DEFAULT_TTL : $ttl ) );
 
             case 'apcu':
                 if( apcuWrite( $key, $data, ( ( $ttl === null ) ? APCU_DEFAULT_TTL : $ttl ) ) ) {
@@ -218,9 +230,81 @@
     }
 
     /**
+     * valore da scrivere in un lock preso con cacheAdd()
+     *
+     * Questa funzione restituisce il titolare del lock nella forma host:pid:timestamp, così chi trova il lock occupato
+     * può sapere con cacheLockOrphan() se il processo che l'ha preso è ancora vivo.
+     *
+     * @return      string                  il valore del lock
+     *
+     */
+    function cacheLockValue() {
+
+        return gethostname() . ':' . getmypid() . ':' . time();
+
+    }
+
+    /**
+     * toglie un lock il cui titolare è morto
+     *
+     * Questa funzione legge un lock scritto con cacheAdd() e cacheLockValue() e, se il processo che l'ha preso girava su
+     * questa macchina e non esiste più ( niente /proc/<pid> ), lo cancella: senza, un processo ucciso senza passare dalle
+     * shutdown function ( kill, crash del processo di Apache ) lascia il lock in piedi fino al suo TTL. Un lock scritto
+     * da un'altra macchina, o nel formato vecchio ( il solo timestamp ), non si tocca e resta fino al TTL.
+     *
+     * @param       string      $key        la chiave del lock, senza il seme
+     *
+     * @return      bool                    true se il lock era orfano ed è stato cancellato, false altrimenti
+     *
+     */
+    function cacheLockOrphan( $key ) {
+
+        $lock = cacheRead( $key );
+
+        if( is_string( $lock ) && preg_match( '/^(.+):([0-9]+):([0-9]+)$/', $lock, $titolare )
+            && $titolare[1] === gethostname()
+            && (int) $titolare[2] !== getmypid()
+            && is_dir( '/proc/self' )
+            && ! file_exists( '/proc/' . $titolare[2] )
+        ) {
+            logger( 'lock ' . $key . ' orfano ( ' . $lock . ', processo non più in vita ), lo tolgo', 'cache', LOG_WARNING );
+            return cacheDelete( $key );
+        }
+
+        return false;
+
+    }
+
+    /**
+     * toglie il lock della ricostruzione dei contenuti a fine richiesta, se è ancora mio
+     *
+     * Questa funzione si registra con register_shutdown_function() in _src/_config/_300.pages.php quando la richiesta
+     * prende CONTENTS_PAGES_LOCK: se la richiesta muore prima di _src/_config/_330.pages.php ( fatal, memoria esaurita,
+     * max_execution_time ) il lock resterebbe fino a CONTENTS_PAGES_LOCK_TTL secondi, con il sito in 503 per chi non ha
+     * la copia in cache. _330.pages.php azzera $cf['contents']['lock'] quando lo toglie, quindi qui si toglie solo se
+     * nessuno l'ha già fatto.
+     *
+     * @return      void
+     *
+     */
+    function cachePagesLockShutdown() {
+
+        global $cf;
+
+        if( ! empty( $cf['contents']['lock'] ) ) {
+            cacheDelete( CONTENTS_PAGES_LOCK );
+            $cf['contents']['lock'] = false;
+            $errore = error_get_last();
+            logger( 'ricostruzione dei contenuti interrotta prima della scrittura della cache, tolgo il lock' . ( ( $errore !== null ) ? ': ' . $errore['message'] . ' in ' . $errore['file'] . ':' . $errore['line'] : '' ), 'speed', LOG_ERR );
+        }
+
+    }
+
+    /**
      * cancella un dato dalla cache
      *
-     * Questa funzione cancella una chiave con il motore della richiesta corrente ( con il motore apcu anche dal disco ).
+     * Questa funzione cancella una chiave con il motore della richiesta corrente ( con i motori memcache e apcu anche dal
+     * disco, vedi cacheWrite() ).
      *
      * @param       string      $key        la chiave da cancellare, senza il seme
      *
@@ -233,7 +317,9 @@
 
         switch( cacheEngine() ) {
             case 'memcache':
-                return memcacheDelete( $cf['memcache']['connection'], $key );
+                $m = memcacheDelete( $cf['memcache']['connection'], $key );
+                $d = diskDelete( $key );
+                return $m || $d;
             case 'apcu':
                 $a = apcuDelete( $key );
                 $d = diskDelete( $key );
@@ -275,8 +361,8 @@
     /**
      * legge un dato dalla cache
      *
-     * Questa funzione legge una chiave con il motore della richiesta corrente; con il motore apcu, se la chiave non è
-     * nell'APCU la cerca su disco ( vedi cacheWrite() ).
+     * Questa funzione legge una chiave con il motore della richiesta corrente; con i motori memcache e apcu, se la chiave
+     * non è nel motore la cerca su disco ( vedi cacheWrite() ).
      *
      * @param       string      $key        la chiave da leggere, senza il seme
      *
@@ -289,7 +375,8 @@
 
         switch( cacheEngine() ) {
             case 'memcache':
-                return memcacheRead( $cf['memcache']['connection'], $key );
+                $r = memcacheRead( $cf['memcache']['connection'], $key );
+                return ( $r !== false ) ? $r : diskRead( $key );
             case 'apcu':
                 $r = apcuRead( $key );
                 return ( $r !== false ) ? $r : diskRead( $key );

@@ -239,8 +239,11 @@ Le regole che contano di più:
    **da quando** ), `[?]` sospesa, `[v]` fatta, `[x]` scartata. Le ultime due vivono nel `DONE.md`, `[=]`
    e `[?]` non contano nel carico. La voce comincia a colonna 1 con `- `, e dopo il marcatore porta i tre
    flag urgente/rilevante/impattante, `(!-!)`. Una scadenza vera va subito dopo i flag, `( scad: GG/MM/AAAA )`
-   indicativa o `( scad!: GG/MM/AAAA )` tassativa: chi la legge e cosa ne fa sta in `cinque-file.md`, *"La scadenza"*;
-6. **chiudere una voce sono tre gesti**: marcatore, trasloco nel `DONE.md` col perché, e — se il cliente
+   indicativa o `( scad!: GG/MM/AAAA )` tassativa: chi la legge e cosa ne fa sta in `cinque-file.md`, *"La scadenza"*.
+   Ogni voce ha la sua **definizione di fatto**: implicita se il testo dice già lo stato finale, altrimenti
+   una nota `-- fatto quando: …` sotto la voce ( `cinque-file.md`, *"Quando è fatta"* );
+6. **chiudere una voce sono tre gesti**: marcatore, trasloco nel `DONE.md` col perché e la riga
+   `-- READ: …` ( cosa è cambiato nel `READ.md`, o `niente da cambiare` ), e — se il cliente
    la vede o l'aspettava — la stessa riga nel `CHAT.md` in `### Da dirgli alla prossima occasione`, il
    giorno stesso;
 7. **una domanda per il cliente si scrive quando nasce**: nello stesso turno, nel `CHAT.md` in
@@ -258,6 +261,7 @@ Le regole che contano di più:
 
 La **pulizia** di un `TODO.md` ( voci già chiuse, doppioni, domande da fare ) ha una procedura sua:
 `.claude/skills/glisweb/riferimenti/pulizia-todo.md`, coi verdetti applicati da `bin/applica-triage.py`.
+La forma del `TODO.md` la controlla `bin/valida-todo.py`, che `bin/chiusura.py` lancia da solo.
 
 ## Documentazione: `READ.md`, `USER.md` e le quickstart
 
@@ -367,6 +371,10 @@ Due regole decise da Fabio il 24/11/2026:
 - **MariaDB: `SELECT 1 WHERE <condizione>` senza `FROM` dà errore 1064**, e un `empty()` sul risultato fallito lo
   legge come "nessuna riga", cioè "libero": il controllo passa in silenzio proprio quando dovrebbe fermare. Si
   scrive `SELECT 1 FROM DUAL WHERE <condizione>`.
+- **MariaDB 11 rifiuta un `CHECK` che usa le colonne di una foreign key con `ON UPDATE CASCADE`** ( errore 1901,
+  14/12/2026 ): su 10.3 passava, quindi una patch provata su una macchina vecchia si ferma sulla nuova. Il vincolo
+  lo garantiscono form, importatore e app, e il motivo si scrive nel commento della tabella nel `_010` ( come per
+  `barcode` ).
 
 ---
 
@@ -412,6 +420,7 @@ I file dei moduli vengono caricati dopo quelli base ad ogni passata di runlevel.
 | `_download.php` | download file |
 | `_upload.php` | upload file |
 | `_rest.php` | risposte REST |
+| `_mcp.php` | server MCP ( `/api/mcp` ), spento per default — `_usr/_docs/_read/185.mcp.md` |
 | `_cron.php` | esecuzione cron job |
 | `_job.php` | job in background |
 | `_user.php` | azioni account utente |
@@ -435,6 +444,11 @@ Per farli rileggere: `/task/memcache.clean` (vuole il privilegio `GESTIONE_CACHE
 il deploy ospita più siti — le chiavi sono seedate per sito e il default svuota solo quello corrente. Il task svuota anche APCu e disco, e
 prima di rispondere ricostruisce l'albero di ogni sito ( `/task/cache.rebuild` ): la prima richiesta lo trova pronto.
 Vale per tutto ciò che finisce nell'array delle pagine: `menu`, `auth.groups`, `template`, `macro`.
+
+L'albero si **censura e si ordina una volta sola**, in `_330.pages.php` prima di scriverlo in cache: dal 23/12/2026
+`_pages.php` lo stacca da `$ct` prima di `array2censored()` e `rksort()`, che a utensilerialughese ( 9.035 pagine ) costavano
+0,79 s su 1,59 a ogni richiesta. Quindi **niente dati sensibili nell'array delle pagine**: una chiave aggiunta a una pagina
+dopo la lettura della cache arriva ai template senza censura. La pagina corrente, `$ct['page']`, si censura sempre.
 
 ### Librerie (`_src/_lib/`)
 
@@ -519,6 +533,12 @@ quando `stackpath.bootstrapcdn.com` non rispondeva i siti su `_arianna` perdevan
 - **La copia locale perde il commento `sourceMappingURL`**: la source map non si copia, e il browser che la
   chiedesse in `var/cache/` prenderebbe un 403 dal `FilesMatch`. Quei 403 sui `.map` non danno punti al
   firewall ( `SECURITY_SOURCEMAP_PATHS` ).
+- **I CSS e JS locali dei tier `internal` e `template` si minificano** ( dal 02/12/2026, `matthiasmullie/minify`,
+  `_src/_lib/_minify.tools.php` ): in `TEST` e `PROD` si servono da `var/cache/min/`, in `DEV` no
+  ( `minify.profiles.<STATO>.attiva`, `_390.minify.php` ). La copia si rigenera da sola se l'originale è più
+  recente; se la libreria manca ( Composer non aggiornato ) la minificazione si spegne, se un file fallisce si
+  serve l'originale col log `speed`. Per generarle in anticipo: `_src/_sh/_files.minimize.sh`. ⚠ Un errore di
+  CSS o JS che c'è in produzione e non in sviluppo può venire da qui: si confronta con l'originale.
 
 ### Moduli (`_mod/` e `mod/`)
 

@@ -29,6 +29,9 @@
         if( ! empty( $vs['password']['s'] ) && empty( $vs['id_url']['s'] ) ) {
             if( empty( password_get_info( $vs['password']['s'] )['algo'] ) ) {
                 $vs['password']['s'] = passwordHash( $vs['password']['s'] );
+                // NOTA il cambio password annulla i badge emessi prima ( _src/_config/_210.auth.php )
+                $vs['timestamp_cambio_password']['s'] = time();
+                if( ! in_array( 'timestamp_cambio_password', $ks ) ) { $ks[] = 'timestamp_cambio_password'; }
             }
         } else {
             unset( $vs['password'] );

@@ -30,8 +30,18 @@
             return $p;
         }
 
+        // i moduli legacy non ci sono su ogni deploy ( glisdev non li ha ): senza i loro file il test non ha niente da controllare
+        protected function moduli( UnitTester $I ) {
+            foreach( array_keys( $this->schede ) as $file ) {
+                if( ! file_exists( DIR_MOD . $file ) ) {
+                    $I->markTestSkipped( 'il deploy non ha ' . $file );
+                }
+            }
+        }
+
         // le linguette dei media sono di roots e staff
         public function mediaAlloStaff( UnitTester $I ) {
+            $this->moduli( $I );
             foreach( $this->schede as $file => $scheda ) {
                 $p = $this->pagine( $file );
                 foreach( array( 'immagini', 'video', 'audio', 'file' ) as $linguetta ) {
@@ -45,6 +55,7 @@
 
         // metadati, macro e gruppi di pagine e notizie restano dei soli roots
         public function restoAiRoots( UnitTester $I ) {
+            $this->moduli( $I );
             $chiuse = array(
                 'pagine.form.metadati', 'pagine.form.macro', 'pagine.form.gruppi',
                 'notizie.form.metadati'

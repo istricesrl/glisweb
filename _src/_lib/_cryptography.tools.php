@@ -241,3 +241,43 @@
 
     }
 
+    /**
+     * questa funzione crea un token di reimpostazione della password
+     * 
+     * Questa funzione restituisce un token nella forma <scadenza>.<parte casuale>, dove la scadenza è un timestamp
+     * Unix e la parte casuale sono 64 cifre esadecimali da random_bytes(); il token va all'utente, mentre sul
+     * database si salva il valore restituito da passwordResetTokenStored().
+     * 
+     * @param       int         $durata     la validità del token in secondi
+     * 
+     * @return      string                  il token da mandare all'utente
+     * 
+     */
+    function passwordResetTokenCreate( $durata = 7200 ) {
+
+        return ( time() + (int) $durata ) . '.' . bin2hex( random_bytes( 32 ) );
+
+    }
+
+    /**
+     * questa funzione restituisce il valore da salvare o cercare sul database per un token di reimpostazione
+     * 
+     * Questa funzione restituisce <scadenza>.<hash SHA-256 della parte casuale>, così chi legge la tabella account
+     * non ottiene token utilizzabili; un token scaduto o di forma diversa da quella di passwordResetTokenCreate()
+     * restituisce NULL, che non corrisponde a nessun account.
+     * 
+     * @param       string      $tk         il token
+     * 
+     * @return      string|null             il valore per account.token, o NULL se il token non è valido
+     * 
+     */
+    function passwordResetTokenStored( $tk ) {
+
+        if( is_string( $tk ) && preg_match( '/^([0-9]{10})\.([a-f0-9]{64})$/', $tk, $parti ) === 1 && (int) $parti[1] >= time() ) {
+            return $parti[1] . '.' . hash( 'sha256', $parti[2] );
+        }
+
+        return NULL;
+
+    }
+

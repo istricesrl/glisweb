@@ -142,7 +142,7 @@
 
                         mysqlQuery(
                             $cf['mysql']['connection'],
-                            'UPDATE account SET password = ? WHERE id = ?',
+                            'UPDATE account SET password = ?, timestamp_cambio_password = unix_timestamp() WHERE id = ?',
                             array(
                                 array( 's' => passwordHash( $_REQUEST['__account__']['password1'] ) ),
                                 array( 's' => $_SESSION['account']['id'] )

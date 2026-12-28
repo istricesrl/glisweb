@@ -30,8 +30,8 @@
         // ID della pianificazione in oggetto
         $status['id'] = $_REQUEST['id'];
 
-        // verifico se la pianificazione esiste
-        if( ! empty( $_REQUEST['entita'] ) ) {
+        // verifico che l'entità sia una tabella con la colonna id_pianificazione
+        if( ! empty( $_REQUEST['entita'] ) && isFieldName( $_REQUEST['entita'] ) && isFieldPresent( $cf['memcache']['connection'], $cf['mysql']['connection'], $_REQUEST['entita'], 'id_pianificazione' ) ) {
 
             // entità su cui fare il match
             $status['entita'] = $_REQUEST['entita'];
@@ -45,7 +45,7 @@
         } else {
 
             // status
-            $status['err'][] = 'entita non passata';
+            $status['err'][] = 'entita non passata o non valida';
 
         }
 

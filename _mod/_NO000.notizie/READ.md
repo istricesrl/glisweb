@@ -55,7 +55,11 @@ Questa è la macro della scheda strumenti della view delle notizie.
 Questa è la macro della view delle notizie archiviate.
 
 ### /_mod/_NO000.notizie/_src/_inc/_macro/_contenuti.notizie.view.php
-Questa è la macro della view delle notizie.
+Questa è la macro della view delle notizie. Oltre a nome e categorie mostra l'inizio e la fine della prima pubblicazione
+( per `ordine` ), con *da sempre* e *per sempre* quando la data manca, e abilita i filtri per sito e per stato di
+pubblicazione; il filtro lavora sulla colonna `se_pubblicata` di `notizie_view`, vera se **almeno una** pubblicazione
+della notizia è in corso, quindi una notizia con più pubblicazioni può risultare pubblicata anche se le date mostrate
+sono quelle di una pubblicazione scaduta.
 
 ### /_mod/_NO000.notizie/_src/_inc/_macro/_contenuti.tipologie.notizie.form.php
 Questa è la macro della pagina di gestione delle tipologie delle notizie.
@@ -68,3 +72,11 @@ In questo file vengono definite le pagine relative ai contenuti del modulo notiz
 
 ### /_mod/_NO000.notizie/_src/_lib/_mysql.utils.add.php
 Questa è una libreria di funzioni aggiuntive per MySQL del modulo notizie.
+
+### /_mod/_NO000.notizie/_src/_tpl/_athena/inc/contenuti.notizie.view.filters.twig
+Questo è il blocco dei filtri della view delle notizie per il template athena: sito, stato di pubblicazione
+( tutte, pubblicate, non pubblicate ) e ricerca per parola chiave, sul modello di quello delle pagine.
+
+### /_mod/_NO000.notizie/_usr/_test/_tests/backend/notizieViewCest.php
+Questo è il test della view delle notizie: scrive una notizia con una pubblicazione in corso e una con la
+pubblicazione scaduta, e verifica che il filtro di pubblicazione le separi e che le colonne mostrino le date.

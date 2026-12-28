@@ -244,6 +244,83 @@
     }
 
     /**
+     * maschera password, secret e token prima di scriverli nel log
+     * 
+     * Questa funzione restituisce una copia dei dati in cui i valori delle chiavi che contengono credenziali sono
+     * sostituiti da ***, e tutto il resto è lasciato com'è: serve ai log che devono riportare richieste e risposte
+     * intere ( access, rest ) senza lasciarci password e token in chiaro. Sta qui e non in _rest.tools.php perché il
+     * log access viene scritto prima che le librerie siano caricate; restMaskSecrets() la richiama.
+     * 
+     * Una chiave contiene credenziali se nel nome ( senza distinzione fra maiuscole e minuscole, e dopo urldecode() )
+     * compare pass, pasw, pwd, secret, apikey o api_key, oppure se finisce per token, o se è pw o tk o finisce per _pw
+     * o _tk: quindi password, client_secret, access_token, refreshToken, login[password], certificato_pw e tk sì,
+     * token_type, expires_in e __tk_ok__ no.
+     * 
+     * La stessa regola la applica restMaskSecrets() in _src/_lib/_rest.tools.php al log rest: le due funzioni vanno
+     * tenute allineate ( la libreria non chiama questa perché è di tipo tools e deve stare in piedi da sola ).
+     * 
+     * I dati possono essere:
+     * 
+     * tipo                         | trattamento
+     * -----------------------------|--------------------------------------------------------------
+     * array                        | le chiavi vengono controllate ricorsivamente
+     * stringa                      | vengono riconosciute le coppie chiave/valore in JSON ( "chiave": valore ), in
+     *                              | query string o corpo urlencoded ( chiave=valore ) e in XML ( <chiave>valore</chiave> )
+     * qualsiasi altro valore       | restituito com'è
+     * 
+     * Un valore vuoto resta vuoto, perché nel debug sapere che una credenziale non è stata inviata è utile quanto
+     * saperne il valore.
+     * 
+     * @param       mixed       $data           i dati da mascherare
+     * 
+     * @return      mixed                       i dati con i valori delle credenziali sostituiti da ***
+     * 
+     */
+    function logMaskSecrets( $data ) {
+
+        // riconoscimento delle chiavi che contengono credenziali
+        $secret = function( $k ) {
+            $k = strtolower( urldecode( $k ) );
+            return preg_match( '/pass|pasw|pwd|secret|api_?key|token\]?$|(^|[_\[])(pw|tk)\]?$/', $k ) === 1;
+        };
+
+        // array
+        if( is_array( $data ) ) {
+            foreach( $data as $k => $v ) {
+                if( $secret( $k ) && ! is_array( $v ) && $v !== '' && $v !== NULL ) {
+                    $data[ $k ] = '***';
+                } else {
+                    $data[ $k ] = logMaskSecrets( $v );
+                }
+            }
+            return $data;
+        }
+
+        // altri valori che non sono stringhe
+        if( ! is_string( $data ) ) {
+            return $data;
+        }
+
+        // JSON: "chiave": "valore" oppure "chiave": valore non stringa
+        $data = preg_replace_callback( '/("([^"\\\\]*)"\s*:\s*)("(?:[^"\\\\]|\\\\.)*"|[^\s,}\]"]+)/', function( $m ) use ( $secret ) {
+            return ( $secret( $m[2] ) && $m[3] !== '""' && $m[3] !== 'null' ) ? $m[1] . '"***"' : $m[0];
+        }, $data );
+
+        // query string e corpo urlencoded: chiave=valore
+        $data = preg_replace_callback( '/(^|[?&])([^=&?\s]+)=([^&\s]*)/', function( $m ) use ( $secret ) {
+            return ( $secret( $m[2] ) && $m[3] !== '' ) ? $m[1] . $m[2] . '=***' : $m[0];
+        }, $data );
+
+        // XML: <chiave>valore</chiave>
+        $data = preg_replace_callback( '/<([A-Za-z_][\w.:-]*)(\s[^>]*)?>([^<]+)<\/\1>/', function( $m ) use ( $secret ) {
+            return ( $secret( $m[1] ) ) ? '<' . $m[1] . $m[2] . '>***</' . $m[1] . '>' : $m[0];
+        }, $data );
+
+        return $data;
+
+    }
+
+    /**
      * questa funzione verifica che un hash non sia presente nell'elenco delle password banali
      * 
      * Questa funzione viene utilizzata per verificare se una password è presente nell'elenco delle password banali.
@@ -1024,6 +1101,7 @@
     define( 'DIR_SRC_INC_CONTENTS'                      , DIR_BASE . '_src/_inc/_contents/' );
     define( 'DIR_SRC_INC_CONTROLLERS'                   , DIR_BASE . '_src/_inc/_controllers/' );
     define( 'DIR_SRC_INC_MACRO'                         , DIR_BASE . '_src/_inc/_macro/' );
+    define( 'DIR_SRC_INC_MCP'                           , DIR_BASE . '_src/_inc/_mcp/' );
     define( 'DIR_SRC_INC_PAGES'                         , DIR_BASE . '_src/_inc/_pages/' );
     define( 'DIR_SRC_JS'                                , DIR_BASE . '_src/_js/' );
     define( 'DIR_SRC_JS_LIB'                            , DIR_BASE . '_src/_js/_lib/' );
@@ -1046,7 +1124,9 @@
     define( 'DIR_USR_CONFIG_APACHE2'                    , DIR_BASE . '_usr/_config/_apache2/' );
     define( 'DIR_USR_CONFIG_GIT'                        , DIR_BASE . '_usr/_config/_git/' );
     define( 'DIR_USR_CONFIG_JSON'                       , DIR_BASE . '_usr/_config/_json/' );
-    define( 'DIR_USR_CONFIG_JSON_EXAMPLES'              , DIR_BASE . '_usr/_config/_json/_examples/' );
+    // DIR_USR_CONFIG_JSON_EXAMPLES spenta il 02/12/2026: nessuno la usava, e la linea latest non ha gli example.*.json,
+    // perché l'esempio di configurazione di un ramo sta nel docblock del runlevel che lo legge
+    // define( 'DIR_USR_CONFIG_JSON_EXAMPLES'              , DIR_BASE . '_usr/_config/_json/_examples/' );
     define( 'DIR_USR_CONFIG_JSON_TEMPLATES'             , DIR_BASE . '_usr/_config/_json/_templates/' );
     define( 'DIR_USR_DATABASE'                          , DIR_BASE . '_usr/_database/');
     define( 'DIR_USR_DATABASE_PATCH'                    , DIR_BASE . '_usr/_database/_patch/');
@@ -1286,7 +1366,7 @@
      */
 
     // registrazione dell'accesso al framework con PID di Apache
-    logger( 'PID: ' . getmypid() . ' da ' . $_SERVER['REMOTE_ADDR'] . ' ' . ( $_SERVER['REDIRECT_URL'] ?? $_SERVER['REQUEST_URI'] ) . ' -> ' . $_SERVER['REQUEST_URI'], 'access' );
+    logger( 'PID: ' . getmypid() . ' da ' . $_SERVER['REMOTE_ADDR'] . ' ' . logMaskSecrets( $_SERVER['REDIRECT_URL'] ?? $_SERVER['REQUEST_URI'] ) . ' -> ' . logMaskSecrets( $_SERVER['REQUEST_URI'] ), 'access' );
 
     /**
      * inizializzazione dell'array di configurazione principale
@@ -1648,6 +1728,27 @@
      * 
      * L'elenco dei moduli attivi si viene alla fine a trovare in $cf['mods']['active']['array'] e
      * a partire da questo array viene poi creato l'elenco statico $cf['mods']['active']['string']
+     * 
+     * struttura della configurazione
+     * ------------------------------
+     * chiave                                | dettagli
+     * --------------------------------------|----------------------------------------------------------------------
+     * mods.active.array                     | array dei nomi dei moduli attivi, senza underscore ( AN000.anagrafica );
+     *                                       | se c'è, sostituisce per intero la scansione della cartella mod/
+     *
+     * ad esempio in src/config.json:
+     *
+     * "mods": {
+     *     "active": {
+     *         "array": [ "AN000.anagrafica", "CT000.contatti" ]
+     *     }
+     * }
+     *
+     * NOTA la chiave si legge solo da $cx, cioè dai file di configurazione del deploy, prima che vengano letti quelli
+     * dei moduli: un mod/<modulo>/src/config.yaml non può attivare o spegnere moduli. Senza la chiave i moduli attivi
+     * sono le sottocartelle di mod/. La chiave string, la costante MODULI_ATTIVI e
+     * le costanti DIR_MOD_ATTIVI_* sono derivate dall'array e non si configurano; per sapere se un modulo è attivo si
+     * usa checkMod(). Un modulo attivo vuole comunque il suo schema nel database.
      * 
      */
 

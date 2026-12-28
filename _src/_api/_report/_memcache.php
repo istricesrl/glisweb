@@ -13,6 +13,9 @@
     // inclusione del framework
     require '../../_config.php';
 
+    // accesso riservato a chi ha il privilegio
+    checkTaskPrivilege( 'GESTIONE_CACHE' );
+
     // header
     header( 'Content-type: text/plain' );
 

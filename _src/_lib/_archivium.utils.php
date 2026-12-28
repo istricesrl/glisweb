@@ -25,14 +25,18 @@
      * in array associativo; nessuna funzione verifica che il profilo esista, per cui senza configurazione le chiamate
      * partono verso un URL incompleto e falliscono.
      *
+     * Ogni chiamata passa a restCall() il tempo massimo di risposta $cf['archivium']['timeout'] ( 30 secondi, vedi
+     * _src/_config/_560.archivium.php ) invece del default globale di 5 secondi ( REST_TIMEOUT ): le liste annuali
+     * di fatture superano i 180 KB e l'invio di una fattura e' un upload multipart, e una scrittura troncata dal
+     * timeout puo' essere gia' avvenuta lato remoto. Il tempo di connessione resta quello globale.
+     *
      * Sulle aziende va tenuta presente la distinzione fra i due identificativi: l'ID Archivium dell'azienda (il codice
      * assegnato da Archivium, salvato in anagrafica.codice_archivium) e l'ID dell'anagrafica nel database del framework.
      * Allo stesso modo documenti.codice_archivium conserva l'ID Archivium delle fatture e attivita.codice_archivium
      * quello delle notifiche. I parametri di ciascuna funzione dicono quale dei due si aspetta.
      *
-     * Le funzioni sono chiamate dai task e dai job del framework e del modulo 0400.documenti, ad esempio
-     * _src/_api/_task/_anagrafica.attivazione.archivium.php, _mod/_0400.documenti/_src/_api/_task/_fattura.invia.sdi.php,
-     * _mod/_0400.documenti/_src/_api/_job/_download.fe.passive.php e _mod/_0400.documenti/_src/_api/_job/_download.note.attive.php.
+     * Le funzioni sono pensate per essere chiamate dai task e dai job, come _src/_api/_task/_anagrafica.attivazione.archivium.php
+     * che registra un'anagrafica su Archivium con archiviumPostInsertAzienda().
      *
      * i parametri di ricerca delle liste
      * ----------------------------------
@@ -59,7 +63,6 @@
      * archiviumGetListaAziende()           | restituisce l'elenco delle aziende registrate su Archivium
      * archiviumGetDettagliAzienda()        | restituisce i dettagli di un'azienda registrata su Archivium
      * archiviumPostInsertAzienda()         | registra su Archivium un'anagrafica del database come nuova azienda
-     * archiviumPostAggiornamentoAzienda()  | aggiorna su Archivium i dati di un'azienda (non implementata)
      *
      * funzioni per le fatture elettroniche attive
      * -------------------------------------------
@@ -111,7 +114,7 @@
      * is_associative_array()               | _src/_lib/_array.tools.php
      * dieText()                            | _src/_lib/_output.tools.php
      * logWrite()                           | _src/_lib/_log.utils.php
-     * updateAnagraficaViewStatic()         | modulo anagrafica (_mod/_0010.anagrafica o _mod/_AN000.anagrafica)
+     * updateAnagraficaViewStatic()         | _mod/_AN000.anagrafica/_src/_lib/_mysql.utils.add.php
      *
      * changelog
      * =========
@@ -120,6 +123,7 @@
      * data             | autore               | descrizione
      * -----------------|----------------------|---------------------------------------------------------------
      * 2026-09-24       | Fabio Mosti          | documentazione
+     * 2026-12-02       | Fabio Mosti          | portata su latest, tolto lo stub archiviumPostAggiornamentoAzienda()
      *
      * licenza
      * =======
@@ -172,7 +176,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // eseguo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -237,7 +241,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // eseguo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -321,7 +325,7 @@
         // print_r( $d );
 
         // eseguo la chiamata
-        $r      = restCall( $u, METHOD_POST, $d, MIME_MULTIPART_FORM_DATA, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_POST, $d, MIME_MULTIPART_FORM_DATA, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -375,28 +379,6 @@
      */
 
     /**
-     * aggiorna su Archivium i dati di un'azienda (non implementata)
-     *
-     * Questa funzione è predisposta per inviare ad Archivium i dati aggiornati di un'azienda già registrata, ma il
-     * suo corpo è vuoto: non fa nessuna chiamata e restituisce sempre NULL.
-     *
-     * NOTA il parametro $id qui fa riferimento all'ID dell'azienda nel database
-     * mentre $idAzienda fa riferimento all'ID Archivium dell'azienda
-     *
-     * @todo implementare la funzione; l'endpoint e i campi dell'aggiornamento non si ricavano dal codice gemello
-     * ( archiviumPostInsertAzienda() usa Enterprises/insert, ma il verbo per l'aggiornamento non compare da nessuna
-     * parte ), quindi va scritta con la documentazione delle API Archivium alla mano ( 2026-09-24 )
-     *
-     * @param       int         $id         l'ID dell'anagrafica nel database
-     * @param       string      $idAzienda  l'ID Archivium dell'azienda
-     *
-     * @return      void
-     *
-     */
-    function archiviumPostAggiornamentoAzienda( $id, $idAzienda ) {
-    }
-
-    /**
      * FUNZIONI PER LE FATTURE ELETTRONICHE ATTIVE
      */
 
@@ -440,7 +422,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // aggiungo l'azienda a ogni elemento dell'array
         foreach( $l as &$e ) {
@@ -490,7 +472,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -550,7 +532,7 @@
         $d['file'] = curl_file_create( $xmlFattura, 'application/xml' );
 
         // eseguo la chiamata
-        $r      = restCall( $u, METHOD_POST, $d, MIME_MULTIPART_FORM_DATA, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_POST, $d, MIME_MULTIPART_FORM_DATA, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // print_r( $d );
@@ -632,7 +614,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // aggiungo l'azienda a ogni elemento dell'array
         foreach( $l as &$e ) {
@@ -681,7 +663,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -731,7 +713,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_XML, $s, array(), NULL, NULL, $error, NULL, NULL, $raw );
+        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_XML, $s, array(), NULL, NULL, $error, NULL, NULL, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );
@@ -966,10 +948,6 @@
             );
 
             // aggiornamento view statica
-            // mysqlQuery( $cf['mysql']['connection'], 'CALL anagrafica_view_static( ? )', array( array( 's' => $i['idFornitore'] ) ) );
-            // mysqlQuery( $cf['mysql']['connection'], 'REPLACE INTO anagrafica_view_static SELECT * FROM anagrafica_view WHERE id = ?', array( array( 's' => $i['idFornitore'] ) ) );
-            // mysqlQuery( $cf['mysql']['connection'], 'REPLACE INTO anagrafica_archiviati_view_static SELECT * FROM anagrafica_archiviati_view WHERE id = ?', array( array( 's' => $i['idFornitore'] ) ) );
-            // mysqlQuery( $cf['mysql']['connection'], 'REPLACE INTO anagrafica_attivi_view_static SELECT * FROM anagrafica_attivi_view WHERE id = ?', array( array( 's' => $i['idFornitore'] ) ) );
             updateAnagraficaViewStatic( $i['idFornitore'] );
 
             // pre elaborazione dati
@@ -1181,7 +1159,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $l      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // aggiungo l'azienda a ogni elemento dell'array
         foreach( $l as &$e ) {
@@ -1374,7 +1352,7 @@
         $u      = $cf['archivium']['profile']['url'] . $e;
 
         // effettuo la chiamata
-        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s );
+        $r      = restCall( $u, METHOD_GET, NULL, MIME_APPLICATION_JSON, MIME_APPLICATION_JSON, $s, array(), NULL, NULL, $error, NULL, CURLAUTH_BASIC, $raw, $resHeaders, $cf['archivium']['timeout'] );
 
         // debug
         // var_dump( $u );

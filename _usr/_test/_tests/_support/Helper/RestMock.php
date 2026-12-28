@@ -78,17 +78,18 @@
          * @param       mixed       $risposta       quello che il servizio risponde, restituito in JSON
          * @param       integer     $status         lo status HTTP
          * @param       string      $host           l'host a cui era diretta la chiamata, NULL per tutti
+         * @param       integer     $attesa         i secondi di attesa prima di rispondere, per provare i tempi massimi
          *
          * @return      void
          *
          */
-        public static function risposta( $metodo, $percorso, $risposta, $status = 200, $host = NULL ) {
+        public static function risposta( $metodo, $percorso, $risposta, $status = 200, $host = NULL, $attesa = 0 ) {
 
             $n = count( glob( self::cartella() . 'risposte/*.json' ) );
 
             file_put_contents(
                 self::cartella() . 'risposte/' . sprintf( '%04d', $n ) . '.json',
-                json_encode( array( 'metodo' => $metodo, 'host' => $host, 'percorso' => $percorso, 'status' => $status, 'risposta' => $risposta ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
+                json_encode( array( 'metodo' => $metodo, 'host' => $host, 'percorso' => $percorso, 'status' => $status, 'risposta' => $risposta, 'attesa' => $attesa ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
             );
 
             // l'interruttore scade dopo un'ora ( vedi _src/_config/_595.rest.php ), e un test che prepara risposte lo rinnova

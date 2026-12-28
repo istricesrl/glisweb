@@ -110,4 +110,54 @@
 
         }
 
+        // rest: un elenco senza pager si ferma a 300 righe, col pager se ne chiedono di meno
+        public function tettoRighe( BackendTester $I ) {
+
+            $jwt = $I->grabTestAccount( 'roots' )['jwt'];
+            $totale = (int) $I->grabFromDatabase( 'SELECT count( * ) FROM comuni' );
+
+            $status = $this->chiama( METHOD_GET, '/api/comuni', $jwt, $raw );
+            $I->assertEquals( 200, $status, 'GET api/comuni risponde ' . $status );
+            $I->assertCount( min( 300, $totale ), json_decode( $raw, true ), 'senza pager il tetto non e\' di 300 righe' );
+
+            $status = $this->chiama( METHOD_GET, '/api/comuni?__info__%5Bcomuni%5D%5B__pager__%5D%5Bpage%5D=0&__info__%5Bcomuni%5D%5B__pager__%5D%5Brows%5D=5', $jwt, $raw );
+            $I->assertEquals( 200, $status, 'GET api/comuni col pager risponde ' . $status );
+            $I->assertCount( min( 5, $totale ), json_decode( $raw, true ), 'il pager esplicito non e\' rispettato' );
+
+        }
+
+        // rest: campi, filtri, ordinamenti e pager della modalita' view accettano solo nomi di campo e numeri
+        public function nomiDiCampo( BackendTester $I ) {
+
+            $jwt = $I->grabTestAccount( 'roots' )['jwt'];
+            $base = '/api/comuni?' . http_build_query( array( '__info__' => array( 'comuni' => array( '__pager__' => array( 'page' => 0, 'rows' => 3 ) ) ) ) );
+
+            $status = $this->chiama( METHOD_GET, $base . '&' . http_build_query( array( '__info__' => array( 'comuni' => array( '__fields__' => 'id,nome' ) ) ) ), $jwt, $raw );
+            $I->assertEquals( 200, $status, 'GET con __fields__ risponde ' . $status );
+            $righe = json_decode( $raw, true );
+            $I->assertNotEmpty( $righe, 'GET con __fields__ non restituisce righe' );
+            $I->assertEquals( array( 'id', 'nome' ), array_keys( $righe[0] ), 'i campi chiesti non corrispondono' );
+
+            $status = $this->chiama( METHOD_GET, $base . '&' . http_build_query( array( '__info__' => array( 'comuni' => array( '__fields__' => 'id,1 AS x' ) ) ) ), $jwt, $raw );
+            $I->assertEquals( 200, $status, 'GET con un campo non valido risponde ' . $status );
+            $righe = json_decode( $raw, true );
+            $I->assertEquals( array( 'id' ), array_keys( $righe[0] ), 'un campo non valido entra nella SELECT' );
+
+            $altri = array(
+                '__sort__' => array( 'id' => 'DESC, nome' ),
+                '__group__' => array( 'id, nome' ),
+                '__filters__' => array( 'id = id OR 1' => array( 'EQ' => '1' ) )
+            );
+            foreach( $altri as $k => $v ) {
+                $status = $this->chiama( METHOD_GET, $base . '&' . http_build_query( array( '__info__' => array( 'comuni' => array( $k => $v ) ) ) ), $jwt, $raw );
+                $I->assertEquals( 200, $status, 'GET con ' . $k . ' non valido risponde ' . $status );
+                $I->assertCount( 3, json_decode( $raw, true ), $k . ' non valido non e\' stato ignorato' );
+            }
+
+            $status = $this->chiama( METHOD_GET, '/api/comuni?' . http_build_query( array( '__info__' => array( 'comuni' => array( '__pager__' => array( 'page' => '0', 'rows' => '2 x' ) ) ) ) ), $jwt, $raw );
+            $I->assertEquals( 200, $status, 'GET con un pager non numerico risponde ' . $status );
+            $I->assertCount( 2, json_decode( $raw, true ), 'il pager non e\' ridotto a un numero' );
+
+        }
+
     }

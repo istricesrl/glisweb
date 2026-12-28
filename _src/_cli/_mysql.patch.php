@@ -69,14 +69,15 @@
 
     // un database pieno senza patch, o anteriore al canone, non si aggiorna con le patch
     $files = mysqlPatchFiles( $docroot );
+    // le segnalazioni partono qui: il controllo vi aggiunge i buchi sotto il livello, la lettura il resto
     $reason = NULL;
-    if( ! mysqlPatchCheck( $cn, $level, mysqlPatchCurrentSchema( $docroot ), $files, $reason ) ) {
+    $warnings = array();
+    if( ! mysqlPatchCheck( $cn, $level, mysqlPatchCurrentSchema( $docroot ), $files, $reason, $warnings ) ) {
         echo '  ERRORE: ' . $reason . PHP_EOL;
         exit( 2 );
     }
 
     // lettura e applicazione
-    $warnings = array();
     $patches = mysqlPatchRead( $files, $level, $warnings );
     $error = array();
     $done = mysqlPatchApply( $cn, $patches, $error );
@@ -92,7 +93,7 @@
             ( count( $ids ) > 1 ) ? reset( $ids ) . ' .. ' . end( $ids ) : reset( $ids ) );
     }
 
-    // segnalazioni della lettura
+    // segnalazioni del controllo e della lettura
     foreach( $warnings as $w ) {
         echo '  ATTENZIONE: ' . $w . PHP_EOL;
     }

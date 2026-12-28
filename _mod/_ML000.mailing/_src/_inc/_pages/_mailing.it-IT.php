@@ -229,13 +229,12 @@
         arrayInsertBefore( 'anagrafica.archivio.mail.form.tools', $p['anagrafica.archivio.mail.form']['etc']['tabs'], 'anagrafica.archivio.mail.form.liste' );
     }
 
-    // disiscrizione dalla newsletter
+    // disiscrizione dalla newsletter: pubblica, senza auth, perché ci arriva dalla mail chi non ha un account
     $p['disiscrizione'] = array(
         'sitemap'           => false,
         'title'             => array( $l        => 'disiscrizione' ),
         'h1'                => array( $l        => 'disiscrizione' ),
         'parent'            => array( 'id'      => NULL ),
         'template'          => array( 'path'    => '_src/_tpl/_aurora/', 'schema' => 'disiscrizione.twig' ),
-        'macro'             => array( $m . '_src/_inc/_macro/_disiscrizione.php' ),
-        'auth'              => array( 'groups'  => array(   'roots', 'staff', 'guest' ) )
+        'macro'             => array( $m . '_src/_inc/_macro/_disiscrizione.php' )
     );

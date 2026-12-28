@@ -121,14 +121,16 @@
     }
 
     // preset di id_mastro_attivita_default
-    if( isset( $_REQUEST['__preset__']['todo']['id_progetto']  ) ){
-
-        $ct['etc']['id_mastro_attivita_default'] = mysqlSelectValue(
-            $cf['mysql']['connection'],
-            'SELECT id_mastro_attivita_default FROM progetti WHERE id = ?',
-            array( array( 's' => $_REQUEST['__preset__']['todo']['id_progetto'] ) )
-        );
-    }
+    // spento il 02/12/2026: progetti.id_mastro_attivita_default non è nel canone ( errore 1054 col preset di id_progetto ),
+    // e il campo "conto ore" che lo usava è già commentato in _templates/_athena/todo.form.html
+    // if( isset( $_REQUEST['__preset__']['todo']['id_progetto']  ) ){
+    //
+    //     $ct['etc']['id_mastro_attivita_default'] = mysqlSelectValue(
+    //         $cf['mysql']['connection'],
+    //         'SELECT id_mastro_attivita_default FROM progetti WHERE id = ?',
+    //         array( array( 's' => $_REQUEST['__preset__']['todo']['id_progetto'] ) )
+    //     );
+    // }
 
 	// macro di default
 	require DIR_SRC_INC_MACRO . '_default.form.php';

@@ -64,7 +64,7 @@
         $cf['contents']['cached'] = false;
 
         // il lock lo prende anche il refresh forzato, se è libero: chi trova la cache vecchia nel frattempo non ricostruisce
-        $cf['contents']['lock'] = cacheAdd( CONTENTS_PAGES_LOCK, time(), CONTENTS_PAGES_LOCK_TTL );
+        $cf['contents']['lock'] = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
 
         // log
         logger( 'la costante MEMCACHE_REFRESH è definita, forzo il refresh della cache', 'speed', LOG_INFO );
@@ -78,7 +78,12 @@
     ) {
 
         // provo a prendere il lock della ricostruzione
-        $preso = cacheAdd( CONTENTS_PAGES_LOCK, time(), CONTENTS_PAGES_LOCK_TTL );
+        $preso = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
+
+        // se il lock c'è ma chi l'ha preso è morto ( vedi cacheLockOrphan() ) lo tolgo e riprovo
+        if( ! $preso && cacheLockOrphan( CONTENTS_PAGES_LOCK ) ) {
+            $preso = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
+        }
 
         if( $preso || cacheRead( CONTENTS_PAGES_LOCK ) === false ) {
 
@@ -106,7 +111,7 @@
             do {
                 usleep( 250000 );
                 $cf['contents']['pages'] = cacheRead( CONTENTS_PAGES_KEY );
-            } while( $cf['contents']['pages'] === false && time() < $attesa && cacheRead( CONTENTS_PAGES_LOCK ) !== false );
+            } while( $cf['contents']['pages'] === false && time() < $attesa && ! cacheLockOrphan( CONTENTS_PAGES_LOCK ) && cacheRead( CONTENTS_PAGES_LOCK ) !== false );
 
             // rileggo il resto
             $cf['contents']['cached']               = cacheRead( CONTENTS_PAGES_CACHED );
@@ -123,11 +128,36 @@
                 || $cf['contents']['cached']    === false
             ) {
 
-                // l'altra ricostruzione non è finita in tempo, o è morta: ricostruisco da me
-                $cf['contents']['cached'] = false;
+                // l'altra ricostruzione non è finita in tempo, o è morta: ricostruisco da me, ma solo se il lock è libero e
+                // lo prendo io; fino al 2026-12-21 ricostruiva chiunque scadesse l'attesa, e su utensilerialughese, dove
+                // la ricostruzione dura più di CONTENTS_PAGES_LOCK_WAIT secondi, ne partivano cinque insieme
+                $preso = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
 
-                // log
-                logger( 'ricostruzione dei contenuti in un\'altra richiesta non conclusa in ' . CONTENTS_PAGES_LOCK_WAIT . ' secondi, la ricostruisco', 'speed', LOG_WARNING );
+                // se il lock c'è ma chi l'ha preso è morto lo tolgo e riprovo
+                if( ! $preso && cacheLockOrphan( CONTENTS_PAGES_LOCK ) ) {
+                    $preso = cacheAdd( CONTENTS_PAGES_LOCK, cacheLockValue(), CONTENTS_PAGES_LOCK_TTL );
+                }
+
+                if( $preso || cacheRead( CONTENTS_PAGES_LOCK ) === false ) {
+
+                    // ricostruisco da me
+                    $cf['contents']['cached'] = false;
+                    $cf['contents']['lock'] = $preso;
+
+                    // log
+                    logger( 'ricostruzione dei contenuti in un\'altra richiesta non conclusa in ' . CONTENTS_PAGES_LOCK_WAIT . ' secondi e lock libero, la ricostruisco', 'speed', LOG_WARNING );
+
+                } else {
+
+                    // log
+                    logger( 'ricostruzione dei contenuti in un\'altra richiesta ancora in corso dopo ' . CONTENTS_PAGES_LOCK_WAIT . ' secondi, rispondo 503', 'speed', LOG_WARNING );
+
+                    // l'altra ricostruzione è viva e senza albero non si può servire niente: il client riprova più tardi
+                    http_response_code( 503 );
+                    header( 'Retry-After: ' . CONTENTS_PAGES_LOCK_WAIT );
+                    die( 'sito in aggiornamento, riprovare fra qualche istante' );
+
+                }
 
             } else {
 
@@ -143,6 +173,34 @@
         // log
         logger( 'cache dei contenuti trovata ( ' . cacheEngine() . ' )', 'speed' );
 
+    }
+
+    // se la richiesta muore fra qui e _330.pages.php ( fatal, memoria esaurita, max_execution_time ) il lock resterebbe in
+    // piedi fino a CONTENTS_PAGES_LOCK_TTL secondi, con il sito in 503 per chi non ha la copia in cache: fino al 2026-12-21
+    // succedeva su utensilerialughese, dieci minuti a ogni ricostruzione morta; _330.pages.php azzera $cf['contents']['lock']
+    // quando lo toglie, quindi qui si toglie solo se nessuno l'ha fatto
+    if( ! empty( $cf['contents']['lock'] ) ) {
+        register_shutdown_function( 'cachePagesLockShutdown' );
+    }
+
+    /**
+     * connessione per la ricostruzione
+     * ================================
+     * Chi ricostruisce verifica la connessione al database prima delle query dei _310.pages.php dei moduli: chi ha
+     * aspettato il lock è rimasto fermo fino a CONTENTS_PAGES_LOCK_WAIT secondi senza fare query, quanto il wait_timeout
+     * di mysql03 ( 60 s ), e ricostruiva con la connessione caduta, prendendo gli errori 2006 per «nessuna pagina dal
+     * database» ( utensilerialughese, 21/12/2026 ). Gli errori delle query si raccolgono in $cf['contents']['errors'], e
+     * se ce n'è anche uno _330.pages.php non scrive la cache.
+     *
+     */
+
+    // errori della ricostruzione
+    $cf['contents']['errors'] = array();
+
+    // la connessione si verifica prima di usarla, come in _src/_api/_cron.php
+    if( $cf['contents']['cached'] === false && ! empty( $cf['mysql']['connection'] ) && ! mysqlPing( $cf['mysql']['connection'] ) ) {
+        logger( 'connessione MySQL caduta prima della ricostruzione dei contenuti, la ricreo', 'speed', LOG_WARNING );
+        require DIR_SRC_CONFIG . '_125.mysql.php';
     }
 
     /**

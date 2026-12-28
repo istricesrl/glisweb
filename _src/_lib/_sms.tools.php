@@ -1,25 +1,105 @@
 <?php
 
     /**
-     * libreria per l'invio di SMS
+     * libreria per l'accodamento degli SMS
      *
+     * Questa libreria contiene le funzioni che accodano gli SMS in uscita e quelle che convertono numeri ed elenchi di
+     * numeri fra le forme usate dalla coda, dai form e dai provider.
      *
+     * introduzione
+     * ============
+     * Come le mail, gli SMS non si inviano quasi mai direttamente: si accodano nella tabella sms_out con queueSms() o
+     * con queueSmsFromTemplate(), e il task _src/_api/_task/_sms.queue.send.php ( o il suo gemello del modulo SM000.sms )
+     * li preleva uno alla volta, li passa alla funzione del provider indicato dal server ( skebbySend() di
+     * _src/_lib/_skebby.tools.php, ehiwebSend() di _src/_lib/_ehiweb.tools.php ) e li sposta nella tabella sms_sent.
+     * Per questo una funzione smsSend() generica non esiste, e nemmeno una processSmsQueue(): la coda la elabora il task.
      *
+     * Mittente e destinatari viaggiano come array: il mittente nel formato 'nome' => 'numero', i destinatari come array i
+     * cui valori sono i numeri. Nella coda sono salvati serializzati, e le funzioni di conversione li trasformano in
+     * stringhe leggibili e viceversa per le schede del modulo SM000.sms; i numeri si normalizzano solo al momento
+     * dell'invio, con string2smsNumber().
      *
+     * costanti
+     * ========
+     * Questa libreria non definisce costanti.
      *
-     * @todo finire di documentare
+     * funzioni
+     * ========
+     * Le funzioni di questa libreria sono divise in gruppi in base al lavoro che svolgono; nei paragrafi successivi le
+     * analizzeremo nel dettaglio.
+     *
+     * funzioni di accodamento
+     * -----------------------
+     * Le funzioni in questo gruppo servono per inserire gli SMS nella coda di uscita.
+     *
+     * funzione                         | descrizione
+     * ---------------------------------|---------------------------------------------------------------
+     * queueSmsFromTemplate()           | accoda un SMS utilizzando un template
+     * queueSms()                       | accoda un SMS
+     *
+     * funzioni di conversione
+     * -----------------------
+     * Le funzioni in questo gruppo servono per normalizzare i numeri e per convertire gli elenchi di numeri fra la forma
+     * array e la forma stringa.
+     *
+     * funzione                         | descrizione
+     * ---------------------------------|---------------------------------------------------------------
+     * string2smsNumber()               | normalizza un numero di telefono per l'invio di un SMS
+     * array2smsString()                | converte un array di numeri in una stringa
+     * smsString2array()                | converte una stringa di numeri in un array
+     *
+     * dipendenze
+     * ==========
+     * Questa libreria ha alcune dipendenze che devono essere soddisfatte per funzionare correttamente. In particolare
+     * sono richieste le seguenti funzioni e classi:
+     *
+     * funzione                         | libreria di appartenenza
+     * ---------------------------------|---------------------------------------------------------------
+     * mysqlQuery()                     | _src/_lib/_mysql.tools.php
+     * logWrite()                       | _src/_lib/_log.utils.php
+     * Twig\Environment                 | twig/twig ( Composer )
+     *
+     * changelog
+     * =========
+     * Questa sezione riporta la storia delle modifiche più significative apportate alla libreria.
+     *
+     * data             | autore               | descrizione
+     * -----------------|----------------------|---------------------------------------------------------------
+     * 2026-12-02       | Fabio Mosti          | documentazione, portata su latest
+     *
+     * licenza
+     * =======
+     * Questa libreria fa parte del progetto GlisWeb (https://github.com/istricesrl/glisweb) ed è distribuita
+     * sotto licenza Open Source. Fare riferimento alla pagina GitHub del progetto per i dettagli.
      *
      * @file
      *
      */
 
-    // NOTA la funzione smsSend() non esiste perché va chiamata la funzione specifica per il provider usato (Skebby, Ehiweb, eccetera)
+    /**
+     * FUNZIONI DI ACCODAMENTO
+     */
 
     /**
+     * accoda un SMS utilizzando un template
      *
+     * Questa funzione prende la lingua $l del template $t, rende con Twig nome e numero del mittente e il testo usando
+     * le variabili $d, e accoda l'SMS con queueSms(). I template SMS li carica in $cf['sms']['tpl'] il runlevel
+     * _src/_config/_340.sms.php, da file e dal database: il tipo sta al primo livello ( $t['type'] ), e ogni lingua ha
+     * le chiavi from ( 'nome' => 'numero' ), testo ed eventualmente to. I destinatari sono $to, come array o come
+     * stringa di numeri separati da punto e virgola, più il to del template se è valorizzato; i numeri non si
+     * normalizzano, lo fa string2smsNumber() al momento dell'invio. L'unico tipo di template supportato è twig: con un
+     * tipo diverso la funzione scrive l'errore nel log sms e non accoda niente.
      *
-     * @todo finire di implementare
-     * @todo finire di documentare
+     * @param       object      $c                  la connessione al database
+     * @param       array       $t                  il template, con il tipo e le lingue
+     * @param       array       $d                  le variabili da passare a Twig
+     * @param       int         $timestamp_invio    il timestamp a partire dal quale l'SMS può essere inviato
+     * @param       mixed       $to                 i destinatari, come array di numeri o come stringa separata da ;
+     * @param       string      $l                  la lingua del template da usare ( default it-IT )
+     * @param       string      $server             la chiave del server SMS in $cf['sms']['servers'] ( default NULL, il server di default )
+     *
+     * @return      mixed                           l'ID dell'SMS in sms_out, false in caso di errore del database, NULL se il tipo di template non è supportato
      *
      */
     function queueSmsFromTemplate( $c, $t, $d, $timestamp_invio, $to, $l = 'it-IT', $server = NULL ) {
@@ -62,9 +142,9 @@
                 // NOTA senza template non ci sono né mittente né corpo da accodare
                 return NULL;
 
-		    break;
+            break;
 
-	    }
+        }
 
         // accodo l'SMS
         $id = queueSms(
@@ -76,9 +156,8 @@
             $server
         );
 
-
         // ritorno
-            return $id;
+        return $id;
 
     }
 
@@ -135,11 +214,13 @@
             )
         );
 
-	    return $id;
+        return $id;
 
     }
 
-    // NOTA la funzione processSmsQueue() non esiste in quanto l'elaborazione della coda viene fatta direttamente nel task
+    /**
+     * FUNZIONI DI CONVERSIONE
+     */
 
     /**
      * normalizza un numero di telefono per l'invio di un SMS

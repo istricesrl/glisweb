@@ -48,6 +48,55 @@
 <script>
 window.addEventListener('DOMContentLoaded', function() {
 
+{% if etc.select.immagini is defined %}
+    // popup di insertImage con la tendina delle immagini dell'archivio ( _IM000.immagini ):
+    // scelta un'immagine, il campo URL si compila e l'inserimento è quello standard di Trumbowyg 2.27.3
+    var archivioImmagini = {{ etc.select.immagini|json_encode|raw }};
+    var archivioRadice = {{ site.root|json_encode|raw }};
+
+    $.extend(true, $.trumbowyg, { plugins: { archivioImmagini: { init: function(t) {
+        t.addBtnDef('insertImage', { fn: function() {
+
+            t.saveRange();
+
+            var campi = {
+                archivio: {
+                    label: 'archivio',
+                    type: function(field, fieldId, prefix) {
+                        var opzioni = '<option value="">scegli un\'immagine dall\'archivio…</option>';
+                        $.each(archivioImmagini, function(i, img) {
+                            opzioni += $('<option>').val(archivioRadice + img.id).text(img.__label__).prop('outerHTML');
+                        });
+                        return '<div class="' + prefix + 'input-row"><div class="' + prefix + 'input-infos"><label for="' + fieldId + '"><span>archivio</span></label></div>' +
+                               '<div class="' + prefix + 'input-html"><select id="' + fieldId + '" name="archivio">' + opzioni + '</select></div></div>';
+                    }
+                },
+                url: { label: 'URL', required: true },
+                alt: { label: t.lang.description, value: t.getRangeText() }
+            };
+
+            var $modal = t.openModalInsert(t.lang.insertImage, campi, function(v) {
+                t.execCmd('insertImage', v.url, false, true);
+                var $img = $('img[src="' + v.url + '"]:not([alt])', t.$box);
+                $img.attr('alt', v.alt);
+                t.syncCode();
+                t.$c.trigger('tbwchange');
+                return true;
+            });
+
+            $modal.on('change', 'select[name="archivio"]', function() {
+                if ($(this).val()) {
+                    $(':input[name="url"]', $modal).val($(this).val());
+                    if (!$(':input[name="alt"]', $modal).val()) {
+                        $(':input[name="alt"]', $modal).val($('option:selected', this).text());
+                    }
+                }
+            });
+
+        } });
+    } } } });
+{% endif %}
+
     $('#contenuti_testo').trumbowyg({
         btns: [
             // ['viewHTML'],
@@ -66,7 +115,9 @@ window.addEventListener('DOMContentLoaded', function() {
         ],
         plugins: {
             table: {
-            }
+            }{% if etc.select.immagini is defined %},
+            archivioImmagini: {
+            }{% endif %}
         }
     });
 

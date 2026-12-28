@@ -8,24 +8,38 @@
     // echo '<pre>' . print_r( $_SESSION['carrello'], true ) . '</pre>';
 
     // recupero carrelli abbandonati
-    if( isset( $_REQUEST['rc'] ) && isset( $_REQUEST['ti'] ) ) {
+    // NOTA il link vale solo se la firma corrisponde ( carrelloFirmaRecupero(), con la chiave $cf['auth']['jwt']['key'] ),
+    // e riapre solo un carrello non ancora pagato; senza chiave il recupero e' spento
+    $recParametri = $cf['ecommerce']['recovery']['parameters'];
+    $recCarrello = NULL;
+    if( isset( $_REQUEST[ $recParametri['cart'] ] ) && isset( $_REQUEST[ $recParametri['timestamp'] ] ) && isset( $_REQUEST[ $recParametri['signature'] ] ) ) {
 
-        // die('recupero carrello');
+        $timestamp = intval( $_REQUEST[ $recParametri['timestamp'] ] );
 
-        $timestamp = intval( $_REQUEST['ti'] );
-        $checkout = intval( ( isset( $_REQUEST['tc'] ) ) ? $_REQUEST['tc'] : NULL );
-
-        $_SESSION['carrello'] = mysqlSelectRow(
-            $cf['mysql']['connection'],
-// OK            'SELECT * FROM carrelli WHERE id = ? AND timestamp_inserimento = ? AND ( timestamp_checkout IS NULL OR timestamp_checkout = ? ) AND timestamp_pagamento IS NULL',
-//            'SELECT * FROM carrelli WHERE id = ? AND timestamp_inserimento = ? AND ( timestamp_checkout IS NULL OR timestamp_checkout = ? )',
-            'SELECT * FROM carrelli WHERE id = ? AND timestamp_inserimento = ?',
-            array(
-                array( 's' => $_REQUEST['rc'] ) ,
-                array( 's' => $timestamp ),
-//                array( 's' => $checkout )
-            )
+        $recFirma = carrelloFirmaRecupero(
+            $_REQUEST[ $recParametri['cart'] ],
+            $timestamp,
+            ( isset( $cf['auth']['jwt']['key'] ) ) ? $cf['auth']['jwt']['key'] : NULL
         );
+
+        if( ! empty( $recFirma ) && is_string( $_REQUEST[ $recParametri['signature'] ] ) && hash_equals( $recFirma, $_REQUEST[ $recParametri['signature'] ] ) ) {
+
+            $recCarrello = mysqlSelectRow(
+                $cf['mysql']['connection'],
+                'SELECT * FROM carrelli WHERE id = ? AND timestamp_inserimento = ? AND timestamp_pagamento IS NULL',
+                array(
+                    array( 's' => $_REQUEST[ $recParametri['cart'] ] ),
+                    array( 's' => $timestamp )
+                )
+            );
+
+        }
+
+    }
+
+    if( ! empty( $recCarrello['id'] ) ) {
+
+        $_SESSION['carrello'] = $recCarrello;
 
         $metadati = mysqlQuery( $cf['mysql']['connection'],
             'SELECT * FROM metadati WHERE id_carrello = ?',
@@ -38,6 +52,7 @@
             $_SESSION['carrello']['metadati'][ $meta['nome'] ] = $meta['testo'];
         }
 
+        // il carrello riaperto torna modificabile
         $_SESSION['carrello']['timestamp_checkout'] = NULL;
 
         mysqlInsertRow(
@@ -64,8 +79,6 @@
         foreach( $articoli as $articolo ) {
             $_SESSION['carrello']['articoli'][ $articolo['id_articolo'].$articolo['destinatario_id_anagrafica'] ] = $articolo;
         }
-
-        // print_r( $_SESSION['carrello'] );
 
     }
 

@@ -103,6 +103,10 @@
 
 			$ct['etc']['recupero']['motivo'] = 'il carrello non ha un timestamp di inserimento';
 
+		} elseif( empty( $cf['auth']['jwt']['key'] ) ) {
+
+			$ct['etc']['recupero']['motivo'] = 'manca la chiave di firma dei link ( auth.jwt.secret )';
+
 		} elseif( empty( $pagina ) ) {
 
 			$ct['etc']['recupero']['motivo'] =
@@ -116,7 +120,8 @@
 				$pagina .
 				( ( strpos( $pagina, '?' ) === false ) ? '?' : '&' ) .
 				$cf['ecommerce']['recovery']['parameters']['cart'] . '=' . rawurlencode( $idCarrello ) . '&' .
-				$cf['ecommerce']['recovery']['parameters']['timestamp'] . '=' . rawurlencode( $ct['etc']['timestamp_inserimento'] );
+				$cf['ecommerce']['recovery']['parameters']['timestamp'] . '=' . rawurlencode( $ct['etc']['timestamp_inserimento'] ) . '&' .
+				$cf['ecommerce']['recovery']['parameters']['signature'] . '=' . carrelloFirmaRecupero( $idCarrello, $ct['etc']['timestamp_inserimento'], $cf['auth']['jwt']['key'] );
 
 		}
 

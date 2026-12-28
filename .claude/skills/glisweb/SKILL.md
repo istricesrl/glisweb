@@ -62,7 +62,7 @@ Leggila prima di dedurre alcunché dalle date dei file: le due numerazioni dicon
 - **`_etc/_current.release`** — `major.minor.bugfix`, gitflow dalla 2.0.1: tag `X.Y.z` su `master`, il livello patch
   con `_src/_sh/_gw.release.sh` dopo i test verdi, minori e maggiori a mano con la release branch;
 - **il framework si aggiorna solo in `dev/`** ( `_gw.upgrade.sh`, da `develop` o da `master` secondo
-  `update.branch.conf` ); `test/` e `stable/` lo ricevono con `_deploy.run.sh`, che applica le patch del DB
+  `update.branch.conf` ); `test/` e `prod/` lo ricevono con `_deploy.run.sh`, che applica le patch del DB
   della destinazione, controlla e torna indietro se qualcosa non va. Dettaglio: capitolo 211 del manuale;
 - **`_etc/_current.version`** — un timestamp (`20260908161248`). Lo scrive il git hook
   `.githooks/pre-commit` **a ogni commit sul repository di sviluppo del framework**, quindi si muove
@@ -123,7 +123,7 @@ Dal 04/11/2026 c'è anche il **`DOWNTIME.md`**, i periodi di down del sito: lo g
 di uptime e non si modifica mai a mano.
 
 ⚠ **La cartella del progetto contiene solo i file canonici** ( dal 26/10/2026 ): i sei qui sopra,
-quelli generati e le cartelle `dev/ stable/ test/ var/ backups/ disallineamenti/ .claude/`. Tutto
+quelli generati e le cartelle `dev/ prod/ test/ var/ backups/ disallineamenti/ .claude/`. Tutto
 il resto — dump, copie, analisi, allegati, script di una volta — va in **`var/AAAAMMGG-scopo/`**.
 L'elenco esatto lo tiene **`bin/cartella-progetto.py`**, e l'hook del server blocca i file nuovi
 fuori elenco. Un progetto che ha bisogno di altro lo scrive in `.claude/cartella-progetto.consentiti`.
@@ -144,17 +144,30 @@ accessi è incompleto. Regola di Fabio del 04/10/2026.
 caratteri ): **non si copia mai nel `READ.md` e non si consegna mai a nessuno come password** — il
 05/10/2026 un hash è stato mandato al cliente come password di root. Se la password in chiaro non è
 nel `READ.md`, **se ne genera una nuova** ( `password_hash()` di PHP ), si scrive l'hash in `shadow.json`
-di dev e stable ( copia del vecchio in `var/` prima ), e la password in chiaro va nel `READ.md`; come si usano per le prove è più sotto, in *Le prove sull'applicazione le fa Claude*.
+di dev e prod ( copia del vecchio in `var/` prima ), e la password in chiaro va nel `READ.md`; come si usano per le prove è più sotto, in *Le prove sull'applicazione le fa Claude*.
 ⚠ **TASSATIVO: chi cambia una password aggiorna il `READ.md` nello stesso turno**, nella sezione
 dell'accesso all'applicazione ( o in quella del servizio toccato: DB, SSH, Adminer ). Lo si fa **prima di
 qualunque altra cosa**, anche quando si tratta di una rotazione di sicurezza, e **per ogni installazione**
-se dev e stable divergono, scrivendo su quali vale. Poi si **prova il login** con la password appena
+se dev e prod divergono, scrivendo su quali vale. Poi si **prova il login** con la password appena
 scritta: se non entra, il `READ.md` è sbagliato. Regola di Fabio del 06/10/2026: il 04/10 la password di
 root di un dev è stata ruotata senza scriverla, e per due giorni nessuno è più potuto entrare nel proprio
 gestionale.
 
+⚠ **Una voce che ha bisogno di più di due righe di note ha la sua cartella**, `var/todo/AAAAMMGG-<id>/`
+con `proposta.md`, `compiti.md` e, se serve, `design.md` ( modelli in `templates/voce/` ). I passi si
+scrivono `1.1 [ ] testo` e **non contano nel burndown**; il nome della cartella è l'id della voce.
+Dettaglio in `riferimenti/cinque-file.md`, *"La cartella della voce"*.
+
+⚠ **Ogni voce ha la sua definizione di fatto** ( Fabio, 17/12/2026 ): implicita quando il testo dice
+già lo stato finale ( *"spostare la pagina x da z a k"* ), altrimenti esplicita in una nota
+`-- fatto quando: …` scritta da chi apre la voce. Il test: *chi legge solo la riga sa dire se è fatta
+senza chiedere?* Semplice non vuol dire poco urgente; l'implicita si legge alla lettera; si chiude solo
+quando la definizione è soddisfatta tutta. Dettaglio in `riferimenti/cinque-file.md`, *"Quando è fatta"*.
+
 ⚠ **Chiudere una voce sono tre gesti nello stesso turno**: marcatore `[v]` o `[x]`, trasloco nel
-`DONE.md` con com'è andata e perché, e — se il cliente la vede o l'aspettava — la stessa riga nel
+`DONE.md` con com'è andata e perché ( e **sempre** la riga `-- READ: §N aggiornato ( … )` oppure
+`-- READ: niente da cambiare`, col `READ.md` aggiornato prima di chiudere se il lavoro ha cambiato un
+fatto stabile ), e — se il cliente la vede o l'aspettava — la stessa riga nel
 `CHAT.md`, in `### Da dirgli alla prossima occasione`, **il giorno stesso**. Uno sviluppo finito e non
 comunicato, per il cliente, non è finito. ⚠ Se la voce porta il tag `[gh#N]`, c'è un **quarto gesto**:
 la issue GitHub si chiude **nello stesso turno** con `~/.claude/bin/issue-todo.py -C <deploy> --chiudi`,
@@ -176,6 +189,9 @@ quelle più vecchie di 7 giorni contro la posta e il `DONE.md`. Regola del 20/10
 todo", di fare il triage del TODO o di capire cosa è già chiuso, si legge **`riferimenti/pulizia-todo.md`**
 ( per "analizza le todo" o "come sono messe le todo?" basta la sua sezione sulla diagnosi, che non tocca il file )
 e si applicano i verdetti con **`bin/applica-triage.py`** ( prova a secco, poi `--applica` ), mai a mano.
+La forma del file la controlla **`bin/valida-todo.py`** ( marcatori, flag, `[=]` senza data, scadenze
+tassative passate, segreti, contenitori, definizioni di fatto mancanti, cartelle delle voci ), e
+`chiusura.py` lo lancia da solo.
 Nel dubbio la voce resta aperta; i doppioni si uniscono solo dopo averli confrontati uno a uno; una voce
 bloccata da una domanda non ancora mandata resta `[ ]` con la nota che rimanda al `CHAT.md`, e passa a
 `[=]` solo quando la domanda parte.
@@ -446,9 +462,11 @@ coi file che tengono il **nome originale** (e, se serve a distinguerli, il loro 
 ├── var/
 │   ├── 20260827-pulizia-composer/    <- copia di sicurezza prima di una modifica
 │   │   └── composer.json             <- nome originale, non composer.json.bak
-│   ├── 20260914-specifiche-listini/
-│   │   ├── listini.xlsx              <- l'allegato come è arrivato dal cliente
-│   │   └── analisi.md                <- l'analisi lunga a cui rimanda la voce del TODO
+│   ├── todo/                         <- le cartelle delle voci del TODO, una per voce
+│   │   └── 20261217-specifiche-listini/
+│   │       ├── listini.xlsx          <- l'allegato come è arrivato dal cliente
+│   │       ├── proposta.md           <- perché, cosa, cosa resta fuori
+│   │       └── compiti.md            <- i passi, 1.1 [ ] … ( vedi cinque-file.md )
 │   └── fatturazione-elettronica/     <- nome tematico, quando la cosa non ha una data
 └── dev/                              <- document root: qui dentro solo il sito
 ```
@@ -610,7 +628,7 @@ Claude**, e non chiude con "aprila tu dal browser".
   credenziali*; **2)** si prova il login **nell'ambiente che serve**: un account può entrare in DEV e non in
   PROD ( quelli di `account` stanno nel database di ciascun ambiente, solo quelli dello `shadow.json` sono
   uguali dappertutto se l'hash è lo stesso ); **3)** se non c'è o non entra, **lo si crea** — hash in
-  `shadow.json` di dev e stable come sopra, oppure una riga in `account` col gruppo giusto — e lo si
+  `shadow.json` di dev e prod come sopra, oppure una riga in `account` col gruppo giusto — e lo si
   **scrive subito nel `READ.md`**, con l'ambiente in cui vale. Solo dopo si chiude, e si chiude
   **dopo aver provato**: una verifica rinviata a Fabio "perché mancava l'account" è un lavoro lasciato a metà.
 
@@ -737,14 +755,14 @@ automatico si rincorrano.
 
 **⚠ L'aggiornamento automatico va solo sui `dev/`; produzione e test si aggiornano a mano ( Fabio,
 19/10/2026 ).** Il cron notturno e la ridistribuzione dopo un push ( il giro di riallineamento )
-aggiornano **soltanto** la cartella `dev/` dei deploy che hanno `update.branch.conf`. `stable/` ( la
+aggiornano **soltanto** la cartella `dev/` dei deploy che hanno `update.branch.conf`. `prod/` ( la
 produzione ) e gli stage di test **non si aggiornano mai da un automatismo**: niente cron, niente
 ciclo in uno script, niente "già che ci sono" durante un giro. Si aggiornano lanciando a mano lo script
-della loro cartella ( `/var/www/<deploy>/stable/_src/_sh/_gw.upgrade.sh <branch>` ), quando lo fa Fabio
+della loro cartella ( `/var/www/<deploy>/prod/_src/_sh/_gw.upgrade.sh <branch>` ), quando lo fa Fabio
 o quando lo autorizza lui **per quella volta**: un aggiornamento in produzione in orario di lavoro si
-vede, e il momento lo sceglie lui. Di conseguenza uno `stable/` con una versione più vecchia del `dev/`
+vede, e il momento lo sceglie lui. Di conseguenza uno `prod/` con una versione più vecchia del `dev/`
 è lo stato normale, non un'anomalia: nei controlli "a pari" vuol dire **`dev/` a pari con il branch**, e
-lo scarto di `stable/` si riferisce come informazione, non come cosa da chiudere.
+lo scarto di `prod/` si riferisce come informazione, non come cosa da chiudere.
 
 Il repository da cui si scarica è `glisweb`, a meno che `update.repository.conf`, accanto a
 `update.branch.conf`, non dica `glisdev` ( oppure il terzo argomento, che vince sul file: il secondo è
@@ -822,6 +840,13 @@ Quando un valore cambia da ambiente ad ambiente si mette sotto un ramo per ambie
 
 Le chiavi sono i valori delle costanti `DEVELOPEMENT` / `TESTING` / `PRODUCTION` (`'DEV'` / `'TEST'` /
 `'PROD'`, definite in `_src/_config/_000.debug.php`). Il ramo attivo si sceglie con `SITE_STATUS`.
+
+**⚠ La produzione ha sempre un database suo** ( Fabio, 21/12/2026 ). Il profilo `PROD` di `mysql` non punta mai
+al server di DEV/TEST: ha un server a parte ( di solito `produzione`, sul mysql di produzione ) con un database
+`<tld>_<cliente>_stable` — p.es. `com_trbitaly_crm_stable`, `com_csicasalecchio_stable`, `it_istricesrl_monzali_stable`.
+Quando si crea `prod/` ( il vecchio `stable/` ) o si aggiunge il profilo `PROD`, prima il capitano crea il database e
+il grant, poi il dump DEV → produzione, poi il server in `config.json` ( senza credenziali ) e nello `shadow.json` di
+`prod/`. Il 21/12/2026 utensilerialughese è arrivato allo switch con `PROD` sul database di staging.
 
 ### 4.2 La coppia di runlevel `N0` / `N5`
 
@@ -1015,8 +1040,8 @@ Le parole del gergo di glisweb che non si capiscono dal nome.
   deploy gira altrove, come crm.2si.it ) la skill la prende con un **link simbolico**
   `.claude/skills/glisweb -> /var/www/glisweb.istricesrl.it/dev/.claude/skills/glisweb`, non con una
   copia: il 26/10/2026 la copia fatta a mano il 23/09 in crm.2si.it era indietro di un mese, con la
-  regola sui disallineamenti rovesciata dal 12/10. Le copie in `stable/` restano indietro finché
-  stable non si aggiorna a mano, ed è voluto: seguono il framework che hanno accanto.
+  regola sui disallineamenti rovesciata dal 12/10. Le copie in `prod/` restano indietro finché
+  prod non si aggiorna a mano, ed è voluto: seguono il framework che hanno accanto.
 - La skill si può migliorare anche da un deploy cliente: `_gw.upgrade.sh` raccoglie `./.claude` fra i
   disallineamenti, e la modifica risale allo standard col giro di riallineamento. Prima e dopo l'Edit si
   controlla `stat` ( inode e `Links:` ), come per ogni file standard: in alcuni deploy il framework è

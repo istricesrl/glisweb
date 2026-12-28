@@ -71,7 +71,10 @@ sbagliata su ogni altro deploy oltre che inutile a chi studia il framework. Deci
 I **rimandi agli altri documenti** in fondo al menu sono a loro volta due sezioni —
 *documentazione progetto* e *documentazione framework* — col documento in cui ci si trova
 segnato: un elenco unico obbligava a dire nel titolo di ciascuno a quale dei due piani
-appartenesse.
+appartenesse. Sui deploy cliente, dove le pagine dello standard non si generano, la sezione
+*documentazione framework* resta e punta alla copia pubblica su `DOCS_FRAMEWORK_URL`
+( `https://glisweb.istricesrl.it/` ), che è anche l'indirizzo della nota in testa al manuale di
+progetto: fino al 22/12/2026 la nota rimandava a una sezione che lì non c'era.
 
 Le **quickstart hanno collocazione propria a ogni livello** — sorgente, output e URL — e non
 confluiscono nei manuali: il loro scopo è far partire, non coprire. I documenti sono la quickstart e

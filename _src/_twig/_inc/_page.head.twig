@@ -86,9 +86,9 @@
     <!-- nessun css interno trovato in page.css.internal -->
     {% endfor %}
 
-    {# CSS DEL TEMPLATE #}
+    {# CSS DEL TEMPLATE — la copia minificata ( var/cache/min/, _src/_api/_pages.php ) è già relativa alla radice del sito #}
     {% for m,s in page.css.template %}
-    {% for c in s %}<link rel="stylesheet" href="{{ site.root }}{{ page.template.path }}{{ c }}" media="{{ m }}">{% endfor %}
+    {% for c in s %}<link rel="stylesheet" href="{{ site.root }}{% if c starts with 'var/cache/min/' %}{{ c }}{% else %}{{ page.template.path }}{{ c }}{% endif %}" media="{{ m }}">{% endfor %}
     {% else %}
     <!-- nessun css del template trovato in page.css.template -->
     {% endfor %}

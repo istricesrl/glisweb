@@ -8,6 +8,8 @@
      * tolgano dai dati da scrivere; i controller si includono direttamente, cosi' il test gira anche dove i moduli
      * non sono attivi, e si saltano quelli che il deploy non ha ( la linea latest non ha _0010.anagrafica ); controlla infine che il bootstrap dei test si fermi, senza collegarsi a niente, se l'host
      * di produzione e' dato in GLISWEB_TEST_HOST, e che passi a DEV o TEST se lo ricava dalla cartella
+     * Controlla anche i token di reimpostazione della password: sul database ne finisce solo l'hash, e un token
+     * scaduto o di forma diversa non vale
      *
      */
 
@@ -48,6 +50,27 @@
                 $I->assertTrue( passwordVerify( $password, $vs['password']['s'] ), 'l\'hash non corrisponde alla password ( ' . implode( '+', $giro ) . ' )' );
 
             }
+
+        }
+
+        // token di reimpostazione: casuale, salvato come hash, nullo se scaduto o di forma diversa
+        public function tokenReimpostazione( UnitTester $I ) {
+
+            $tk = passwordResetTokenCreate();
+            $I->assertMatchesRegularExpression( '/^[0-9]{10}\.[a-f0-9]{64}$/', $tk );
+            $I->assertNotEquals( $tk, passwordResetTokenCreate(), 'due token uguali' );
+
+            $salvato = passwordResetTokenStored( $tk );
+            $I->assertNotEmpty( $salvato );
+            $I->assertNotEquals( $tk, $salvato, 'sul database finirebbe il token in chiaro' );
+            $I->assertEquals( $salvato, passwordResetTokenStored( $tk ) );
+            $I->assertLessThanOrEqual( 128, strlen( $salvato ), 'il valore non sta in account.token' );
+
+            $I->assertNull( passwordResetTokenStored( passwordResetTokenCreate( -10 ) ), 'un token scaduto vale ancora' );
+            $I->assertNull( passwordResetTokenStored( md5( microtime() ) ) );
+            $I->assertNotEquals( $salvato, passwordResetTokenStored( $salvato ), 'il valore salvato vale come token' );
+            $I->assertNull( passwordResetTokenStored( NULL ) );
+            $I->assertNull( passwordResetTokenStored( array( $tk ) ) );
 
         }
 

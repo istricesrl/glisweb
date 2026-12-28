@@ -6,6 +6,12 @@
     // debug
     // die( $_SESSION['account']['username'] );
 
+    // ogni livello parte vuoto: senza una selezione i livelli sotto non vengono letti, e i foreach non devono dare Notice
+    $stati = array();
+    $regioni = array();
+    $provincie = array();
+    $comuni = array();
+
     // ...
     if( ! empty( $_REQUEST['s'] ) ) {
 
@@ -141,9 +147,13 @@
 
     $tx   .= '<tr>';
 
+    // i parametri tornano nei link: possono mancare, e arrivano da fuori quindi si codificano
+    $qs = ( isset( $_REQUEST['s'] ) ) ? urlencode( $_REQUEST['s'] ) : '';
+    $qr = ( isset( $_REQUEST['r'] ) ) ? urlencode( $_REQUEST['r'] ) : '';
+
     $tx     .= '<td><a href="?">stato</a></td>';
-    $tx     .= '<td><a href="?s='.$_REQUEST['s'].'">regione</a></td>';
-    $tx     .= '<td><a href="?s='.$_REQUEST['s'].'&r='.$_REQUEST['r'].'">provincia</a></td>';
+    $tx     .= '<td><a href="?s='.$qs.'">regione</a></td>';
+    $tx     .= '<td><a href="?s='.$qs.'&r='.$qr.'">provincia</a></td>';
     $tx     .= '<td>comune</td>';
 
     $tx   .= '</tr>';

@@ -64,6 +64,8 @@
 
         if( ! empty( $dettagli['redirecturl'] ) ) {
             $result['redirecturl'] = $dettagli['redirecturl'];
+            // salvo il PaymentID, col quale il listener ritrova il carrello se la notifica non lo porta
+            mysqlQuery( $cf['mysql']['connection'], 'UPDATE carrelli SET ordine_pagamento = ? WHERE id = ?', array( array( 's' => $dettagli['response']['paymentid'] ), array( 's' => $idCarrello ) ) );
         } else {
             $result['errore'] = 'monetaweb non ha restituito un URL di pagamento';
             logWrite( 'monetaweb init cassa: nessun redirecturl per il carrello ' . $idCarrello, 'cassa', LOG_ERR );

@@ -76,7 +76,11 @@
 
             mysqlQuery( 
                 $cf['mysql']['connection'],
-                'UPDATE documenti_articoli SET id_missione = ' . $_REQUEST[ $ct['form']['table'] ]['id'] . ' WHERE id_documento = ' . $_REQUEST['__ordine__']
+                'UPDATE documenti_articoli SET id_missione = ? WHERE id_documento = ?',
+                array(
+                    array( 's' => $_REQUEST[ $ct['form']['table'] ]['id'] ),
+                    array( 's' => $_REQUEST['__ordine__'] )
+                )
             );
 
             mysqlQuery( 
@@ -109,7 +113,11 @@
 
             mysqlQuery( 
                 $cf['mysql']['connection'],
-                'UPDATE documenti_articoli SET id_missione = ' . $_REQUEST[ $ct['form']['table'] ]['id'] . ' WHERE id_documento = (SELECT id FROM documenti WHERE codice = "' . $_REQUEST['__codice_ordine__'] . '" LIMIT 1)'
+                'UPDATE documenti_articoli SET id_missione = ? WHERE id_documento = (SELECT id FROM documenti WHERE codice = ? LIMIT 1)',
+                array(
+                    array( 's' => $_REQUEST[ $ct['form']['table'] ]['id'] ),
+                    array( 's' => $_REQUEST['__codice_ordine__'] )
+                )
             );
 
             mysqlQuery( 

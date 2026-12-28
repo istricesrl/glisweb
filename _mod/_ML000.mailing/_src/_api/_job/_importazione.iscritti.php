@@ -7,6 +7,10 @@
      * liste ( categorie e liste separate da pipe ), crea o ritrova anagrafica e indirizzo, e iscrive l'indirizzo
      * alle liste, creandole se non esistono. Si avvia con `_importazione.iscritti.start.php`.
      *
+     * Se il workspace porta una `lista` ( per nome o per id, come nel job di MailChimp ) ogni indirizzo viene
+     * iscritto anche a quella, e la colonna liste diventa facoltativa: è l'importazione dagli strumenti della
+     * singola lista, dove la lista è quella aperta e chiederla di nuovo nel file sarebbe solo un'occasione di errore.
+     *
      * Rispetto a `_7000.mailing` indirizzo, lista e iscrizione si cercano prima di inserirli, quindi reimportare
      * lo stesso file non crea doppioni ( che poi ricevevano la newsletter due volte ), e la condizione sul codice
      * fiscale controlla che ci sia invece che manchi.
@@ -114,7 +118,7 @@
             $row = $arr[ $widx ];
 
             // controlli formali
-            if( ! isset( $row['liste'] ) || empty( $row['liste'] ) ) {
+            if( ( ! isset( $row['liste'] ) || empty( $row['liste'] ) ) && empty( $job['workspace']['lista'] ) ) {
 
                 // status
                 $job['workspace']['status']['error'][] = 'nome lista non settato per la riga ' . $job['corrente'];
@@ -201,29 +205,38 @@
                     )
                 );
 
+                // esplodo le liste per pipe
+                $liste = ( isset( $row['liste'] ) && ! empty( $row['liste'] ) ) ? explode( '|', $row['liste'] ) : array();
+
+                // aggiungo la lista indicata nel workspace
+                if( ! empty( $job['workspace']['lista'] ) ) {
+                    $liste[] = $job['workspace']['lista'];
+                }
+
                 // se sono presenti delle liste...
-                if( isset( $row['liste'] ) && ! empty( $row['liste'] ) ) {
+                if( ! empty( $liste ) ) {
 
-                    // esplodo le liste per pipe
-                    $liste = explode( '|', $row['liste'] );
-
-                    // per ogni categoria...
+                    // per ogni lista...
                     foreach( $liste as $lista ) {
 
                         // trovo l'ID della lista
-                        $idLista = mysqlInsertRow(
-                            $cf['mysql']['connection'],
-                            array(
-                                'id' => NULL,
-                                'nome' => $lista
-                            ),
-                            'liste',
-                            true,
-                            false,
-                            array(
-                                'nome'
-                            )
-                        );
+                        if( is_numeric( $lista ) ) {
+                            $idLista = $lista;
+                        } else {
+                            $idLista = mysqlInsertRow(
+                                $cf['mysql']['connection'],
+                                array(
+                                    'id' => NULL,
+                                    'nome' => $lista
+                                ),
+                                'liste',
+                                true,
+                                false,
+                                array(
+                                    'nome'
+                                )
+                            );
+                        }
 
                         // iscrivo la mail alla lista
                         $idIscrizione = mysqlInsertRow(

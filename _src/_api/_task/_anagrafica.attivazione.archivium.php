@@ -1,11 +1,16 @@
 <?php
 
     /**
+     * registra un'anagrafica del database come azienda su Archivium
      *
+     * Questo task chiama archiviumPostInsertAzienda() ( _src/_lib/_archivium.utils.php ) sull'anagrafica indicata dal
+     * parametro id, e restituisce in JSON quello che la funzione restituisce; il codice assegnato da Archivium finisce
+     * in anagrafica.codice_archivium. Servono il privilegio GESTIONE_ACCOUNT per eseguire il task e il privilegio
+     * INVIO_ANAGRAFICA_ARCHIVIUM per l'invio: senza il secondo, o senza id, il task non chiama Archivium e restituisce
+     * un array vuoto. Il profilo Archivium usato è quello dello stato corrente ( _src/_config/_560.archivium.php ).
      *
-     *
-     *
-     * @todo commentare
+     * Uso:
+     *   /task/anagrafica.attivazione.archivium?id=<id anagrafica>
      *
      * @file
      *

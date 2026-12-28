@@ -34,8 +34,9 @@
      * ----------------------------------------------
      * In questo sistema i due mastri su una riga di documenti_articoli NON sono un'intenzione:
      * sono un movimento gia' avvenuto. updateReportGiacenzaMagazzini() calcola carico e scarico
-     * sommando TUTTE le righe che hanno quei mastri, senza guardare tipologia, missione o
-     * genitore ( _mod/_0500.mastri/_src/_lib/_mysql.utils.add.php ). Scriverli su una riga "da
+     * sommando le righe che hanno quei mastri, senza guardare missione o genitore, escluse solo
+     * quelle degli impegni ( ordini, offerte, pro forma, dal 23/12/2026 )
+     * ( _mod/_0500.mastri/_src/_lib/_mysql.utils.add.php ). Scriverli su una riga "da
      * fare" sposterebbe la merce sulla carta nell'istante in cui si crea la missione: l'articolo
      * risulterebbe subito rifornito, non verrebbe piu' segnalato, e al prelievo vero si
      * muoverebbe una seconda volta. E' esattamente il motivo per cui le righe delle liste di

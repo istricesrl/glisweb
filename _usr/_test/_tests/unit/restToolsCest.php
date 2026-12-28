@@ -19,6 +19,10 @@ class restToolsCest
         $I->see('{"access_token":"***","token_type":"Bearer","expires_in":3600,"refreshToken":null}');
         $I->see('grant_type=password&username=mario&password=***&api_key=');
         $I->see('https://example.com/api?id=7&apikey=***');
+        $I->see('https://example.com/attestato?i=7&p=pagina&pasw=***&tk=***&dtk=resta');
+        $I->see('["user_pw"]=> string(3) "***"');
+        $I->see('["reset[tk]"]=> string(3) "***"');
+        $I->see('["type"]=> string(5) "resta"');
         $I->seeInSource('<login><user>mario</user><Password type="x">***</Password></login>');
     }
 

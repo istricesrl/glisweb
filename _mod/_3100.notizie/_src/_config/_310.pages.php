@@ -51,6 +51,11 @@
         logger('categorie notizie trovate: ' . print_r($pgs, true), 'notizie');
 
         // se ci sono pagine trovate le inserisco nell'array principale
+        // una query fallita non è un elenco vuoto: la cache non si scrive ( vedi _src/_config/_330.pages.php )
+        if( $pgs === false ) {
+            $cf['contents']['errors'][] = '_3100.notizie/_310.pages.php riga ' . __LINE__;
+        }
+
         if (is_array($pgs)) {
 
             // ciclo principale
@@ -107,12 +112,6 @@
 
                     // se è soltanto in anteprima la pagina è riservata al gruppo anteprima
                     aggiungiPubblicazione(
-                        $cf['contents']['pages'][$pid],
-                        $pg['id'],
-                        'id_categoria_notizie'
-                    );
-
-                    aggiungiContenuti(
                         $cf['contents']['pages'][$pid],
                         $pg['id'],
                         'id_categoria_notizie'
@@ -185,6 +184,11 @@
         logger('notizie trovate: ' . print_r($pgs, true), 'notizie');
 
         // se ci sono pagine trovate le inserisco nell'array principale
+        // una query fallita non è un elenco vuoto: la cache non si scrive ( vedi _src/_config/_330.pages.php )
+        if( $pgs === false ) {
+            $cf['contents']['errors'][] = '_3100.notizie/_310.pages.php riga ' . __LINE__;
+        }
+
         if (is_array($pgs)) {
 
             // ciclo principale
@@ -269,12 +273,6 @@
 
                         // se è soltanto in anteprima la pagina è riservata al gruppo anteprima
                         aggiungiPubblicazione(
-                            $cf['contents']['pages'][$pid],
-                            $pg['id'],
-                            'id_notizia'
-                        );
-
-                        aggiungiContenuti(
                             $cf['contents']['pages'][$pid],
                             $pg['id'],
                             'id_notizia'

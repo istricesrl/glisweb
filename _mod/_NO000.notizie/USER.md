@@ -16,6 +16,14 @@ Il modulo sta nell'area **contenuti**, alla voce **notizie**; sotto di lei c'è 
 Mostra una riga per notizia, in ordine alfabetico. Un clic su una riga apre la scheda, il più ne
 apre una nuova.
 
+Sopra l'elenco si può filtrare per **sito** e per **pubblicazione**: *pubblicate* sono le notizie
+che hanno almeno una pubblicazione in corso adesso, *non pubblicate* tutte le altre, comprese
+quelle con la pubblicazione scaduta o non ancora cominciata.
+
+Le colonne **inizio pubblicazione** e **fine pubblicazione** mostrano le date della prima
+pubblicazione della notizia; *da sempre* e *per sempre* vogliono dire che quella data non è
+impostata, e le due celle restano vuote se la notizia non ha nessuna pubblicazione.
+
 Le altre linguette sono **tipologie** ( i tipi di notizia, più sotto ), **archiviate** e
 **azioni**.
 

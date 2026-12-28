@@ -48,6 +48,11 @@ if( $cf['contents']['cached'] === false ) {
     timerCheck($cf['speed'], ' -> fine recupero categorie progetti dal database');
 
     // se ci sono pagine trovate le inserisco nell'array principale
+    // una query fallita non è un elenco vuoto: la cache non si scrive ( vedi _src/_config/_330.pages.php )
+    if( $pgs === false ) {
+        $cf['contents']['errors'][] = '_0900.progetti/_310.pages.php riga ' . __LINE__;
+    }
+
     if (is_array($pgs)) {
 
         // ciclo principale

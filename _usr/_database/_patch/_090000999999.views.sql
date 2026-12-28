@@ -30,6 +30,7 @@ CREATE OR REPLACE VIEW account_view AS                        --
 		account.username,                                     --
 		account.password,                                     --
 		account.se_attivo,                                    --
+		account.se_badge_login,                               --
 		account.token,                                        --
 		account.timestamp_login,                              --
 		account.timestamp_cambio_password,                    --
@@ -1374,6 +1375,36 @@ CREATE OR REPLACE VIEW `banner_zone_view` AS
 		) AS __label__
 	FROM banner_zone
 		LEFT JOIN banner ON banner.id = banner_zone.id_banner
+;
+
+-- | 090000002651
+
+-- barcode_view
+-- tipologia: tabella gestita
+CREATE OR REPLACE VIEW `barcode_view` AS
+	SELECT
+		barcode.id,
+		barcode.id_articolo,
+		concat_ws( ' ', prodotti.nome, articoli.nome ) AS articolo,
+		coalesce( barcode.id_prodotto, articoli.id_prodotto ) AS id_prodotto,
+		prodotti.nome AS prodotto,
+		barcode.barcode,
+		barcode.id_udm,
+		udm.sigla AS udm,
+		barcode.quantita,
+		barcode.note,
+		barcode.id_account_inserimento,
+		barcode.id_account_aggiornamento,
+		concat_ws(
+			' / ',
+			concat_ws( ' ', prodotti.nome, articoli.nome ),
+			barcode.barcode,
+			concat_ws( ' ', barcode.quantita, udm.sigla )
+		) AS __label__
+	FROM barcode
+		LEFT JOIN articoli ON articoli.id = barcode.id_articolo
+		LEFT JOIN prodotti ON prodotti.id = coalesce( barcode.id_prodotto, articoli.id_prodotto )
+		LEFT JOIN udm ON udm.id = barcode.id_udm
 ;
 
 -- | 090000002701
@@ -2957,6 +2988,7 @@ CREATE OR REPLACE VIEW `colli_view` AS
 		tipologie_colli_path( colli.id_tipologia ) AS tipologia,
 		colli.ordine,
 		colli.codice,
+		colli.sscc,
 		colli.nome,
 		colli.id_anagrafica,
 		a2.denominazione AS anagrafica,
@@ -3474,6 +3506,7 @@ CREATE OR REPLACE VIEW `file_view` AS
 		file.id_vano,
 		file.id_mailing,
 		file.id_documento,
+		file.id_documenti_articoli,
 		file.id_pagina,
 		file.id_categoria_prodotti,
 		file.id_marchio,
@@ -4185,6 +4218,7 @@ CREATE OR REPLACE VIEW `lotti_view` AS
 	SELECT
 		lotti.id,
 		lotti.codice,
+		lotti.dds,
 		lotti.nome,
 		lotti.id_articolo,
 		concat_ws(
@@ -5147,6 +5181,15 @@ CREATE OR REPLACE VIEW `notizie_view` AS
 		notizie.id_diritto_altri,
 		notizie.id_account_inserimento,
 		notizie.id_account_aggiornamento,
+		( SELECT pp.id_tipologia FROM pubblicazioni AS pp WHERE pp.id_notizia = notizie.id ORDER BY pp.ordine IS NULL, pp.ordine, pp.id LIMIT 1 ) AS id_tipologia_pubblicazione,
+		( SELECT pp.timestamp_inizio FROM pubblicazioni AS pp WHERE pp.id_notizia = notizie.id ORDER BY pp.ordine IS NULL, pp.ordine, pp.id LIMIT 1 ) AS timestamp_inizio_pubblicazione,
+		( SELECT pp.timestamp_fine FROM pubblicazioni AS pp WHERE pp.id_notizia = notizie.id ORDER BY pp.ordine IS NULL, pp.ordine, pp.id LIMIT 1 ) AS timestamp_fine_pubblicazione,
+		EXISTS(
+			SELECT pp.id FROM pubblicazioni AS pp
+			WHERE pp.id_notizia = notizie.id
+				AND ( pp.timestamp_inizio IS NULL OR pp.timestamp_inizio < unix_timestamp() )
+				AND ( pp.timestamp_fine IS NULL OR pp.timestamp_fine > unix_timestamp() )
+		) AS se_pubblicata,
 		notizie.nome AS __label__
 	FROM notizie
 		LEFT JOIN tipologie_notizie ON tipologie_notizie.id = notizie.id_tipologia

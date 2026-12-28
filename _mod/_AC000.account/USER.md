@@ -44,6 +44,7 @@ La linguetta *gestione* tiene i dati di accesso:
 | username | il nome con cui si entra; obbligatorio |
 | password | la password di accesso |
 | attivo | se non è spuntato l'account esiste ma **non entra** |
+| login da badge | se è spuntato l'account può entrare leggendo il QR del badge, che si stampa dalla scheda dell'anagrafica |
 
 Sotto i dati generali c'è il sotto-elenco dei **gruppi**: uno per riga, aggiunti col più e tolti col
 cestino. È l'appartenenza ai gruppi a decidere quali voci di menu e quali maschere l'utente vede.

@@ -149,6 +149,11 @@ motori di ricerca e i social descritti qui sopra, più due linguette per il corp
 | WYSIWYG | il corpo del testo nell'editor visuale, già impaginato |
 | azioni | le operazioni sul testo; lo standard prepara i gruppi ma non ci mette riquadri |
 
+Nell'editor visuale il pulsante **inserisci immagine** apre un riquadro con l'indirizzo dell'immagine e la sua
+descrizione. Se l'installazione ha l'archivio delle immagini, sopra l'indirizzo c'è anche una tendina con le
+immagini già caricate: scelta un'immagine, l'indirizzo si compila da solo ( e la descrizione, se è vuota, prende
+il nome dell'immagine ). Le immagini nuove si caricano prima nell'archivio.
+
 > **nota** — di norma i testi si modificano dalla scheda dell'oggetto a cui appartengono, dove si
 > vede il contesto. L'archivio è lo strumento per cercarli e per il lavoro di revisione.
 

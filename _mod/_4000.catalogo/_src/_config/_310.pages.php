@@ -51,6 +51,11 @@ if ($cf['contents']['cached'] === false) {
     timerCheck($cf['speed'], ' -> fine recupero categorie catalogo dal database');
 
     // se ci sono pagine trovate le inserisco nell'array principale
+    // una query fallita non è un elenco vuoto: la cache non si scrive ( vedi _src/_config/_330.pages.php )
+    if( $pgs === false ) {
+        $cf['contents']['errors'][] = '_4000.catalogo/_310.pages.php riga ' . __LINE__;
+    }
+
     if (is_array($pgs)) {
 
         // canonical

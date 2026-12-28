@@ -1,11 +1,10 @@
 <?php
 
     /**
+     * integrazione della configurazione di autenticazione e autorizzazione
      *
-     *
-     *
-     * TODO documentare
-     *
+     * Fonde la chiave auth della configurazione del progetto sui default di _200.auth.php, dove sono documentate le
+     * chiavi configurabili, e legge l'indice degli account da redis quando c'è.
      *
      */
 
@@ -24,6 +23,14 @@
     if( isset( $cx['auth'] ) ) {
         $cf['auth'] = array_replace_recursive( $cf['auth'], $cx['auth'] );
     }
+
+    // configurazione extra per sito
+    if( isset( $cf['site']['auth'] ) ) {
+        $cf['auth'] = array_replace_recursive( $cf['auth'], $cf['site']['auth'] );
+    }
+
+    // collegamento a $ct: solo il ramo password, il resto di auth ( account, segreti JWT ) non va ai template
+    $ct['auth']['password'] = &$cf['auth']['password'];
 
     /**
      * lettura dell'indice delle sessioni attive

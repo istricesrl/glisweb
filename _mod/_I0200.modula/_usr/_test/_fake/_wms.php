@@ -33,6 +33,10 @@
      * giacenza stessa; la riga e' C se i due coincidono, I se no.
      * POST /esecuzione         | solo del finto: { "hostinf": quantita', … }, la riga esce I con quell'evaso e la
      *                          | testata EXE, come sul WMS mentre l'operatore la lavora ( VER-1500000652, 26/11/2026 )
+     * POST /eliminazioni       | solo del finto: { "hostinf": quantita', … }, la riga esce D ( eliminata ) con
+     *                          | quell'evaso e la testata EXE: D e' finale anche senza COMPL ( 01/12/2026 )
+     * POST /movimento          | solo del finto: { "data": "Y-m-d H:i:s" } fissa RIG_DMOV1 di tutte le righe,
+     *                          | altrimenti e' l'ora della lettura
      * POST /reset              | solo del finto: cancella ordini, anagrafica, giacenze, evasioni e pacchetti
      *
      * Tutto tranne /token vuole Basic ( modula / fake ) oppure il Bearer emesso, altrimenti 401 come il WMS.
@@ -157,7 +161,7 @@
 
     // reset
     if( $metodo == 'POST' && $percorso == '/reset' ) {
-        $stato = array( 'ordini' => array(), 'articoli' => array(), 'giacenze' => array(), 'evasioni' => array(), 'esecuzione' => array(), 'pacchetti' => array(), 'token' => $stato['token'] );
+        $stato = array( 'ordini' => array(), 'articoli' => array(), 'giacenze' => array(), 'evasioni' => array(), 'esecuzione' => array(), 'eliminazioni' => array(), 'movimento' => NULL, 'pacchetti' => array(), 'token' => $stato['token'] );
         rispondi( 200 );
     }
 
@@ -172,6 +176,20 @@
     if( $metodo == 'POST' && $percorso == '/esecuzione' ) {
         $dati = json_decode( $corpo, true );
         $stato['esecuzione'] = ( is_array( $dati ) ) ? $dati : array();
+        rispondi( 200 );
+    }
+
+    // righe eliminate del finto, impostate dal test: RIG_HOSTINF => quantita' evasa prima dell'eliminazione
+    if( $metodo == 'POST' && $percorso == '/eliminazioni' ) {
+        $dati = json_decode( $corpo, true );
+        $stato['eliminazioni'] = ( is_array( $dati ) ) ? $dati : array();
+        rispondi( 200 );
+    }
+
+    // data del movimento del finto, impostata dal test: { "data": "Y-m-d H:i:s" }
+    if( $metodo == 'POST' && $percorso == '/movimento' ) {
+        $dati = json_decode( $corpo, true );
+        $stato['movimento'] = ( isset( $dati['data'] ) ) ? $dati['data'] : NULL;
         rispondi( 200 );
     }
 
@@ -376,6 +394,8 @@
                             $riga['RIG_QTAR'] = number_format( $richiesta, 3, ',', '' );
                             $evasa = ( isset( $riga['RIG_HOSTINF'], $stato['evasioni'][ $riga['RIG_HOSTINF'] ] ) ) ? (float) $stato['evasioni'][ $riga['RIG_HOSTINF'] ] : $richiesta;
                             $riga['RIG_STARIORD'] = ( $evasa != $richiesta ) ? 'I' : 'C';
+                        } elseif( isset( $riga['RIG_HOSTINF'], $stato['eliminazioni'][ $riga['RIG_HOSTINF'] ] ) ) {
+                            $testata = 'EXE'; $riga['RIG_STARIORD'] = 'D'; $evasa = min( $richiesta, (float) $stato['eliminazioni'][ $riga['RIG_HOSTINF'] ] );
                         } elseif( isset( $riga['RIG_HOSTINF'], $stato['esecuzione'][ $riga['RIG_HOSTINF'] ] ) ) {
                             $testata = 'EXE'; $riga['RIG_STARIORD'] = 'I'; $evasa = (float) $stato['esecuzione'][ $riga['RIG_HOSTINF'] ];
                         } elseif( $riga['RIG_ARTICOLO'] == 'ATTESA' ) {
@@ -394,7 +414,7 @@
                         }
                         $riga['RIG_QTAE'] = number_format( $evasa, 3, ',', '' );
                         $riga['RIG_EXE_OPERATORE'] = ( $evasa > 0 ) ? 'FINTO' : '';
-                        $riga['RIG_DMOV1'] = date( 'Y-m-d H:i:s' );
+                        $riga['RIG_DMOV1'] = ( ! empty( $stato['movimento'] ) ) ? $stato['movimento'] : date( 'Y-m-d H:i:s' );
                         $dati['EXP_ORDINI_RIGHE'][] = $riga;
                     }
                     unset( $riga );

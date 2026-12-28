@@ -77,6 +77,9 @@
         'fa' => 'fa-plus-circle'
     );
 
+    // colonne da non prelevare dal database: __consenso__ si calcola dopo la lettura
+    $ct['view']['extra']['cols'] = array( '__consenso__' );
+
     // macro di default
     require DIR_SRC_INC_MACRO . '_default/_default.view.php';
 

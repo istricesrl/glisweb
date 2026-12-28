@@ -59,7 +59,11 @@ le altre schede tools ( esportazioni, importazioni, elaborazioni, viste statiche
 _default.form.php.
 
 ### /_mod/_CO000.contenuti/_src/_inc/_macro/_contenuti.archivio.contenuti.form.wysiwyg.php
-Questa è la macro della scheda WYSIWYG della pagina di gestione contenuti.
+Questa è la macro della scheda WYSIWYG della pagina di gestione contenuti. L'editor è Trumbowyg; se è attivo
+_IM000.immagini prepara in `etc.select.immagini` l'elenco delle immagini dell'archivio ( `path` → nome ), che il
+template usa per arricchire il popup di inserimento immagine ( plugin `archivioImmagini`, che ridefinisce il
+pulsante `insertImage` ): scelta un'immagine dalla tendina, l'URL si compila con `site.root` + `path`. Test:
+`_usr/_test/_tests/backend/wysiwygArchivioImmaginiCest.php`.
 
 ### /_mod/_CO000.contenuti/_src/_inc/_macro/_contenuti.archivio.contenuti.view.php
 Questa è la macro della view dei contenuti.

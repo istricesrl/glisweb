@@ -39,6 +39,16 @@
   lo adotta ( step 1.3, caricato come il recupero dei carrelli abbandonati in _710.session.php ) e prosegue allo step 3,
   invece di cancellarlo e crearne uno nuovo; coi tocchi ripetuti dall'app i carrelli non si rincorrono più.
 
+  il recupero dei carrelli abbandonati
+  ====================================
+  La scheda del carrello nel back end e il riepilogo del carrello espongono un link che riapre il carrello sul sito che
+  l'ha generato: porta l'id del carrello, il suo timestamp di inserimento e una firma HMAC dei due ( parametri rc, ti
+  e rf, configurabili in $cf['ecommerce']['recovery']['parameters'] ), calcolata da carrelloFirmaRecupero() con la
+  chiave $cf['auth']['jwt']['key']. Il runlevel 710 ( _710.session.php ) riapre in sessione il carrello solo se la firma
+  corrisponde e se non è ancora stato pagato, e lo rende di nuovo modificabile azzerandone timestamp_checkout. Senza
+  auth.jwt.secret nello shadow il link non si compone e il recupero è spento. Test:
+  _usr/_test/_tests/frontend/carrelloRecuperoCest.php.
+
   il flusso di acquisto
   =====================
   Il caso più comune di flusso di acquisto è quello che prevede l'aggiunta di prodotti al carrello, la conferma dei dati, la chiusura del carrello;
@@ -140,6 +150,7 @@ if( carrelloForm.checkValidity() ) {
 
   [...] macro _mod/_4170.ecommerce/_src/_inc/_macro/_carrello.checkout.php
 
+  [...] chiude solo i carrelli con un metodo di pagamento offline disponibile ( action carrello.checkout ) e non ancora pagati
   [...] imposta la timestamp_checkout
   [...] chiama le macro di successo
   [...] scrive sul log del carrello
@@ -170,7 +181,9 @@ if( carrelloForm.checkValidity() ) {
   coupon delle righe ( *id_coupon*, *coupon_percentuale*, *coupon_valore* ) quando chi la manda non ha il privilegio GESTIONE_ECOMMERCE,
   e lo scrive nel log cart. I listini che il sito può scegliere apposta ( per esempio un selettore privati / aziende ) si elencano, per
   codice o id, in `$cf['ecommerce']['listini']['dal_sito']`. Il codice coupon del carrello ( *codice_coupon* ) resta aperto a tutti:
-  lo verifica verificaValiditaCoupon(). Fino al 2026-10-01 questi campi si accettavano da chiunque.
+  lo verifica verificaValiditaCoupon(). Fino al 2026-10-01 questi campi si accettavano da chiunque. L'id del coupon del carrello
+  ( *id_coupon* a livello di carrello ) invece si toglie sempre a chi non ha il privilegio: il coupon del carrello si applica solo
+  col codice, che la controller traduce in *coupon.id*. Fino al 2026-12-28 l'id si accettava dalla richiesta.
 
   Allo stesso modo si tolgono *id* e *session* del carrello, che decide la controller. *carrelli.session* è chiave unica e
   mysqlInsertRow() fa INSERT ... ON DUPLICATE KEY UPDATE: un carrello nuovo che nascesse con la session o l'id di un altro
@@ -195,6 +208,11 @@ if( carrelloForm.checkValidity() ) {
   invece del più conveniente, la query del listino di riferimento falliva sempre e il lordo aveva una copia sua del calcolo: netto e
   lordo potevano non corrispondere. Le correzioni vengono dal progetto berni; *qta_max* prima non si leggeva, e da allora una quantità
   oltre l'ultima fascia con *qta_max* torna al prezzo senza fascia.
+
+  La quantità di una riga è un numero intero di pezzi, come la colonna *carrelli_articoli.quantita*: lo step 5 della controller
+  riconduce la quantità richiesta all'intero inferiore ( e a zero se è negativa ) prima di calcolare il prezzo, e lo scrive nel log
+  cart; sotto il pezzo intero la riga non entra a carrello, o ne esce. Fino al 2026-12-28 il prezzo si calcolava sulla quantità
+  richiesta e il database la arrotondava, quindi prezzo e quantità della riga potevano non corrispondere.
 
   calcolo dei coupon
   ------------------
@@ -243,6 +261,9 @@ if( carrelloForm.checkValidity() ) {
   Nel caso di pagamenti online quali PayPal, Nexi, eccetera, la timestamp_checkout è valorizzata nei rispettivi listener collocati nella cartella
   _src/_api/ del modulo e-commerce e, per maggiore sicurezza, nelle macro di pagina _src/_inc/_macro/_carrello.esito.php;
   nel caso invece dei pagamenti offline, la valorizzazione della timestamp_checkout è effettuata nella macro di pagina _src/_inc/_macro/_carrello.checkout.php.
+  Dal 28/12/2026 quella macro legge dal database il metodo di pagamento del carrello e lo chiude solo se nel profilo il provider
+  è disponibile e ha come action la pagina carrello.checkout, e se il carrello non risulta già pagato; negli altri casi scrive un
+  warning nel log ecommerce e non chiama le controller post checkout. Un carrello da pagare online si chiude solo dal listener.
   Il motivo per cui nel caso dei pagamenti online la timestamp_checkout viene valorizzata nella macro di pagina oltre che nel listener è che può verificarsi
   un'apprezzabile latenza fra la chiusura dell'ordine, con relativo ritorno dell'utente al sito, e la chiamata in background al listener da parte del provider
   di pagamento. Per evitare che in questa finestra di tempo l'utente possa volontariamente o accidentalmente modificare il carrello, la timestamp_checkout
@@ -267,6 +288,15 @@ if( carrelloForm.checkValidity() ) {
 
   Il lavoro del framework relativamente a questa forma di pagamento si riassume quindi nella compilazione del form con i dati corretti (compito svolto
   dalla pagina di riepilogo del carrello), al suo invio a PayPal, e alla gestione delle informazioni di ritorno tramite l'API vista sopra.
+
+  Verifica delle notifiche ( dal 28/12/2026 ). Il listener legge solo i campi in POST e, prima di toccare il carrello, rimanda la notifica a
+  PayPal con cmd=_notify-validate: registra qualcosa solo se PayPal risponde VERIFIED. L'indirizzo della verifica lo ricava paypalUrlVerifica()
+  da action_url ( www.sandbox.paypal.com diventa ipnpb.sandbox.paypal.com, www.paypal.com diventa ipnpb.paypal.com ), oppure lo si indica in
+  ipn_url. Poi paypalControllaNotifica() ( _src/_lib/_ecommerce.tools.php ) controlla che il destinatario sia il conto configurato in
+  business e, per i pagamenti completati, che valuta ed importo tornino con importoOrdineCarrello(); una notifica per un carrello già pagato
+  riceve 200 e non scrive niente, così PayPal non la ritenta. Le notifiche rifiutate ricevono 403 e finiscono nel log paypal. Senza business
+  configurato il listener rifiuta ogni notifica: chi usa PayPal Payments Standard deve impostarlo in src/config.json. Il test è
+  _usr/_test/_tests/frontend/paypalListenerCest.php del modulo; durante i test il postback va al finto REST ( _src/_config/_590.rest.php ).
 
   pagamento tramite PayPal Advanced Checkout
   ------------------------------------------

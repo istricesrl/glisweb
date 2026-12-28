@@ -14,6 +14,9 @@
     // inclusione del framework
 	require '../../../../../_src/_config.php';
 
+    // accesso riservato a chi ha il privilegio
+    checkTaskPrivilege( 'GESTIONE_DOCUMENTI' );
+
     // impostazioni del timer
 	$t = 'report fatture passive';
 

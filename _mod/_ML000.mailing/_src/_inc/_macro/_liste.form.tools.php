@@ -3,7 +3,8 @@
     /**
      * strumenti della lista
      *
-     * La popolazione della lista a partire da una categoria di anagrafica, con `_lista.popola.categoria.php`.
+     * La popolazione della lista a partire da una categoria di anagrafica, con `_lista.popola.categoria.php`, e
+     * l'importazione di iscritti da CSV nella lista aperta, con `_importazione.iscritti.start.php`.
      *
      */
 
@@ -12,6 +13,9 @@
 
     // gruppi di controlli
     $ct['page']['contents']['metros'] = array(
+        '02.importazioni' => array(
+            'label' => 'importazioni'
+        ),
         '03.elaborazioni' => array(
             'label' => 'elaborazioni'
         )
@@ -24,6 +28,15 @@
         'fa' => 'fa-cog',
         'title' => 'popola lista da categoria anagrafica',
         'text' => 'inserisce in lista le e-mail dei contatti di una data categoria'
+    );
+
+    // importazione iscritti nella lista
+    $ct['page']['contents']['metro']['02.importazioni'][] = array(
+        'modal' => array( 'id' => 'importa_iscritti_lista', 'include' => 'inc/liste.form.tools.modal.import.twig' ),
+        'icon' => NULL,
+        'fa' => 'fa-upload',
+        'title' => 'importazione iscritti nella lista',
+        'text' => 'importa in questa lista gli iscritti da un file CSV'
     );
 
     // tendina categorie anagrafica

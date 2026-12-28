@@ -75,6 +75,9 @@
     foreach( glob( $cartella . 'risposte/*.json' ) as $f ) {
         $r = json_decode( file_get_contents( $f ), true );
         if( ( $r['metodo'] === '*' || $r['metodo'] === $metodo ) && ( empty( $r['host'] ) || $r['host'] === $host ) && preg_match( $r['percorso'], $percorso ) ) {
+            if( ! empty( $r['attesa'] ) ) {
+                sleep( $r['attesa'] );
+            }
             http_response_code( $r['status'] );
             echo json_encode( $r['risposta'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
             exit;
