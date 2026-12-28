@@ -61,6 +61,22 @@
 
         }
 
+        // nello standard gli users non leggono via REST né i coupon né la corrispondenza né gli atti: i coupon
+        // del carrello si applicano per codice, e corrispondenza e atti hanno il filtro per riga solo per lo staff
+        public function standardUsersSenzaLettura( UnitTester $I ) {
+
+            $cf = array( 'auth' => array() );
+
+            include DIR_BASE . '_src/_config/_250.auth.php';
+
+            foreach( array( 'coupon', 'corrispondenza', 'atti' ) as $t ) {
+                foreach( $cf['auth']['permissions'][ $t ] as $k => $g ) {
+                    $I->assertNotContains( 'users', $g, 'gli users hanno ' . $k . ' su ' . $t );
+                }
+            }
+
+        }
+
         /**
          * include _255.auth.php con un $cf e un $cx costruiti apposta
          *

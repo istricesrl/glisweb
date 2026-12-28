@@ -538,8 +538,7 @@
         ),
         'coupon' => array(
             CONTROL_FULL => array('roots'),
-            CONTROL_FILTERED => array('staff'),
-            METHOD_GET => array('users')
+            CONTROL_FILTERED => array('staff')
         ),
         'coupon_categorie_prodotti' => array(
                 CONTROL_FULL => array('roots'),
@@ -563,13 +562,11 @@
         ),
         'corrispondenza' => array(
             CONTROL_FULL => array( 'roots' ),
-            CONTROL_FILTERED => array( 'staff' ),
-            METHOD_GET => array( 'users' )
+            CONTROL_FILTERED => array( 'staff' )
         ),
         'atti' => array(
             CONTROL_FULL => array( 'roots' ),
-            CONTROL_FILTERED => array( 'staff' ),
-            METHOD_GET => array( 'users' )
+            CONTROL_FILTERED => array( 'staff' )
         ),
         'pesi' => array(
             CONTROL_FULL => array( 'roots' ),
