@@ -254,9 +254,17 @@
             $I->submitForm( '#form-login', array( '__pwreset__[email]' => self::MAIL ) );
             $I->see( 'abbiamo inviato una mail' );
 
-            $tk = $I->grabFromDatabase( 'SELECT token FROM account WHERE id = ?', array( $account['id'] ) );
-            $I->assertNotEmpty( $tk, 'la richiesta non ha messo il token sull\'account' );
-            $I->assertGreaterThan( 0, (int) $I->grabFromDatabase( 'SELECT count(*) FROM mail_out WHERE destinatari LIKE ?', array( '%' . self::MAIL . '%' ) ), 'nessuna mail in coda' );
+            $salvato = $I->grabFromDatabase( 'SELECT token FROM account WHERE id = ?', array( $account['id'] ) );
+            $I->assertNotEmpty( $salvato, 'la richiesta non ha messo il token sull\'account' );
+            $corpo = $I->grabFromDatabase( 'SELECT corpo FROM mail_out WHERE destinatari LIKE ? ORDER BY id DESC LIMIT 1', array( '%' . self::MAIL . '%' ) );
+            $I->assertNotEmpty( $corpo, 'nessuna mail in coda' );
+
+            // il token arriva con la mail; sul database ce n'e' solo l'hash, che come token non vale
+            $I->assertEquals( 1, preg_match( '/[?&]tk=([0-9]{10}\.[a-f0-9]{64})/', $corpo, $m ), 'la mail non contiene il token' );
+            $tk = $m[1];
+            $I->assertNotEquals( $tk, $salvato, 'sul database c\'e\' il token in chiaro' );
+            $I->amOnPageId( 'password.reset', array( 'tk' => $salvato ) );
+            $I->see( 'il token non è valido' );
 
             // il token apre il campo della nuova password; si rimette la stessa, cosi' l'account resta usabile
             $I->amOnPageId( 'password.reset', array( 'tk' => $tk ) );

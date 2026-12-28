@@ -34,8 +34,8 @@
         // se è tutto ok, invio la mail
         if( ! empty( $account ) ) {
 
-            // creo il token
-            $tk = md5( $account['id'] . $_REQUEST['__pwreset__']['email'] . rand( 0, rand( 10000, 99999 ) ) . microtime() );
+            // creo il token: all'utente va il token, sul database passwordResetTokenStored() ( _cryptography.tools.php )
+            $tk = passwordResetTokenCreate();
 
             // se non è settata una pagina di ritorno, la imposto a default
             $pg = ( isset( $_REQUEST['pg'] ) ) ? $_REQUEST['pg'] : 'password.reset';
@@ -47,7 +47,7 @@
             mysqlQuery(
                 $cf['mysql']['connection'],
                 'UPDATE account SET token = ? WHERE id = ?',
-                array( array( 's' => $tk ), array( 's' => $account['id'] ) )
+                array( array( 's' => passwordResetTokenStored( $tk ) ), array( 's' => $account['id'] ) )
             );
 
             // invio la mail con il link e il token
@@ -89,7 +89,7 @@
         $account = mysqlSelectRow(
             $cf['mysql']['connection'],
             'SELECT account.* FROM account WHERE account.token = ?',
-            array( array( 's' => $_REQUEST['tk'] ) )
+            array( array( 's' => passwordResetTokenStored( $_REQUEST['tk'] ) ) )
         );
 
         // se il token è valido
@@ -117,7 +117,7 @@
         $account = mysqlSelectRow(
             $cf['mysql']['connection'],
             'SELECT account.* FROM account WHERE account.token = ?',
-            array( array( 's' => $_REQUEST['tk'] ) )
+            array( array( 's' => passwordResetTokenStored( $_REQUEST['tk'] ) ) )
         );
 
         // se il token è valido
