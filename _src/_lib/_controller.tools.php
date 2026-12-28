@@ -91,6 +91,7 @@
      * checkModalitaVisualizzazione()   | verifica se la richiesta va trattata in modalità view
      * checkModalitaModifica()          | verifica se la richiesta può essere trattata in modalità modifica
      * isFieldNumeric()                 | verifica se un campo di una tabella è di tipo numerico
+     * isFieldName()                    | verifica che una stringa sia un nome di campo
      *
      * dipendenze
      * ==========
@@ -252,6 +253,13 @@
          */
 
         // log
+        // il nome della tabella entra nella query: se non è un nome valido ci si ferma
+        if( ! isFieldName( $t ) ) {
+            logWrite( 'nome di tabella non valido per la controller', 'controller', LOG_ERR );
+            $i['__status__'] = 400;
+            return $i['__status__'];
+        }
+
         logWrite("avvio controller per $t/$a", 'controller');
 
         // timer
@@ -328,7 +336,11 @@
             } elseif (strtolower($k)    == '__method__') {              //
                 $a = strtoupper($v);                                    // impostazione esplicita del method del form
             } elseif (strtolower($k)    == '__table__') {               //
-                $t = $v;                                                // impostazione esplicita della tabella del form
+                if( isFieldName( $v ) ) {                               // impostazione esplicita della tabella del form
+                    $t = $v;                                            // ( solo se è un nome valido )
+                } else {
+                    logWrite( "nome di tabella non valido ignorato per $t/$a", 'controller', LOG_WARNING );
+                }
             } elseif (strtolower($k)    == '__reset__') {               //
                 $r = string2boolean($v);                                // richiesta esplicita di svuotare $_REQUEST[ $t ]
             } elseif (strtolower($k)    == '__view_mode__') {           // obsoleto (vedi sotto)
@@ -359,8 +371,12 @@
                     }
                 }
 
-                $vs[$k] = array( 's' => $v );                           // array dei valori per il bind dei parametri
-                $ks[] = $k;                                             // array delle chiavi per la costruzione della query
+                if( isFieldName( $k ) ) {                               // il nome del campo entra nella query
+                    $vs[$k] = array( 's' => $v );                       // array dei valori per il bind dei parametri
+                    $ks[] = $k;                                         // array delle chiavi per la costruzione della query
+                } else {
+                    logWrite( "campo non valido ignorato per $t/$a", 'controller', LOG_WARNING );
+                }
 
             }
         }
@@ -491,6 +507,43 @@
                 // scompongo i campi nel caso siano passati come lista
                 if( isset($i['__fields__']) && ! is_array($i['__fields__']) ) {
                     $i['__fields__'] = explode( ',', $i['__fields__'] );
+                }
+
+                // i nomi di campi, filtri, raggruppamenti e ordinamenti entrano nella query: si tengono solo quelli validi
+                if( isset( $i['__fields__'] ) ) {
+                    $i['__fields__'] = array_values( array_filter( array_map( 'trim', array_filter( (array) $i['__fields__'], 'is_string' ) ), 'isFieldName' ) );
+                    if( empty( $i['__fields__'] ) ) {
+                        unset( $i['__fields__'] );
+                    }
+                }
+                foreach( array( '__filters__', '__restrict__' ) as $ik ) {
+                    if( isset( $i[ $ik ] ) && is_array( $i[ $ik ] ) ) {
+                        foreach( $i[ $ik ] as $fc => $sn ) {
+                            $fcs = explode( '|', (string) $fc );
+                            if( ! is_array( $sn ) || count( array_filter( $fcs, 'isFieldName' ) ) !== count( $fcs ) ) {
+                                logWrite( "filtro non valido ignorato per $t/$a", 'controller', LOG_WARNING );
+                                unset( $i[ $ik ][ $fc ] );
+                            }
+                        }
+                    }
+                }
+                if( isset( $i['__group__'] ) ) {
+                    $i['__group__'] = array_values( array_filter( (array) $i['__group__'], 'isFieldName' ) );
+                }
+                if( isset( $i['__sort__'] ) ) {
+                    $srt = array();
+                    foreach( (array) $i['__sort__'] as $sk => $sv ) {
+                        if( isFieldName( $sk ) && is_scalar( $sv ) && in_array( strtoupper( (string) $sv ), array( '', 'ASC', 'DESC' ), true ) ) {
+                            $srt[ $sk ] = strtoupper( (string) $sv );
+                        } else {
+                            logWrite( "ordinamento non valido ignorato per $t/$a", 'controller', LOG_WARNING );
+                        }
+                    }
+                    $i['__sort__'] = $srt;
+                }
+                if( isset( $i['__pager__']['page'] ) && isset( $i['__pager__']['rows'] ) ) {
+                    $i['__pager__']['page'] = max( 0, (int) $i['__pager__']['page'] );
+                    $i['__pager__']['rows'] = max( 0, (int) $i['__pager__']['rows'] );
                 }
 
                 // campi da selezionare dalla vista
@@ -1712,6 +1765,27 @@
         );
 
         return ( intval( $n ) > 0 );
+
+    }
+
+    /**
+     * verifica che una stringa sia un nome di campo
+     *
+     * I nomi di tabelle e campi che la controller() riceve dalla richiesta ( le chiavi del blocco dati, __table__ e, in
+     * modalità view, __fields__, le chiavi di __filters__ e __restrict__, __group__ e __sort__ ) non si possono passare
+     * come parametri della query, quindi se ne accetta solo la forma dei nomi dello schema: lettere, cifre e underscore,
+     * eventualmente preceduti dal nome di una tabella e da un punto. Non verifica che il campo esista, per quello c'è
+     * isFieldPresent().
+     *
+     * @param       mixed       $field  il nome da verificare
+     *
+     * @return      bool                true se è un nome di campo, false altrimenti
+     *
+     */
+    function isFieldName( $field ) {
+
+        return ( is_string( $field ) || is_int( $field ) )
+            && preg_match( '/^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)?$/', (string) $field ) === 1;
 
     }
 

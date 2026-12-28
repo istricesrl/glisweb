@@ -210,7 +210,7 @@
                 WHERE documenti_articoli.id_articolo = ? 
                 AND coalesce( radici.se_ordine, radici.se_offerta, radici.se_pro_forma, 0 ) = 0
                 AND documenti_articoli.id_mastro_destinazione = ? '.((!empty($idMatricola))?'
-                AND documenti_articoli.id_matricola = '.$idMatricola:NULL).' 
+                AND documenti_articoli.id_matricola = '.(int) $idMatricola:NULL).' 
                 GROUP BY documenti_articoli.id_articolo, documenti_articoli.id_matricola',
                 array(
                     array( 's' => $idArticolo ),
@@ -233,7 +233,7 @@
                 WHERE documenti_articoli.id_articolo = ? 
                 AND coalesce( radici.se_ordine, radici.se_offerta, radici.se_pro_forma, 0 ) = 0
                 AND documenti_articoli.id_mastro_provenienza = ? '.((!empty($idMatricola))?'
-                AND documenti_articoli.id_matricola = '.$idMatricola:NULL).' 
+                AND documenti_articoli.id_matricola = '.(int) $idMatricola:NULL).' 
                 GROUP BY documenti_articoli.id_articolo, documenti_articoli.id_matricola',
                 array(
                     array( 's' => $idArticolo ),
