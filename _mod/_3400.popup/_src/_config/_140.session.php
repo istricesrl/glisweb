@@ -26,5 +26,10 @@
 		if( !isset( $_SESSION['popup']['chiusi'] ) ){
 			$_SESSION['popup']['chiusi'] = array();
 		}
-	    $_SESSION['popup']['chiusi'] = array_replace_recursive( unserialize( $_COOKIE['popup'] ), $_SESSION['popup']['chiusi'] );
+	    // il cookie arriva dal client: senza allowed_classes unserialize() istanzierebbe oggetti scelti da chi lo scrive
+	    // ( object injection ); stessa forma del cookie della privacy in _065.privacy.php, e un cookie illeggibile vale vuoto
+	    $chiusi = unserialize( $_COOKIE['popup'], array( 'allowed_classes' => false ) );
+	    if( is_array( $chiusi ) ) {
+		$_SESSION['popup']['chiusi'] = array_replace_recursive( $chiusi, $_SESSION['popup']['chiusi'] );
+	    }
 	}
