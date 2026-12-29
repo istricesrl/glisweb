@@ -20,6 +20,7 @@
         // pulizia prima del test
         public function _before( BackendTester $I ) {
 
+            $this->saltaSenzaModulo( $I );
             $this->saltaSenzaGenitore( $I );
             $this->pulizia( $I );
 
@@ -29,6 +30,17 @@
         public function _after( BackendTester $I ) {
 
             $this->pulizia( $I );
+
+        }
+
+        // le API stanno in _mod/_F030.pagamenti/, e con il modulo spento rispondono 404
+        protected function saltaSenzaModulo( BackendTester $I ) {
+
+            global $cf;
+
+            if( ! in_array( 'F030.pagamenti', $cf['mods']['active']['array'], true ) ) {
+                $I->markTestSkipped( 'modulo F030.pagamenti non attivo' );
+            }
 
         }
 

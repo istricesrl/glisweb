@@ -107,6 +107,43 @@
 
         }
 
+        // _config.php: i file di un modulo non attivo rispondono 404, quelli di un modulo attivo no; il modulo spento
+        // si cerca fra quelli presenti in _mod/ e non attivi, perche' l'elenco cambia da deploy a deploy
+        public function moduliNonAttiviNonSiEseguono( FrontendTester $I ) {
+
+            global $cf;
+
+            $spento = NULL;
+            $acceso = NULL;
+
+            foreach( (array) glob( DIR_MOD . '_*/_src/_api/_print/_*.php' ) as $f ) {
+                $modulo = substr( basename( dirname( dirname( dirname( dirname( $f ) ) ) ) ), 1 );
+                if( ! in_array( $modulo, $cf['mods']['active']['array'], true ) ) {
+                    $spento = '/print/' . $modulo . '/' . substr( basename( $f, '.php' ), 1 );
+                    break;
+                }
+            }
+
+            foreach( (array) glob( DIR_MOD . '_*/_src/_api/_*.php' ) as $f ) {
+                $modulo = substr( basename( dirname( dirname( dirname( $f ) ) ) ), 1 );
+                if( in_array( $modulo, $cf['mods']['active']['array'], true ) ) {
+                    $acceso = '/api/' . $modulo . '/' . substr( basename( $f, '.php' ), 1 );
+                    break;
+                }
+            }
+
+            if( $spento === NULL ) {
+                $I->markTestSkipped( 'nessun modulo spento con una stampa in questo deploy' );
+            }
+
+            $I->assertEquals( 404, $this->scarica( $spento, $raw ), 'il percorso ' . $spento . ' di un modulo non attivo non risponde 404' );
+
+            if( $acceso !== NULL ) {
+                $I->assertNotEquals( 404, $this->scarica( $acceso, $raw ), 'il percorso ' . $acceso . ' di un modulo attivo risponde 404' );
+            }
+
+        }
+
         // S-006 _download.php: la via del mailing non serve le cartelle interne, e il rifiuto non scrive in attivita
         public function cartelleInterneVietateMailing( FrontendTester $I ) {
 

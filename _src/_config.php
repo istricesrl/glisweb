@@ -1778,6 +1778,21 @@
     // collego $ct
     $ct['mods']                                         = &$cf['mods'];
 
+    // un file di un modulo non attivo non si esegue: le regole del .htaccess per api/, task/, report/, status/
+    // e print/ guardano solo se il file esiste, e un deploy che attiva i moduli con mods.active.array ha in _mod/
+    // anche quelli spenti; CRON_RUNNING e INCLUDE_SUBDIR non c'entrano, perche' lo script eseguito e' _cron.php
+    if( isset( $_SERVER['SCRIPT_FILENAME'] ) ) {
+        $_script = realpath( $_SERVER['SCRIPT_FILENAME'] );
+        $_mod = realpath( DIR_MOD );
+        if( $_script !== false && $_mod !== false && strpos( $_script, $_mod . '/_' ) === 0 ) {
+            $_modulo = strtok( substr( $_script, strlen( $_mod ) + 2 ), '/' );
+            if( ! in_array( $_modulo, $cf['mods']['active']['array'], true ) ) {
+                http_response_code( 404 );
+                die();
+            }
+        }
+    }
+
     // timer
     timerCheck( $cf['speed'], 'fine scansione dei moduli attivi' );
 
