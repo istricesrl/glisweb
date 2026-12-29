@@ -6,7 +6,8 @@
      * verifica _src/_api/_upload.php: il nome del file che non deve poter uscire dalla cartella di destinazione
      * ( S-001 ), la cartella di destinazione che non deve poter uscire dalle due consentite con i '..' ( S-002 ),
      * l'upload anonimo, che senza il privilegio giusto deve essere respinto ( S-003 ), e i nomi di file che il
-     * server web eseguirebbe o leggerebbe come configurazione ( S-004 )
+     * server web eseguirebbe o leggerebbe come configurazione ( S-004 ); verifica anche _src/_api/_download.php, che serve
+     * i documenti HTML e SVG di var/contenuti/ in sandbox e con nosniff ( S-005 )
      *
      * le richieste partono da restCall(), anonime o col JWT dell'account test-users: S-002 e S-004 vanno provati
      * da autenticati, perche' da anonimi il rifiuto arriva prima e il test non proverebbe niente; il caricamento
@@ -118,6 +119,44 @@
                 $I->assertEmpty( $fuori, 'il nome file ' . $nome . ' ha scritto fuori da tmp/: ' . implode( ', ', $fuori ) );
 
                 $this->pulisci();
+
+            }
+
+        }
+
+        // S-005 contenuti: un documento HTML o SVG in var/contenuti/ si serve in sandbox e senza indovinare il tipo
+        public function contenutiAttiviInSandbox( FrontendTester $I ) {
+
+            global $cf;
+
+            $casi = array(
+                'html' => '<!DOCTYPE html><html><body><p>prova</p></body></html>',
+                'svg' => '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>',
+                'txt' => 'contenuto',
+            );
+
+            foreach( $casi as $estensione => $contenuto ) {
+
+                $nome = \Helper\Glisweb::RECORD_PREFIX . uniqid() . '.' . $estensione;
+                file_put_contents( DIR_BASE . 'var/contenuti/' . $nome, $contenuto );
+
+                $ch = curl_init( rtrim( $cf['site']['url'], '/' ) . '/var/contenuti/' . $nome );
+                curl_setopt_array( $ch, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_NOBODY => false ) );
+                $risposta = (string) curl_exec( $ch );
+                $status = (int) curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+                $dimensione = (int) curl_getinfo( $ch, CURLINFO_HEADER_SIZE );
+                curl_close( $ch );
+
+                $intestazioni = strtolower( substr( $risposta, 0, $dimensione ) );
+
+                $I->assertEquals( 200, $status, 'var/contenuti/' . $nome . ' risponde ' . $status );
+                $I->assertStringContainsString( 'x-content-type-options: nosniff', $intestazioni, $estensione . ' senza nosniff' );
+
+                if( $estensione == 'txt' ) {
+                    $I->assertStringNotContainsString( 'content-security-policy: sandbox', $intestazioni, 'il testo semplice non va in sandbox' );
+                } else {
+                    $I->assertStringContainsString( 'content-security-policy: sandbox', $intestazioni, $estensione . ' servito fuori dalla sandbox' );
+                }
 
             }
 

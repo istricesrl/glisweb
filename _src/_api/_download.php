@@ -496,6 +496,15 @@
         // header
         header( 'content-type: ' . $mimetype );
 
+        // NOTA il tipo lo decide il contenuto del file, non la sua estensione, e il browser non deve
+        // indovinarne un altro; un documento che il browser eseguirebbe ( HTML, SVG, XML ) si serve
+        // in sandbox: si vede, ma non esegue script e non condivide l'origine col sito. I PDF restano
+        // fuori, perche' il visore dei browser in sandbox non si apre
+        header( 'X-Content-Type-Options: nosniff' );
+        if( preg_match( '/(html|svg|xml)/i', $mimetype ) ) {
+            header( 'Content-Security-Policy: sandbox' );
+        }
+
         if( $parziale ) {
 
             http_response_code( 206 );
