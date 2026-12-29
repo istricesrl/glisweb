@@ -49,7 +49,7 @@ done
 echo "lavoro su: $(pwd)$( [ $SECCO -eq 1 ] && echo ' (prova, non scrivo)' )"
 
 ## sorgenti: standard e custom allo stesso percorso al netto degli underscore
-php -d error_reporting=E_ALL -r '
+PHP_ROOT_OK=1 php -d error_reporting=E_ALL -r '
     require "_src/_cli/_db.markers.php";
 
     // lo schema DI RIFERIMENTO sono i file il cui numero finisce per 999999: tables, indexes,
@@ -69,7 +69,7 @@ php -d error_reporting=E_ALL -r '
     // prima di toccare qualunque cosa, i marcatori di patch di TUTTI i file, comprese le
     // migrazioni datate: vedi dbMarkersPatch() per il perche
     //
-    // NOTA per chi tocca questo blocco: sta dentro php -r con virgolette semplici, quindi un
+    // NOTA per chi tocca questo blocco: sta dentro il -r di php con virgolette semplici, quindi un
     // apostrofo lo spezza. Il resto del blocco ne e privo per lo stesso motivo, non per stile.
     $tutti = array_merge(
         glob( "_usr/_database/_patch/*.sql" ) ?: array(),

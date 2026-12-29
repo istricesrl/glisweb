@@ -25,7 +25,7 @@ class githooksVersioneCest
         foreach( array( '.githooks', '_src/_sh', '_etc' ) as $dir ) {
             mkdir( $this->repo . '/' . $dir, 0777, true );
         }
-        foreach( array( '.githooks/pre-commit', '.githooks/commit-msg', '_src/_sh/_test.guardia.sh', '_src/_sh/_patch.guardia.sh' ) as $file ) {
+        foreach( array( '.githooks/pre-commit', '.githooks/commit-msg', '_src/_sh/_test.guardia.sh', '_src/_sh/_patch.guardia.sh', '_src/_sh/_patch.mysql.guardia.sh' ) as $file ) {
             copy( $radice . '/' . $file, $this->repo . '/' . $file );
             chmod( $this->repo . '/' . $file, 0755 );
         }

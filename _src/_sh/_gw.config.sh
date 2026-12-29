@@ -55,7 +55,7 @@ placeholder() {
 # interpretati ne' da bash ne' da php
 espandi() {
     [ -f "$1" ] || return 0
-    GW_FILE="$1" GW_SEGNAPOSTO="$2" GW_VALORE="$3" php -r '
+    GW_FILE="$1" GW_SEGNAPOSTO="$2" GW_VALORE="$3" PHP_ROOT_OK=1 php -r '
         $f = getenv( "GW_FILE" );
         file_put_contents( $f, str_replace( getenv( "GW_SEGNAPOSTO" ), getenv( "GW_VALORE" ), file_get_contents( $f ) ) );
     '
@@ -69,7 +69,7 @@ espandi() {
 # viene scritto come contenuto di una stringa JSON, cioe' con l'escape di " e \
 applica() {
     [ -f "$1" ] || return 0
-    GW_FILE="$1" php -r '
+    GW_FILE="$1" PHP_ROOT_OK=1 php -r '
         $t = array();
         for( $i = 0; getenv( "GW_S_" . $i ) !== false; $i++ ) {
             $v = json_encode( (string) getenv( "GW_V_" . $i ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE );
@@ -216,7 +216,7 @@ if [ -f "$FILE" ]; then
 
 				# hash come passwordHash() di _src/_lib/_cryptography.tools.php; la password passa dall'ambiente
 				if [ "$PLACEHOLDER" = "%password di root%" ]; then
-					VALUE=$( GW_PASSWORD="$VALUE" php -r 'echo password_hash( (string) getenv( "GW_PASSWORD" ), PASSWORD_DEFAULT );' )
+					VALUE=$( GW_PASSWORD="$VALUE" PHP_ROOT_OK=1 php -r 'echo password_hash( (string) getenv( "GW_PASSWORD" ), PASSWORD_DEFAULT );' )
 				fi
 
 			fi
@@ -248,7 +248,7 @@ if [ -f "$FILE" ]; then
     ## controllo del risultato: un JSON rotto il framework lo rifiuta al primo avvio
     for J in "$FILE" "$SHADOW"; do
 		[ -f "$J" ] || continue
-		if GW_FILE="$J" php -r 'json_decode( file_get_contents( getenv( "GW_FILE" ) ) ); if( json_last_error() ) { echo json_last_error_msg(); exit( 1 ); }' > /dev/null; then
+		if GW_FILE="$J" PHP_ROOT_OK=1 php -r 'json_decode( file_get_contents( getenv( "GW_FILE" ) ) ); if( json_last_error() ) { echo json_last_error_msg(); exit( 1 ); }' > /dev/null; then
 			echo "$J è un JSON valido"
 		else
 			echo "ATTENZIONE $J non è un JSON valido, va corretto a mano"
