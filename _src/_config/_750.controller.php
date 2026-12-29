@@ -316,6 +316,25 @@
                     $cf['speed']                                            // array per il cronometro
                 );
 
+                /**
+                 * l'errore di scrittura si mostra a chi ha compilato il form ( fix 2026-12-29 )
+                 * ===========================================================================
+                 * La controller() scrive il motivo di un rifiuto in $_REQUEST['__info__'][ $k ]['__err__'] ( 409 per
+                 * un 1062, dati duplicati; 400 per un 1054 o per un codice esterno che non si trova ), ma nessun
+                 * template lo legge: il form si ricaricava con i dati di prima e senza una parola, e l'utente
+                 * credeva di aver salvato. Caso megimbe 1291, segnalato il 02/12/2026: una pagina
+                 * rinominata con un nome già usato sotto lo stesso genitore ( chiave unica `unica` ) non si salvava.
+                 *
+                 * Il motivo si accoda in $ct['etc']['errors'], che inc/errors.html stampa già in ogni pagina del
+                 * template athena; per il duplicato si scrive una frase che l'utente capisce, al posto del messaggio
+                 * di MySQL.
+                 */
+                if( $cf['controller']['status'][ $k ] >= 400 && ! empty( $_REQUEST['__info__'][ $k ]['__err__'] ) && is_string( $_REQUEST['__info__'][ $k ]['__err__'] ) ) {
+                    $ct['etc']['errors'][] = ( $cf['controller']['status'][ $k ] == 409 )
+                        ? 'salvataggio non riuscito: esiste già un elemento con gli stessi dati ( per esempio lo stesso nome nello stesso punto ), modificali e riprova'
+                        : 'salvataggio non riuscito: ' . $_REQUEST['__info__'][ $k ]['__err__'];
+                }
+
                 // timer
                 timerCheck( $cf['speed'], '-> fine elaborazione blocco ' . $k );
 
