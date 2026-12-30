@@ -199,6 +199,14 @@
 
                 default:
 
+					// un carrello già pagato non si tocca: il gateway può mandare dopo la notifica di successo altre notifiche
+					// negative per la stessa transazione, che sovrascriverebbero codice, ordine e status del pagamento
+					if( mysqlSelectValue( $cf['mysql']['connection'], 'SELECT timestamp_pagamento FROM carrelli WHERE id = ?', array( array( 's' => $_REQUEST['trackid'] ) ) ) ) {
+						logWrite( 'esito ' . $_REQUEST['responsecode'] . ' ignorato per il carrello già pagato ' . $idCarrello, 'monetaweb', LOG_WARNING );
+						appendToFile( 'esito ignorato, il carrello risulta già pagato' . PHP_EOL, $fileRicevuta );
+						break;
+					}
+
 					// registro il fallimento del pagamento
 					mysqlInsertRow(
 						$cf['mysql']['connection'],

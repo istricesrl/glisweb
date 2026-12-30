@@ -137,6 +137,14 @@
 				// pagamento non completato
 				default:
 
+					// un carrello già pagato non si tocca: una notifica negativa arrivata dopo quella di successo
+					// sovrascriverebbe lo status del pagamento
+					if( mysqlSelectValue( $cf['mysql']['connection'], 'SELECT timestamp_pagamento FROM carrelli WHERE id = ?', array( array( 's' => $_REQUEST['codTrans'] ) ) ) ) {
+						logWrite( 'esito ' . $_REQUEST['esito'] . ' ignorato per il carrello già pagato ' . $_REQUEST['codTrans'], 'nexi', LOG_WARNING );
+						appendToFile( 'esito ignorato, il carrello risulta già pagato' . PHP_EOL, $fileRicevuta );
+						break;
+					}
+
 					// registro il fallimento del pagamento
 					mysqlInsertRow(
 						$cf['mysql']['connection'],
