@@ -24,6 +24,7 @@
 	 * $_REQUEST['udf4']            | campo riservato                           |
 	 * $_REQUEST['udf5']            | RRN scambiato con i Circuiti              |
 	 * $_REQUEST['responsecode']    | codice di risposta (vedi sotto)           | 
+	 * $_REQUEST['baseamount']      | importo in euro, con il punto decimale    | viene salvato in importo_pagamento ( solo sul successo )
      * 
      * 
 	 * nuova versione
@@ -162,6 +163,7 @@
 							'timestamp_checkout'		=> time(),
 							'timestamp_pagamento'		=> time(),
 							'codice_pagamento'			=> $_REQUEST['auth'],
+							'importo_pagamento'			=> ( isset( $_REQUEST['baseamount'] ) && is_numeric( $_REQUEST['baseamount'] ) ) ? $_REQUEST['baseamount'] : NULL,
 							'ordine_pagamento'			=> $_REQUEST['paymentid'],
 							'status_pagamento'			=> $_REQUEST['result']
 						),
