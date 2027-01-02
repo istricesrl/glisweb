@@ -24,6 +24,7 @@
 # _database.rebuild.check.sh, e le tre copie si comportavano in modo diverso.
 #
 # uso: _mysql.upgrade.sh <STATO> [ --server <nome> ] [ --si ] [ --senza-backup ] [ --fino <livello> ]
+#                        [ --rinomine-ok | --rinomine-stop ]
 #
 #   STATO           DEV | TEST | PROD
 #   --server        il server del profilo su cui lavorare, se non e' il primo
@@ -33,6 +34,15 @@
 #   --fino          applica le patch fino a questo livello compreso, e non oltre: per smaltire un
 #                   arretrato fermandosi prima di una patch che chiede di guardare il deploy, come la
 #                   conversione degli id ( _202609301900.id.numerici.sql: --fino 202609301859 )
+#   --rinomine-ok   applica anche se il codice del deploy cita ancora un nome che le patch rinominano o tolgono
+#   --rinomine-stop in quel caso non applica niente ed esce con errore
+#
+# LA GUARDIA SULLE RINOMINE. Prima di applicare si guarda quali tabelle e colonne le patch rinominano o tolgono
+# ( mysqlPatchVanishing() ) e si cercano i loro nomi vecchi nel codice del deploy ( mysqlPatchVanishingCited() ):
+# una patch che rinomina passa senza errori, e la query che usa ancora il nome vecchio fallisce dopo, in
+# produzione. I file trovati si elencano come ATTENZIONE. Con --si, lanciato da un terminale, lo script chiede se
+# proseguire; senza terminale ( l'aggiornamento notturno di _gw.upgrade.sh ) avvisa e prosegue, a meno di
+# --rinomine-stop. E' un indizio, non una prova: il nome puo' essere una lettura di compatibilita' voluta.
 #
 # DOPO LE PATCH riesegue i file base di procedure, viste, statiche e report se sono cambiati dall'ultima volta
 # ( impronte md5 nella tabella __canone__ ): e' una deroga voluta da Fabio il 04/11/2026 al principio "ai deploy
@@ -81,6 +91,7 @@ SERVER=""
 ESEGUI=0
 BACKUP=1
 FINO=""
+RINOMINE=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -88,14 +99,19 @@ while [ $# -gt 0 ]; do
         --si)           ESEGUI=1; shift ;;
         --senza-backup) BACKUP=0; shift ;;
         --fino)         FINO="$2"; shift 2 ;;
+        --rinomine-ok)  RINOMINE="ok"; shift ;;
+        --rinomine-stop) RINOMINE="stop"; shift ;;
         *)              [ -z "$STATO" ] && STATO="$1"; shift ;;
     esac
 done
 
 if [ -z "$STATO" ]; then
-    echo "uso: $( basename $0 ) <DEV|TEST|PROD> [ --server <nome> ] [ --si ] [ --senza-backup ] [ --fino <livello> ]"
+    echo "uso: $( basename $0 ) <DEV|TEST|PROD> [ --server <nome> ] [ --si ] [ --senza-backup ] [ --fino <livello> ] [ --rinomine-ok | --rinomine-stop ]"
     exit 1
 fi
+
+## la guardia sulle rinomine chiede conferma solo a chi e' davanti a un terminale: il PHP legge lo script da stdin
+[ -t 0 ] && TTY=1 || TTY=0
 
 ## i dump non devono essere leggibili da chiunque abbia una shell
 umask 027
@@ -108,10 +124,10 @@ echo
 # altrimenti fermerebbe il PHP qui sotto e _deploy.run.sh, con deploy-mysql-patch, farebbe rollback; e' messo
 # qui e non nei chiamanti perche' copra tutti ( _gw.upgrade.sh, _deploy.run.sh, il lancio a mano; stesso
 # precedente in _docs.build.sh e _codeception.run.sh )
-PHP_ROOT_OK=1 php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP" "$DEST" "$FINO" <<'PHP'
+PHP_ROOT_OK=1 php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ESEGUI" "$BACKUP" "$DEST" "$FINO" "$RINOMINE" "$TTY" <<'PHP'
 <?php
 
-    list( , $docroot, $stato, $server, $esegui, $backup, $dest, $fino ) = $argv;
+    list( , $docroot, $stato, $server, $esegui, $backup, $dest, $fino, $rinomine, $tty ) = $argv;
 
     // le regole delle patch: lettura, livello, esecuzione
     require_once $docroot . '/_src/_lib/_mysql.tools.php';
@@ -275,6 +291,42 @@ PHP_ROOT_OK=1 php -d error_reporting=E_ALL -- "$DOCROOT" "$STATO" "$SERVER" "$ES
 
     if( ! empty( $ricaricare ) ) {
         echo '  file base da ricaricare dopo le patch: ' . implode( ', ', array_map( 'basename', $ricaricare ) ) . PHP_EOL;
+    }
+
+    // la guardia sulle rinomine: i nomi che le patch fanno sparire e che il codice del deploy cita ancora
+    $citati = 0;
+    foreach( mysqlPatchVanishing( $daApplicare ) as $v ) {
+        $file = mysqlPatchVanishingCited( $v, $docroot . '/' );
+        if( ! empty( $file ) ) {
+            $citati++;
+            echo '  ATTENZIONE: la patch ' . $v['id'] . ' ' . ( ( $v['verso'] === NULL ) ? 'toglie ' : 'rinomina ' )
+                . $v['tabella'] . ( ( $v['colonna'] === NULL ) ? '' : '.' . $v['colonna'] )
+                . ( ( $v['verso'] === NULL ) ? '' : ' in ' . $v['verso'] ) . ', che e\' ancora citato in:' . PHP_EOL;
+            foreach( array_slice( $file, 0, 10 ) as $x ) {
+                echo '    ' . $x . PHP_EOL;
+            }
+            if( count( $file ) > 10 ) {
+                echo '    ... e altri ' . ( count( $file ) - 10 ) . ' file' . PHP_EOL;
+            }
+        }
+    }
+
+    // con --si si decide: --rinomine-ok prosegue, --rinomine-stop no, al terminale si chiede, senza si avvisa e si prosegue
+    if( $citati && $esegui == '1' && $rinomine != 'ok' ) {
+        if( $rinomine == 'stop' ) {
+            echo '  ERRORE: nomi ancora citati e --rinomine-stop, non applico niente' . PHP_EOL;
+            exit( 1 );
+        } elseif( $tty == '1' ) {
+            echo '  applico lo stesso? [s/N] ';
+            $t = fopen( '/dev/tty', 'r' );
+            $risposta = ( $t ) ? strtolower( trim( (string) fgets( $t ) ) ) : '';
+            if( $risposta != 's' ) {
+                echo '  niente e\' stato toccato' . PHP_EOL;
+                exit( 1 );
+            }
+        } else {
+            echo '  ( senza terminale: proseguo, rivedere i file qui sopra )' . PHP_EOL;
+        }
     }
 
     if( $esegui != '1' ) {

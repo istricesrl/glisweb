@@ -151,6 +151,8 @@
      * mysqlPatchCurrentSchema()                | restituisce il livello del canone
      * mysqlPatchCheck()                        | verifica che al database si possano applicare le patch
      * mysqlPatchRead()                         | legge dai file le patch da applicare sopra un livello
+     * mysqlPatchVanishing()                    | elenca tabelle e colonne che le patch rinominano o tolgono
+     * mysqlPatchVanishingCited()               | cerca nel codice del deploy chi cita ancora un nome che sparisce
      * mysqlPatchApply()                        | applica le patch e le registra in __patch__, fermandosi al primo errore
      *
      * dipendenze
@@ -2878,6 +2880,152 @@
         }
 
         // restituisco le patch da applicare
+        return $r;
+    }
+
+    /**
+     * elenca le tabelle e le colonne che un gruppo di patch rinomina o toglie
+     *
+     * Un RENAME, un CHANGE che cambia nome, un DROP di tabella o di colonna passano senza errori anche se il codice del
+     * deploy usa ancora il nome vecchio: l'errore arriva dopo, alla prima query che lo cita, e in produzione. Questa
+     * funzione legge le patch ( nella forma di mysqlPatchRead() ) e restituisce i nomi che spariscono, perché chi le
+     * applica possa cercarli nel codice con mysqlPatchVanishingCited() prima di farlo.
+     *
+     * Non si elencano i nomi che rinascono nella stessa patch o in una successiva ( uno scambio di tabelle, una colonna
+     * ricreata ), quelli con il doppio underscore ( i nomi di appoggio, come __vecchia ) e le tabelle *_view_static, che
+     * il ricaricamento dei file base ricrea.
+     *
+     * @param       array       $p      le patch, come le restituisce mysqlPatchRead()
+     *
+     * @return      array               array( file, id, tabella, colonna, verso ): colonna è NULL per le tabelle, verso
+     *                                  è il nome nuovo, o NULL se il nome è tolto
+     *
+     */
+    function mysqlPatchVanishing($p)
+    {
+
+        // i nomi che spariscono, quelli che nascono e l'ordine della patch che li tocca
+        $via = array();
+        $nati = array();
+        $i = 0;
+
+        // un identificatore, con o senza apici inversi, e la sua forma normalizzata
+        $id = '[`]?[A-Za-z0-9_]+[`]?';
+        $nm = function( $x ) { return strtolower( trim( $x, " `\t\r\n" ) ); };
+
+        // leggo le patch nell'ordine di applicazione
+        foreach( $p as $k ) {
+
+            $i++;
+            $q = trim( preg_replace( '/\s+/', ' ', $k['query'] ) );
+            $v = array( 'file' => $k['file'], 'id' => $k['id'], 'i' => $i );
+
+            // una tabella nuova
+            if( preg_match( '/^CREATE (?:TEMPORARY )?TABLE (?:IF NOT EXISTS )?(' . $id . ')/i', $q, $m ) ) {
+                $nati[ $nm( $m[1] ) ] = $i;
+            }
+
+            // tabelle rinominate
+            if( preg_match( '/^RENAME TABLE (.+?);?$/i', $q, $m ) ) {
+                foreach( explode( ',', $m[1] ) as $c ) {
+                    if( preg_match( '/^\s*(' . $id . ') TO (' . $id . ')\s*$/i', $c, $n ) ) {
+                        $via[] = $v + array( 'tabella' => $nm( $n[1] ), 'colonna' => NULL, 'verso' => $nm( $n[2] ) );
+                        $nati[ $nm( $n[2] ) ] = $i;
+                    }
+                }
+            }
+
+            // tabelle tolte
+            if( preg_match( '/^DROP TABLE (?:IF EXISTS )?(.+?);?$/i', $q, $m ) ) {
+                foreach( explode( ',', $m[1] ) as $c ) {
+                    $via[] = $v + array( 'tabella' => $nm( $c ), 'colonna' => NULL, 'verso' => NULL );
+                }
+            }
+
+            // colonne rinominate e tolte, e tabelle rinominate con ALTER TABLE
+            if( preg_match( '/^ALTER (?:ONLINE |IGNORE )?TABLE (?:IF EXISTS )?(' . $id . ') (.+?);?$/i', $q, $m ) ) {
+                $t = $nm( $m[1] );
+                foreach( mysqlPatchAlterClauses( $m[2] ) as $c ) {
+                    if( preg_match( '/^CHANGE (?:COLUMN )?(?:IF EXISTS )?(' . $id . ') (' . $id . ')/i', $c, $n ) && $nm( $n[1] ) != $nm( $n[2] ) ) {
+                        $via[] = $v + array( 'tabella' => $t, 'colonna' => $nm( $n[1] ), 'verso' => $nm( $n[2] ) );
+                        $nati[ $t . '.' . $nm( $n[2] ) ] = $i;
+                    } elseif( preg_match( '/^RENAME COLUMN (?:IF EXISTS )?(' . $id . ') TO (' . $id . ')/i', $c, $n ) ) {
+                        $via[] = $v + array( 'tabella' => $t, 'colonna' => $nm( $n[1] ), 'verso' => $nm( $n[2] ) );
+                        $nati[ $t . '.' . $nm( $n[2] ) ] = $i;
+                    } elseif( preg_match( '/^DROP (?:COLUMN )?(?:IF EXISTS )?(' . $id . ')\s*$/i', $c, $n )
+                        && ! in_array( $nm( $n[1] ), array( 'index', 'key', 'foreign', 'primary', 'constraint', 'check', 'partition' ) ) ) {
+                        $via[] = $v + array( 'tabella' => $t, 'colonna' => $nm( $n[1] ), 'verso' => NULL );
+                    } elseif( preg_match( '/^RENAME (?:TO |AS )?(' . $id . ')\s*$/i', $c, $n ) ) {
+                        $via[] = $v + array( 'tabella' => $t, 'colonna' => NULL, 'verso' => $nm( $n[1] ) );
+                        $nati[ $nm( $n[1] ) ] = $i;
+                    } elseif( preg_match( '/^ADD (?:COLUMN )?(?:IF NOT EXISTS )?(' . $id . ')/i', $c, $n ) ) {
+                        $nati[ $t . '.' . $nm( $n[1] ) ] = $i;
+                    }
+                }
+            }
+
+        }
+
+        // tolgo i nomi che rinascono, quelli di appoggio e le statiche
+        $r = array();
+        foreach( $via as $v ) {
+            $o = $v['tabella'] . ( ( $v['colonna'] === NULL ) ? '' : '.' . $v['colonna'] );
+            if( ! ( isset( $nati[ $o ] ) && $nati[ $o ] >= $v['i'] ) && strpos( $o, '__' ) === false && ! preg_match( '/_view_static$/', $v['tabella'] ) ) {
+                unset( $v['i'] );
+                $r[] = $v;
+            }
+        }
+
+        // restituisco i nomi che spariscono
+        return $r;
+    }
+
+    /**
+     * cerca nel codice del deploy i file che citano ancora un nome che le patch fanno sparire
+     *
+     * Si cercano i file php, twig, html, js, yaml e json sotto la document root, tolte le cartelle che non contengono
+     * codice che interroga il database ( dipendenze, database, documentazione, test, var ) e tolte le righe di
+     * commento. Un nome conta solo fra apici, apici inversi, parentesi quadre o dopo un punto, cioè come si scrive in
+     * una query o in un array: una tabella basta che compaia, una colonna deve comparire entro 300 caratteri dalla sua
+     * tabella. Il risultato è un indizio da guardare, non una prova: chi legge decide.
+     *
+     * @param       array       $v      un elemento del risultato di mysqlPatchVanishing()
+     * @param       string      $b      la document root, con la barra finale
+     *
+     * @return      array               i percorsi dei file, relativi alla document root
+     *
+     */
+    function mysqlPatchVanishingCited($v, $b)
+    {
+
+        // il nome come si scrive in una query o in un array
+        $t = '(?:[`\'"\.\[\s]|^)' . preg_quote( $v['tabella'], '/' ) . '(?=[`\'"\.\]\s,;)]|$)';
+        if( $v['colonna'] === NULL ) {
+            $x = '/' . $t . '/m';
+        } else {
+            $c = '[`\'"\.\[]' . preg_quote( $v['colonna'], '/' ) . '(?=[`\'"\]])';
+            $x = '/' . $t . '[\s\S]{0,300}' . $c . '|' . $c . '[\s\S]{0,300}' . $t . '/m';
+        }
+
+        // le cartelle che non contengono codice che interroga il database
+        $salta = array( '_ext', 'ext', '_database', 'database', '_docs', 'docs', '_manual', 'manual', '_test', 'test', 'var', '.git', 'node_modules' );
+
+        // scorro i file
+        $r = array();
+        $it = new RecursiveIteratorIterator( new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator( $b, FilesystemIterator::SKIP_DOTS ),
+            function( $f ) use ( $salta ) { return ! ( $f->isDir() && in_array( $f->getFilename(), $salta ) ); } ) );
+        foreach( $it as $f ) {
+            if( preg_match( '/\.(php|twig|html|js|yaml|json)$/', $f->getFilename() ) ) {
+                $s = preg_replace( '/^\s*(\/\/|#|\*|\/\*|--|\{#).*$/m', '', (string) @file_get_contents( $f->getPathname() ) );
+                if( preg_match( $x, $s ) ) {
+                    $r[] = substr( $f->getPathname(), strlen( $b ) );
+                }
+            }
+        }
+
+        // restituisco i file, in ordine
+        sort( $r );
         return $r;
     }
 
